@@ -190,56 +190,66 @@ object RoadmapManager {
         isInitialized = true
     }
 
+    @JvmOverloads
     @Synchronized
-    fun refreshCyclesIfNeeded(context: Context) {
+    fun refreshCyclesIfNeeded(context: Context, nowMillis: Long = System.currentTimeMillis()) {
         if (!isInitialized) {
             init(context)
-            return
         }
-        syncTimeframeCycles(context, _dailyTasks.value, _weeklyTasks.value, _monthlyTasks.value)
+        syncTimeframeCycles(context, _dailyTasks.value, _weeklyTasks.value, _monthlyTasks.value, now = nowMillis)
     }
 
     private fun syncTimeframeCycles(
         context: Context,
         currentDaily: List<TaskItem>?,
         currentWeekly: List<TaskItem>?,
-        currentMonthly: List<TaskItem>?
+        currentMonthly: List<TaskItem>?,
+        now: Long = System.currentTimeMillis()
     ) {
         val prefs = getPrefs(context)
         val completed = _completedTaskIds.value
-        val now = System.currentTimeMillis()
 
-        fun normalizeInCycleList(list: List<TaskItem>): Pair<List<TaskItem>, Boolean> {
+        fun normalizeInCycleList(list: List<TaskItem>, period: TaskPeriod): Pair<List<TaskItem>, Boolean> {
             var modified = false
             val filtered = list.filter { !it.isCompleted && it.id !in completed }.map { item ->
-                if (item.unlockAtMillis in 1L..now) {
+                var nextItem = item
+                if (nextItem.unlockAtMillis in 1L..now) {
                     modified = true
-                    item.copy(unlockAtMillis = 0L)
-                } else {
-                    item
+                    nextItem = nextItem.copy(unlockAtMillis = 0L)
                 }
+                if (period == TaskPeriod.DAILY &&
+                    nextItem.status == TaskStatus.PENDING &&
+                    nextItem.currentCount > 0 &&
+                    (nextItem.isDailyWindowExpired(now) || nextItem.progressStartedAtMillis <= 0L)
+                ) {
+                    modified = true
+                    nextItem = nextItem.copy(currentCount = 0, progressStartedAtMillis = 0L)
+                }
+                nextItem
             }
             if (filtered.size != list.size) modified = true
             return TaskPools.sortTasksProgressively(filtered, now) to modified
         }
 
-        // 1. Daily Cycle (Capacity 5, new tasks unlock at 12:00 AM midnight)
+        // 1. Daily Cycle (Capacity 5, new tasks unlock at 12:00 AM midnight; partial attempts expire after 24h)
         val today = TaskPools.todayDateString(now)
         val lastDate = prefs.getString(KEY_LAST_DAILY_DATE, null)
         if (lastDate != today || currentDaily == null) {
+            val daysDelta = TaskPools.daysBetweenDateStrings(lastDate, today)
             val freshDaily = TaskPools.fillActiveBatch(
                 period = TaskPeriod.DAILY,
                 existingPending = currentDaily.orEmpty(),
                 completedIds = completed,
                 seedKey = today,
                 batchSize = 5,
-                nowMillis = now
+                nowMillis = now,
+                expireStaleDailyProgress = daysDelta >= 2 || daysDelta < 0
             )
             _dailyTasks.value = freshDaily
             saveTasks(context, KEY_DAILY_TASKS_JSON, freshDaily)
             prefs.edit().putString(KEY_LAST_DAILY_DATE, today).apply()
         } else {
-            val (activeOnly, changed) = normalizeInCycleList(currentDaily)
+            val (activeOnly, changed) = normalizeInCycleList(currentDaily, TaskPeriod.DAILY)
             _dailyTasks.value = activeOnly
             if (changed) {
                 saveTasks(context, KEY_DAILY_TASKS_JSON, activeOnly)
@@ -262,7 +272,7 @@ object RoadmapManager {
             saveTasks(context, KEY_WEEKLY_TASKS_JSON, freshWeekly)
             prefs.edit().putString(KEY_LAST_WEEKLY_CODE, currentWeek).apply()
         } else {
-            val (activeOnly, changed) = normalizeInCycleList(currentWeekly)
+            val (activeOnly, changed) = normalizeInCycleList(currentWeekly, TaskPeriod.WEEKLY)
             _weeklyTasks.value = activeOnly
             if (changed) {
                 saveTasks(context, KEY_WEEKLY_TASKS_JSON, activeOnly)
@@ -285,7 +295,7 @@ object RoadmapManager {
             saveTasks(context, KEY_MONTHLY_TASKS_JSON, freshMonthly)
             prefs.edit().putString(KEY_LAST_MONTHLY_CODE, currentMonth).apply()
         } else {
-            val (activeOnly, changed) = normalizeInCycleList(currentMonthly)
+            val (activeOnly, changed) = normalizeInCycleList(currentMonthly, TaskPeriod.MONTHLY)
             _monthlyTasks.value = activeOnly
             if (changed) {
                 saveTasks(context, KEY_MONTHLY_TASKS_JSON, activeOnly)
@@ -833,19 +843,31 @@ object RoadmapManager {
      *   explicitly taps Collect ("جمع"). No XP is awarded until collection.
      * - Locked replacement tasks (unlockAtMillis > now) do not progress until their grant timer expires.
      */
+    @JvmOverloads
     @Synchronized
-    fun onActionOccurred(context: Context, actionType: String) {
+    fun onActionOccurred(context: Context, actionType: String, nowMillis: Long = System.currentTimeMillis()) {
         init(context)
-        val now = System.currentTimeMillis()
+        val now = nowMillis
 
         fun advanceList(list: List<TaskItem>): Pair<List<TaskItem>, Boolean> {
             var changed = false
             val updated = list.map { item ->
-                val effectiveItem = if (item.unlockAtMillis in 1L..now) {
+                var effectiveItem = if (item.unlockAtMillis in 1L..now) {
                     changed = true
                     item.copy(unlockAtMillis = 0L)
                 } else {
                     item
+                }
+
+                // Daily Tasks Rule: target MUST be reached within 24 hours; otherwise prior partial progress is voided
+                if (effectiveItem.period == TaskPeriod.DAILY &&
+                    effectiveItem.status == TaskStatus.PENDING &&
+                    effectiveItem.currentCount > 0 &&
+                    (effectiveItem.progressStartedAtMillis <= 0L ||
+                        (now - effectiveItem.progressStartedAtMillis) > TaskPools.DAILY_FULFILLMENT_WINDOW_MILLIS)
+                ) {
+                    changed = true
+                    effectiveItem = effectiveItem.copy(currentCount = 0, progressStartedAtMillis = 0L)
                 }
 
                 if (effectiveItem.status == TaskStatus.PENDING &&
@@ -853,14 +875,24 @@ object RoadmapManager {
                     shouldIncrement(effectiveItem, actionType)
                 ) {
                     changed = true
+                    val startedAt = if (effectiveItem.period == TaskPeriod.DAILY) {
+                        if (effectiveItem.currentCount == 0 || effectiveItem.progressStartedAtMillis <= 0L) now
+                        else effectiveItem.progressStartedAtMillis
+                    } else {
+                        0L
+                    }
                     val newCount = effectiveItem.currentCount + 1
                     if (newCount >= effectiveItem.targetCount) {
                         effectiveItem.copy(
                             currentCount = effectiveItem.targetCount,
-                            status = TaskStatus.READY_TO_CLAIM
+                            status = TaskStatus.READY_TO_CLAIM,
+                            progressStartedAtMillis = startedAt
                         )
                     } else {
-                        effectiveItem.copy(currentCount = newCount)
+                        effectiveItem.copy(
+                            currentCount = newCount,
+                            progressStartedAtMillis = startedAt
+                        )
                     }
                 } else {
                     effectiveItem
@@ -957,7 +989,12 @@ object RoadmapManager {
                 val updated = list.map { item ->
                     if (item.id == taskId) {
                         matched = true
-                        item.copy(status = TaskStatus.PENDING, currentCount = 0, unlockAtMillis = 0L)
+                        item.copy(
+                            status = TaskStatus.PENDING,
+                            currentCount = 0,
+                            unlockAtMillis = 0L,
+                            progressStartedAtMillis = 0L
+                        )
                     } else {
                         item
                     }
@@ -1120,6 +1157,7 @@ object RoadmapManager {
                 put("actionTag", item.actionTag)
                 put("difficultyTier", item.difficultyTier)
                 put("unlockAtMillis", item.unlockAtMillis)
+                put("progressStartedAtMillis", item.progressStartedAtMillis)
             }
             array.put(obj)
         }
@@ -1150,6 +1188,7 @@ object RoadmapManager {
                 TaskStatus.PENDING -> rawCurrent.coerceIn(0, (targetCount - 1).coerceAtLeast(0))
             }
             val unlockAtMillis = obj.optLong("unlockAtMillis", 0L).coerceAtLeast(0L)
+            val progressStartedAtMillis = obj.optLong("progressStartedAtMillis", 0L).coerceAtLeast(0L)
 
             list.add(
                 TaskItem(
@@ -1166,7 +1205,8 @@ object RoadmapManager {
                     difficultyTier = catalog?.difficultyTier ?: obj.optInt("difficultyTier", 1),
                     titleEn = catalog?.titleEn ?: obj.optString("titleEn", catalog?.title ?: obj.optString("title", id)),
                     descriptionEn = catalog?.descriptionEn ?: obj.optString("descriptionEn", catalog?.description ?: obj.optString("description", "")),
-                    unlockAtMillis = unlockAtMillis
+                    unlockAtMillis = unlockAtMillis,
+                    progressStartedAtMillis = progressStartedAtMillis
                 )
             )
         }

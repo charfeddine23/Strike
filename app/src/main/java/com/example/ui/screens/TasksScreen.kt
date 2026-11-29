@@ -171,7 +171,8 @@ fun TasksScreen(
                 val tick = System.currentTimeMillis()
                 nowMillis = tick
                 val expired = (viewModel.dailyTasks.value + viewModel.weeklyTasks.value + viewModel.monthlyTasks.value)
-                    .any { it.unlockAtMillis in 1L..tick }
+                    .any { it.unlockAtMillis in 1L..tick } ||
+                    viewModel.dailyTasks.value.any { it.isDailyWindowExpired(tick) }
                 if (expired) {
                     viewModel.refreshTaskCycles()
                 }
@@ -1075,6 +1076,26 @@ fun TaskItemCard(
                     fontSize = 10.sp,
                     color = if (isReady) mintAccent else if (isDarkTheme) Color(0xFFCBD5E1) else DayTextSecondary,
                     fontWeight = FontWeight.Bold
+                )
+            }
+
+            if (task.period == TaskPeriod.DAILY &&
+                task.status == TaskStatus.PENDING &&
+                task.currentCount > 0 &&
+                task.progressStartedAtMillis > 0L
+            ) {
+                val dailyDeadline = task.progressStartedAtMillis + TaskPools.DAILY_FULFILLMENT_WINDOW_MILLIS
+                val remainingStr = TaskPools.formatRemainingCountdown(dailyDeadline, nowMillis, currentLang)
+                Text(
+                    text = when {
+                        isAr -> "شرط الإنجاز خلال 24 ساعة • المتبقي: $remainingStr"
+                        isFr -> "Objectif sous 24h • Reste : $remainingStr"
+                        else -> "24h fulfillment window • $remainingStr left"
+                    },
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = amberAccent,
+                    modifier = Modifier.padding(top = 6.dp)
                 )
             }
 

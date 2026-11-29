@@ -344,17 +344,25 @@ class RoadmapEngineTest {
         RoadmapManager.addKey(app, skippedTask.requiredSkipKey, 1)
         assertTrue(RoadmapManager.useSkipKeyForTask(app, skippedTask.id))
 
-        // Increment an unlocked pending multi-step task to verify partial progress carries over across cycles
-        val partialCandidate = RoadmapManager.dailyTasks.value.firstOrNull { !it.isLocked() && it.targetCount > 1 }
-        if (partialCandidate != null) {
-            RoadmapManager.onActionOccurred(app, partialCandidate.actionTag)
+        // Partial progress on a multi-step Daily task vs Weekly task before cycle rollover
+        val partialDaily = RoadmapManager.dailyTasks.value.firstOrNull { !it.isLocked() && it.targetCount > 1 }
+        if (partialDaily != null) {
+            RoadmapManager.onActionOccurred(app, partialDaily.actionTag)
         }
+        val partialWeekly = RoadmapManager.weeklyTasks.value.firstOrNull { !it.isLocked() && it.targetCount > 1 }
+        if (partialWeekly != null) {
+            RoadmapManager.onActionOccurred(app, partialWeekly.actionTag)
+        }
+        val weeklyPartialCountBefore = partialWeekly?.let { pw ->
+            RoadmapManager.weeklyTasks.value.first { it.id == pw.id }.currentCount
+        } ?: 0
 
-        val activeCarried = RoadmapManager.dailyTasks.value.filter { it.status == TaskStatus.PENDING || it.status == TaskStatus.READY_TO_CLAIM }
-        assertEquals(5, activeCarried.size)
-        val carriedCounts = activeCarried.associate { it.id to it.currentCount }
+        val activeDailyIds = RoadmapManager.dailyTasks.value
+            .filter { it.status == TaskStatus.PENDING || it.status == TaskStatus.READY_TO_CLAIM }
+            .map { it.id }
+        assertEquals(5, activeDailyIds.size)
 
-        // 2. Simulate next calendar day / week / month rollover
+        // 2. Simulate multi-day / week / month rollover (>24h later -> expired incomplete Daily progress resets to 0)
         val prefs = app.getSharedPreferences("strikepulse_roadmap_prefs", Application.MODE_PRIVATE)
         prefs.edit()
             .putString("key_last_daily_date", "2020-01-01")
@@ -366,16 +374,80 @@ class RoadmapEngineTest {
 
         val nextDayDaily = RoadmapManager.dailyTasks.value
         assertEquals(5, nextDayDaily.size)
-        carriedCounts.forEach { (cid, count) ->
-            val reloaded = nextDayDaily.find { it.id == cid }
-            assertNotNull("Carried-over task $cid must stay active across cycle", reloaded)
-            assertEquals(count, reloaded!!.currentCount)
+        if (partialDaily != null) {
+            val reloadedDaily = nextDayDaily.find { it.id == partialDaily.id }
+            assertNotNull("Pending Daily task slot must remain in pool", reloadedDaily)
+            if (reloadedDaily!!.status == TaskStatus.PENDING) {
+                assertEquals(
+                    "Incomplete Daily partial progress must reset to 0 after >24h / cycle expiry",
+                    0,
+                    reloadedDaily.currentCount
+                )
+                assertEquals(0L, reloadedDaily.progressStartedAtMillis)
+            }
+        }
+        if (partialWeekly != null) {
+            val reloadedWeekly = RoadmapManager.weeklyTasks.value.find { it.id == partialWeekly.id }
+            assertNotNull("Weekly task slot carries over cleanly", reloadedWeekly)
+            assertEquals(weeklyPartialCountBefore, reloadedWeekly!!.currentCount)
         }
         // Completed/skipped tasks must NEVER reappear
         assertFalse(nextDayDaily.any { it.id == completedId || it.id == skippedTask.id })
         // Weekly and Monthly capacities remain 7 and 10
         assertEquals(7, RoadmapManager.weeklyTasks.value.size)
         assertEquals(10, RoadmapManager.monthlyTasks.value.size)
+    }
+
+    @Test
+    fun testDailyTaskRequiresCompletionWithin24HoursOrProgressResetsToZero() {
+        val multiStepDaily = RoadmapManager.dailyTasks.value
+            .firstOrNull { !it.isLocked() && it.targetCount >= 2 }
+            ?: run {
+                // Ensure a multi-step Daily task is active
+                RoadmapManager.completeTask(app, RoadmapManager.dailyTasks.value.first().id)
+                RoadmapManager.dailyTasks.value.first { !it.isLocked() && it.targetCount >= 2 }
+            }
+
+        val t0 = System.currentTimeMillis()
+        // 1. Trigger 1 step at t0
+        RoadmapManager.onActionOccurred(app, multiStepDaily.actionTag, nowMillis = t0)
+        val afterFirst = RoadmapManager.dailyTasks.value.first { it.id == multiStepDaily.id }
+        assertEquals(1, afterFirst.currentCount)
+        assertEquals(TaskStatus.PENDING, afterFirst.status)
+        assertEquals(t0, afterFirst.progressStartedAtMillis)
+
+        // 2. Check right at 23h59m (< 24h) -> progress is still alive
+        val within24h = t0 + TaskPools.DAILY_FULFILLMENT_WINDOW_MILLIS - 60_000L
+        RoadmapManager.refreshCyclesIfNeeded(app, nowMillis = within24h)
+        val stillActive = RoadmapManager.dailyTasks.value.first { it.id == multiStepDaily.id }
+        assertEquals(1, stillActive.currentCount)
+
+        // 3. Cross 24h deadline without achieving targetCount -> ALL partial progress resets to 0
+        val after24h = t0 + TaskPools.DAILY_FULFILLMENT_WINDOW_MILLIS + 1_000L
+        RoadmapManager.refreshCyclesIfNeeded(app, nowMillis = after24h)
+        val expiredTask = RoadmapManager.dailyTasks.value.first { it.id == multiStepDaily.id }
+        assertEquals("Expired >24h Daily task must reset partial progress to 0", 0, expiredTask.currentCount)
+        assertEquals(TaskStatus.PENDING, expiredTask.status)
+        assertEquals(0L, expiredTask.progressStartedAtMillis)
+
+        // 4. Performing another action after >24h starts fresh at 1 (never carries over old count to finish a 2-step task)
+        RoadmapManager.onActionOccurred(app, multiStepDaily.actionTag, nowMillis = after24h + 2_000L)
+        val restarted = RoadmapManager.dailyTasks.value.first { it.id == multiStepDaily.id }
+        assertEquals(1, restarted.currentCount)
+        assertEquals(TaskStatus.PENDING, restarted.status)
+        assertEquals(after24h + 2_000L, restarted.progressStartedAtMillis)
+
+        // 5. Completing remaining steps within the fresh 24h window marks READY_TO_CLAIM
+        repeat(multiStepDaily.targetCount - 1) { step ->
+            RoadmapManager.onActionOccurred(
+                app,
+                multiStepDaily.actionTag,
+                nowMillis = after24h + 60_000L * (step + 2)
+            )
+        }
+        val achieved = RoadmapManager.dailyTasks.value.first { it.id == multiStepDaily.id }
+        assertEquals(multiStepDaily.targetCount, achieved.currentCount)
+        assertEquals(TaskStatus.READY_TO_CLAIM, achieved.status)
     }
 
     @Test

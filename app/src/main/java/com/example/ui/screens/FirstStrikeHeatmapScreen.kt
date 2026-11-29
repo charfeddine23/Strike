@@ -2,14 +2,16 @@ package com.example.ui.screens
 
 import android.Manifest
 import android.content.Context
+import android.graphics.PointF
 import android.graphics.RectF
 import android.view.ViewGroup
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
@@ -24,8 +26,10 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -36,6 +40,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
@@ -82,6 +87,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -90,6 +96,7 @@ import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -97,11 +104,10 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -129,6 +135,8 @@ import com.example.ui.theme.NeonEmerald
 import com.example.ui.theme.PlusJakartaSans
 import com.example.ui.viewmodel.IndividualViewModel
 import kotlin.math.abs
+import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
 import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.maps.MapLibreMap
@@ -151,14 +159,15 @@ class HeatmapMapController(context: Context) {
     var loadedStyle by mutableStateOf<Style?>(null)
     var hasAutoFramed by mutableStateOf(false)
     var currentCameraZoom by mutableStateOf(MapStyleHelper.DEFAULT_ZOOM)
+    var cameraProjectionEpoch by mutableIntStateOf(0)
 
     var latestIndividuals: List<Individual> = emptyList()
     var latestStrikeEvents: List<StrikeEvent> = emptyList()
     var latestMappedPoints: List<MappedStrikePoint> = emptyList()
     var latestHotspots: List<FirstStrikeHotspot> = emptyList()
     var latestHottestRegion: HottestRegionTarget? = null
-    var onHotspotTapped: ((FirstStrikeHotspot) -> Unit)? = null
-    var onStrikeTapped: ((MappedStrikePoint, FirstStrikeHotspot?) -> Unit)? = null
+    var onHotspotTapped: ((FirstStrikeHotspot, PointF) -> Unit)? = null
+    var onStrikeTapped: ((MappedStrikePoint, FirstStrikeHotspot?, PointF) -> Unit)? = null
 
     private var cachedMapView: MapView? = null
     private var isStarted = false
@@ -207,9 +216,11 @@ class HeatmapMapController(context: Context) {
                     .build()
                 map.addOnCameraMoveListener {
                     currentCameraZoom = map.cameraPosition.zoom
+                    cameraProjectionEpoch++
                 }
                 map.addOnCameraIdleListener {
                     currentCameraZoom = map.cameraPosition.zoom
+                    cameraProjectionEpoch++
                 }
 
                 val applyCurrentStyle: (Style) -> Unit = { style ->
@@ -326,10 +337,12 @@ class HeatmapMapController(context: Context) {
 
                     val resolvedStrike = hitStrike ?: hitHotspot?.points?.firstOrNull()
                     if (resolvedStrike != null && onStrikeTapped != null) {
-                        onStrikeTapped?.invoke(resolvedStrike, hitHotspot)
+                        val projected = map.projection.toScreenLocation(LatLng(resolvedStrike.lat, resolvedStrike.lng))
+                        onStrikeTapped?.invoke(resolvedStrike, hitHotspot, projected)
                         true
                     } else if (hitHotspot != null) {
-                        onHotspotTapped?.invoke(hitHotspot)
+                        val projected = map.projection.toScreenLocation(LatLng(hitHotspot.lat, hitHotspot.lng))
+                        onHotspotTapped?.invoke(hitHotspot, projected)
                         true
                     } else {
                         false
@@ -479,6 +492,9 @@ fun FirstStrikeHeatmapScreen(
 
     var selectedHotspot by remember { mutableStateOf<FirstStrikeHotspot?>(null) }
     var selectedStrikePoint by remember { mutableStateOf<MappedStrikePoint?>(null) }
+    var selectedAnchorLatLng by remember { mutableStateOf<Pair<Double, Double>?>(null) }
+    var selectedAnchorFallbackPx by remember { mutableStateOf<Offset?>(null) }
+    var rootLayoutCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
 
     val mapLibreRef = activeController.mapLibreMap
     val loadedStyleRef = activeController.loadedStyle
@@ -598,25 +614,33 @@ fun FirstStrikeHeatmapScreen(
     val textPrimary = if (isMapDark) Color(0xFFF8FAFC) else DayTextPrimary
     val textSecondary = if (isMapDark) Color(0xFF94A3B8) else Color(0xFF475569)
 
-    Box(
+    BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
+            .onGloballyPositioned { rootLayoutCoords = it }
             .testTag("first_strike_heatmap_screen")
     ) {
+        val containerWidthPx = constraints.maxWidth.toFloat().coerceAtLeast(1f)
+        val containerHeightPx = constraints.maxHeight.toFloat().coerceAtLeast(1f)
+
         // 1. Full-Viewport MapLibre Native Canvas (Robolectric-safe fallback on JVM tests)
         if (!isRobolectricRuntime()) {
             val mapView = remember(activeController) { activeController.getOrCreateMapView() }
 
             DisposableEffect(lifecycleOwner, activeController, mapView) {
-                activeController.onStrikeTapped = { strikePoint, hotspot ->
+                activeController.onStrikeTapped = { strikePoint, hotspot, screenPt ->
                     selectedStrikePoint = strikePoint
                     selectedHotspot = hotspot ?: hotspots.firstOrNull { hs ->
                         hs.points.any { it.key == strikePoint.key }
                     }
+                    selectedAnchorLatLng = strikePoint.lat to strikePoint.lng
+                    selectedAnchorFallbackPx = Offset(screenPt.x, screenPt.y)
                 }
-                activeController.onHotspotTapped = { hotspot ->
+                activeController.onHotspotTapped = { hotspot, screenPt ->
                     selectedStrikePoint = hotspot.points.firstOrNull()
                     selectedHotspot = hotspot
+                    selectedAnchorLatLng = hotspot.lat to hotspot.lng
+                    selectedAnchorFallbackPx = Offset(screenPt.x, screenPt.y)
                 }
                 val observer = LifecycleEventObserver { _, event ->
                     when (event) {
@@ -710,6 +734,7 @@ fun FirstStrikeHeatmapScreen(
                 // Tappable hotspot indicators in Robolectric preview
                 hotspots.forEachIndexed { idx, hotspot ->
                     val isRoutineOnly = hotspot.hasRoutineStrikes && !hotspot.hasFirstStrikes
+                    var markerCoords by remember(hotspot.id) { mutableStateOf<LayoutCoordinates?>(null) }
                     Box(
                         modifier = Modifier
                             .align(Alignment.Center)
@@ -719,10 +744,21 @@ fun FirstStrikeHeatmapScreen(
                             )
                             .size(48.dp)
                             .clip(CircleShape)
+                            .onGloballyPositioned { markerCoords = it }
                             .semantics { contentDescription = hotspot.placeName }
                             .clickable {
-                                selectedStrikePoint = hotspot.points.firstOrNull()
+                                val firstPt = hotspot.points.firstOrNull()
+                                selectedStrikePoint = firstPt
                                 selectedHotspot = hotspot
+                                selectedAnchorLatLng = (firstPt?.lat ?: hotspot.lat) to (firstPt?.lng ?: hotspot.lng)
+                                selectedAnchorFallbackPx = rootLayoutCoords?.let { root ->
+                                    markerCoords?.let { marker ->
+                                        root.localPositionOf(
+                                            marker,
+                                            Offset(marker.size.width / 2f, marker.size.height / 2f)
+                                        )
+                                    }
+                                }
                             }
                             .testTag("heatmap_hotspot_marker_${hotspot.id}"),
                         contentAlignment = Alignment.Center
@@ -1485,82 +1521,105 @@ fun FirstStrikeHeatmapScreen(
                 onClick = onEnterApp
             )
         }
-    }
-
-    // 5. Interactive Circular Liquid Glass Striker Popup
-    val inspected = selectedHotspot
-    val activeStrike = selectedStrikePoint ?: inspected?.points?.firstOrNull()
-    if (inspected != null || activeStrike != null) {
-        val matchedPerson = activeStrike?.let { pt ->
-            allIndividuals.firstOrNull { it.id == pt.individualId }
-        }
-        val peopleInHotspot = remember(inspected, matchedPerson, activeStrike) {
-            val basePeople = inspected?.individuals.orEmpty()
-            when {
-                basePeople.isNotEmpty() -> basePeople
-                matchedPerson != null -> listOf(matchedPerson)
-                activeStrike != null -> listOf(
-                    Individual(
-                        id = activeStrike.individualId,
-                        fullName = activeStrike.individualName,
-                        type = activeStrike.individualType,
-                        length = 0.0,
-                        width = 0.0,
-                        size = 0.0,
-                        sScore = 0.0,
-                        fScore = 0.0,
-                        cScore = 0.0,
-                        boost = activeStrike.boost,
-                        strikeCount = activeStrike.strikeCount,
-                        firstStrikeLat = activeStrike.lat,
-                        firstStrikeLng = activeStrike.lng,
-                        firstStrikePlaceName = activeStrike.placeName
+        // 5. Interactive Compact Circular Striker Popup emerging directly out of & covering the tapped hotspot
+        val inspected = selectedHotspot
+        val activeStrike = selectedStrikePoint ?: inspected?.points?.firstOrNull()
+        if (inspected != null || activeStrike != null) {
+            val matchedPerson = activeStrike?.let { pt ->
+                allIndividuals.firstOrNull { it.id == pt.individualId }
+            }
+            val peopleInHotspot = remember(inspected, matchedPerson, activeStrike) {
+                val basePeople = inspected?.individuals.orEmpty()
+                when {
+                    basePeople.isNotEmpty() -> basePeople
+                    matchedPerson != null -> listOf(matchedPerson)
+                    activeStrike != null -> listOf(
+                        Individual(
+                            id = activeStrike.individualId,
+                            fullName = activeStrike.individualName,
+                            type = activeStrike.individualType,
+                            length = 0.0,
+                            width = 0.0,
+                            size = 0.0,
+                            sScore = 0.0,
+                            fScore = 0.0,
+                            cScore = 0.0,
+                            boost = activeStrike.boost,
+                            strikeCount = activeStrike.strikeCount,
+                            firstStrikeLat = activeStrike.lat,
+                            firstStrikeLng = activeStrike.lng,
+                            firstStrikePlaceName = activeStrike.placeName
+                        )
                     )
-                )
-                else -> emptyList()
-            }
-        }
-
-        if (peopleInHotspot.isNotEmpty()) {
-            val initialIndex = remember(peopleInHotspot, activeStrike) {
-                val idx = activeStrike?.let { st ->
-                    peopleInHotspot.indexOfFirst { it.id == st.individualId }
-                } ?: 0
-                if (idx >= 0) idx else 0
-            }
-            var currentIndex by remember(peopleInHotspot, initialIndex) {
-                mutableIntStateOf(initialIndex)
-            }
-            val safeIndex = currentIndex.coerceIn(0, peopleInHotspot.lastIndex)
-            val displayedPerson = peopleInHotspot[safeIndex]
-            val isFirstStrikeAccent = activeStrike?.isFirstStrike ?: (inspected?.hasFirstStrikes == true)
-
-            HotspotCircularStrikerPopup(
-                person = displayedPerson,
-                totalPeople = peopleInHotspot.size,
-                activeIndex = safeIndex,
-                isFirstStrikeAccent = isFirstStrikeAccent,
-                isDark = isMapDark,
-                accentCyan = accentCyan,
-                isAr = isAr,
-                isFr = isFr,
-                onPrevious = {
-                    currentIndex = if (safeIndex == 0) peopleInHotspot.lastIndex else safeIndex - 1
-                },
-                onNext = {
-                    currentIndex = (safeIndex + 1) % peopleInHotspot.size
-                },
-                onOpenProfile = {
-                    val targetId = displayedPerson.id
-                    selectedHotspot = null
-                    selectedStrikePoint = null
-                    onNavigateToPersonProfile(targetId)
-                },
-                onDismiss = {
-                    selectedHotspot = null
-                    selectedStrikePoint = null
+                    else -> emptyList()
                 }
-            )
+            }
+
+            if (peopleInHotspot.isNotEmpty()) {
+                val initialIndex = remember(peopleInHotspot, activeStrike) {
+                    val idx = activeStrike?.let { st ->
+                        peopleInHotspot.indexOfFirst { it.id == st.individualId }
+                    } ?: 0
+                    if (idx >= 0) idx else 0
+                }
+                var currentIndex by remember(peopleInHotspot, initialIndex) {
+                    mutableIntStateOf(initialIndex)
+                }
+                val safeIndex = currentIndex.coerceIn(0, peopleInHotspot.lastIndex)
+                val displayedPerson = peopleInHotspot[safeIndex]
+                val isFirstStrikeAccent = activeStrike?.isFirstStrike ?: (inspected?.hasFirstStrikes == true)
+
+                val projectionEpoch = activeController.cameraProjectionEpoch
+                val liveProjectedAnchor = remember(
+                    mapLibreRef,
+                    selectedAnchorLatLng,
+                    projectionEpoch,
+                    selectedAnchorFallbackPx
+                ) {
+                    val latLng = selectedAnchorLatLng
+                    val map = mapLibreRef
+                    if (!isRobolectricRuntime() && map != null && latLng != null) {
+                        val pt = map.projection.toScreenLocation(LatLng(latLng.first, latLng.second))
+                        Offset(pt.x, pt.y)
+                    } else {
+                        selectedAnchorFallbackPx
+                    }
+                } ?: Offset(containerWidthPx / 2f, containerHeightPx / 2f)
+
+                val clearSelection = {
+                    selectedHotspot = null
+                    selectedStrikePoint = null
+                    selectedAnchorLatLng = null
+                    selectedAnchorFallbackPx = null
+                }
+
+                HotspotCircularStrikerPopup(
+                    person = displayedPerson,
+                    anchorPx = liveProjectedAnchor,
+                    containerWidthPx = containerWidthPx,
+                    containerHeightPx = containerHeightPx,
+                    anchorKey = activeStrike?.key ?: inspected?.id ?: "${displayedPerson.id}",
+                    totalPeople = peopleInHotspot.size,
+                    activeIndex = safeIndex,
+                    isFirstStrikeAccent = isFirstStrikeAccent,
+                    isDark = isMapDark,
+                    accentCyan = accentCyan,
+                    isAr = isAr,
+                    isFr = isFr,
+                    onPrevious = {
+                        currentIndex = if (safeIndex == 0) peopleInHotspot.lastIndex else safeIndex - 1
+                    },
+                    onNext = {
+                        currentIndex = (safeIndex + 1) % peopleInHotspot.size
+                    },
+                    onOpenProfile = {
+                        val targetId = displayedPerson.id
+                        clearSelection()
+                        onNavigateToPersonProfile(targetId)
+                    },
+                    onDismiss = clearSelection
+                )
+            }
         }
     }
 
@@ -1612,6 +1671,10 @@ fun FirstStrikeHeatmapScreen(
 @Composable
 private fun HotspotCircularStrikerPopup(
     person: Individual,
+    anchorPx: Offset,
+    containerWidthPx: Float,
+    containerHeightPx: Float,
+    anchorKey: String,
     totalPeople: Int,
     activeIndex: Int,
     isFirstStrikeAccent: Boolean,
@@ -1624,22 +1687,35 @@ private fun HotspotCircularStrikerPopup(
     onOpenProfile: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    var entered by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { entered = true }
+    BackHandler(enabled = true) { onDismiss() }
 
-    val popupScale by animateFloatAsState(
-        targetValue = if (entered) 1f else 0.74f,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessMediumLow
-        ),
-        label = "circular_popup_scale"
-    )
-    val popupAlpha by animateFloatAsState(
-        targetValue = if (entered) 1f else 0f,
-        animationSpec = tween(durationMillis = 200),
-        label = "circular_popup_alpha"
-    )
+    val popupScale = remember(anchorKey) { Animatable(0.08f) }
+    val popupAlpha = remember(anchorKey) { Animatable(0f) }
+    val rippleProgress = remember(anchorKey) { Animatable(0f) }
+
+    LaunchedEffect(anchorKey) {
+        launch {
+            popupScale.animateTo(
+                targetValue = 1f,
+                animationSpec = spring(
+                    dampingRatio = 0.72f,
+                    stiffness = 380f
+                )
+            )
+        }
+        launch {
+            popupAlpha.animateTo(
+                targetValue = 1f,
+                animationSpec = tween(durationMillis = 150)
+            )
+        }
+        launch {
+            rippleProgress.animateTo(
+                targetValue = 1f,
+                animationSpec = tween(durationMillis = 420)
+            )
+        }
+    }
 
     val primaryAccent = if (isFirstStrikeAccent) NeonAmber else accentCyan
     val secondaryAccent = if (isFirstStrikeAccent) Color(0xFFFDE68A) else NeonEmerald
@@ -1657,30 +1733,64 @@ private fun HotspotCircularStrikerPopup(
         else -> if (person.strikeCount == 1) "Strike" else "Strikes"
     }
 
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
-    ) {
+    val density = LocalDensity.current
+    val circleDiameterDp = 152.dp
+    val haloSizeDp = 176.dp
+    val navBtnSizeDp = 48.dp
+    val navGapDp = 6.dp
+    val totalRowWidthDp = if (totalPeople > 1) {
+        haloSizeDp + navBtnSizeDp * 2 + navGapDp * 2
+    } else {
+        haloSizeDp
+    }
+
+    val totalRowWidthPx = with(density) { totalRowWidthDp.toPx() }
+    val haloSizePx = with(density) { haloSizeDp.toPx() }
+    val edgePaddingPx = with(density) { 10.dp.toPx() }
+    val topSafePx = with(density) { 64.dp.toPx() }
+    val bottomSafePx = with(density) { 78.dp.toPx() }
+
+    val leftPx = (anchorPx.x - totalRowWidthPx / 2f)
+        .coerceIn(edgePaddingPx, (containerWidthPx - totalRowWidthPx - edgePaddingPx).coerceAtLeast(edgePaddingPx))
+    val topPx = (anchorPx.y - haloSizePx / 2f)
+        .coerceIn(topSafePx, (containerHeightPx - haloSizePx - bottomSafePx).coerceAtLeast(topSafePx))
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        // Subtle scrim behind the circle to dismiss when tapping elsewhere on the map
         Box(
             modifier = Modifier
-                .padding(horizontal = 16.dp)
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = 0.24f * popupAlpha.value))
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = onDismiss
+                )
+        )
+
+        Box(
+            modifier = Modifier
+                .offset { IntOffset(leftPx.roundToInt(), topPx.roundToInt()) }
+                .width(totalRowWidthDp)
+                .height(haloSizeDp)
                 .graphicsLayer {
-                    scaleX = popupScale
-                    scaleY = popupScale
-                    alpha = popupAlpha
+                    scaleX = popupScale.value
+                    scaleY = popupScale.value
+                    alpha = popupAlpha.value
+                    transformOrigin = TransformOrigin.Center
                 }
                 .testTag("heatmap_hotspot_sheet"),
             contentAlignment = Alignment.Center
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(navGapDp)
             ) {
                 if (totalPeople > 1) {
                     IconButton(
                         onClick = onPrevious,
                         modifier = Modifier
-                            .size(48.dp)
+                            .size(navBtnSizeDp)
                             .clip(CircleShape)
                             .background(if (isDark) Color(0xCC0D182D) else Color(0xEBFFFFFF))
                             .border(1.dp, primaryAccent.copy(alpha = 0.55f), CircleShape)
@@ -1695,17 +1805,17 @@ private fun HotspotCircularStrikerPopup(
                 }
 
                 Box(
-                    modifier = Modifier.size(286.dp),
+                    modifier = Modifier.size(haloSizeDp),
                     contentAlignment = Alignment.Center
                 ) {
-                    // Ambient jewel halo behind the circular glass medallion
+                    // Ambient jewel halo + expanding burst ring emerging from the hotspot
                     Canvas(modifier = Modifier.fillMaxSize()) {
                         val center = Offset(size.width / 2f, size.height / 2f)
                         drawCircle(
                             brush = Brush.radialGradient(
-                                0.00f to primaryAccent.copy(alpha = if (isDark) 0.34f else 0.24f),
-                                0.56f to secondaryAccent.copy(alpha = if (isDark) 0.14f else 0.10f),
-                                0.84f to primaryAccent.copy(alpha = 0.05f),
+                                0.00f to primaryAccent.copy(alpha = if (isDark) 0.40f else 0.28f),
+                                0.58f to secondaryAccent.copy(alpha = if (isDark) 0.16f else 0.12f),
+                                0.86f to primaryAccent.copy(alpha = 0.06f),
                                 1.00f to Color.Transparent,
                                 center = center,
                                 radius = size.minDimension / 2f
@@ -1713,12 +1823,21 @@ private fun HotspotCircularStrikerPopup(
                             radius = size.minDimension / 2f,
                             center = center
                         )
+                        val pulseAlpha = (1f - rippleProgress.value).coerceIn(0f, 1f) * 0.65f
+                        if (pulseAlpha > 0.01f) {
+                            drawCircle(
+                                color = primaryAccent.copy(alpha = pulseAlpha),
+                                radius = (size.minDimension * 0.34f) + (size.minDimension * 0.16f * rippleProgress.value),
+                                center = center,
+                                style = Stroke(width = 2.dp.toPx())
+                            )
+                        }
                     }
 
-                    // Main Circular Liquid-Glass Window
+                    // Compact Circular Liquid-Glass Window covering the hotspot
                     Box(
                         modifier = Modifier
-                            .size(248.dp)
+                            .size(circleDiameterDp)
                             .clip(CircleShape)
                             .background(
                                 brush = Brush.radialGradient(
@@ -1738,7 +1857,7 @@ private fun HotspotCircularStrikerPopup(
                                 )
                             )
                             .border(
-                                width = 2.dp,
+                                width = 1.8.dp,
                                 brush = Brush.sweepGradient(
                                     listOf(
                                         primaryAccent,
@@ -1768,8 +1887,8 @@ private fun HotspotCircularStrikerPopup(
                                 center = Offset(size.width * 0.30f, size.height * 0.20f)
                             )
                             drawCircle(
-                                color = primaryAccent.copy(alpha = if (isDark) 0.24f else 0.30f),
-                                radius = (size.minDimension / 2f) - 10.dp.toPx(),
+                                color = primaryAccent.copy(alpha = if (isDark) 0.26f else 0.32f),
+                                radius = (size.minDimension / 2f) - 7.dp.toPx(),
                                 center = center,
                                 style = Stroke(width = 1.dp.toPx())
                             )
@@ -1779,14 +1898,14 @@ private fun HotspotCircularStrikerPopup(
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 28.dp),
+                                .padding(horizontal = 16.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.Center
                         ) {
                             Text(
                                 text = person.fullName,
-                                fontSize = 21.sp,
-                                lineHeight = 26.sp,
+                                fontSize = 15.5.sp,
+                                lineHeight = 19.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 fontFamily = PlusJakartaSans,
                                 color = textPrimary,
@@ -1795,12 +1914,12 @@ private fun HotspotCircularStrikerPopup(
                                 overflow = TextOverflow.Ellipsis
                             )
 
-                            Spacer(modifier = Modifier.height(14.dp))
+                            Spacer(modifier = Modifier.height(7.dp))
 
                             Box(
                                 modifier = Modifier
-                                    .width(44.dp)
-                                    .height(2.dp)
+                                    .width(30.dp)
+                                    .height(1.5.dp)
                                     .clip(CircleShape)
                                     .background(
                                         Brush.horizontalGradient(
@@ -1813,23 +1932,21 @@ private fun HotspotCircularStrikerPopup(
                                     )
                             )
 
-                            Spacer(modifier = Modifier.height(12.dp))
+                            Spacer(modifier = Modifier.height(6.dp))
 
                             Text(
                                 text = "${person.strikeCount}",
-                                fontSize = 36.sp,
-                                lineHeight = 38.sp,
+                                fontSize = 25.sp,
+                                lineHeight = 27.sp,
                                 fontWeight = FontWeight.Black,
                                 fontFamily = PlusJakartaSans,
                                 color = primaryAccent,
                                 textAlign = TextAlign.Center
                             )
 
-                            Spacer(modifier = Modifier.height(2.dp))
-
                             Text(
                                 text = strikeUnitLabel,
-                                fontSize = 13.sp,
+                                fontSize = 10.5.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 fontFamily = PlusJakartaSans,
                                 color = textSecondary,
@@ -1842,15 +1959,15 @@ private fun HotspotCircularStrikerPopup(
                             Row(
                                 modifier = Modifier
                                     .align(Alignment.BottomCenter)
-                                    .padding(bottom = 18.dp),
-                                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                    .padding(bottom = 11.dp),
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 repeat(totalPeople.coerceAtMost(8)) { dotIdx ->
                                     val isCurrent = dotIdx == (activeIndex % totalPeople.coerceAtMost(8))
                                     Box(
                                         modifier = Modifier
-                                            .size(if (isCurrent) 7.dp else 5.dp)
+                                            .size(if (isCurrent) 6.dp else 4.dp)
                                             .clip(CircleShape)
                                             .background(
                                                 if (isCurrent) primaryAccent
@@ -1867,7 +1984,7 @@ private fun HotspotCircularStrikerPopup(
                     IconButton(
                         onClick = onNext,
                         modifier = Modifier
-                            .size(48.dp)
+                            .size(navBtnSizeDp)
                             .clip(CircleShape)
                             .background(if (isDark) Color(0xCC0D182D) else Color(0xEBFFFFFF))
                             .border(1.dp, primaryAccent.copy(alpha = 0.55f), CircleShape)

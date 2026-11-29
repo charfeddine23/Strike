@@ -30,6 +30,7 @@ object TaskPools {
     const val ROADMAP_LEVEL_1_XP = 1345L
     const val ROADMAP_LEVEL_500_XP = 1_000_000L
     const val ROADMAP_LEVEL_700_XP = 20_000_000L
+    const val DAILY_FULFILLMENT_WINDOW_MILLIS = 24L * 60L * 60L * 1000L
 
     private data class TaskBlueprint(
         val title: String,
@@ -1478,6 +1479,18 @@ object TaskPools {
         return SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(nowMillis))
     }
 
+    fun daysBetweenDateStrings(startDate: String?, endDate: String): Int {
+        if (startDate.isNullOrBlank()) return Int.MAX_VALUE
+        return try {
+            val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply { isLenient = false }
+            val start = sdf.parse(startDate.trim()) ?: return Int.MAX_VALUE
+            val end = sdf.parse(endDate.trim()) ?: return Int.MAX_VALUE
+            ((end.time - start.time) / DAILY_FULFILLMENT_WINDOW_MILLIS).toInt()
+        } catch (_: Exception) {
+            Int.MAX_VALUE
+        }
+    }
+
     /**
      * Sunday-anchored Weekly cycle key (every Sunday 00:00 starts a new Weekly grant window).
      */
@@ -1593,7 +1606,8 @@ object TaskPools {
         completedIds: Set<String>,
         seedKey: String,
         batchSize: Int,
-        nowMillis: Long = System.currentTimeMillis()
+        nowMillis: Long = System.currentTimeMillis(),
+        expireStaleDailyProgress: Boolean = false
     ): List<TaskItem> {
         val pool = when (period) {
             TaskPeriod.DAILY -> ALL_DAILY_TASKS
@@ -1611,15 +1625,25 @@ object TaskPools {
                     existing.status == TaskStatus.READY_TO_CLAIM || existing.currentCount >= freshMeta.targetCount -> TaskStatus.READY_TO_CLAIM
                     else -> TaskStatus.PENDING
                 }
-                val resolvedCount = if (resolvedStatus == TaskStatus.READY_TO_CLAIM) {
-                    freshMeta.targetCount
-                } else {
-                    existing.currentCount.coerceIn(0, (freshMeta.targetCount - 1).coerceAtLeast(0))
+                val isDailyPendingExpired = period == TaskPeriod.DAILY &&
+                    resolvedStatus == TaskStatus.PENDING &&
+                    existing.currentCount > 0 &&
+                    (expireStaleDailyProgress || existing.isDailyWindowExpired(nowMillis) || existing.progressStartedAtMillis <= 0L)
+                val resolvedCount = when {
+                    resolvedStatus == TaskStatus.READY_TO_CLAIM -> freshMeta.targetCount
+                    isDailyPendingExpired -> 0
+                    else -> existing.currentCount.coerceIn(0, (freshMeta.targetCount - 1).coerceAtLeast(0))
+                }
+                val resolvedProgressStart = when {
+                    period != TaskPeriod.DAILY -> 0L
+                    resolvedCount == 0 -> 0L
+                    else -> existing.progressStartedAtMillis.coerceAtLeast(0L)
                 }
                 freshMeta.copy(
                     currentCount = resolvedCount,
                     status = resolvedStatus,
-                    unlockAtMillis = unlockedTime
+                    unlockAtMillis = unlockedTime,
+                    progressStartedAtMillis = resolvedProgressStart
                 )
             }
             .take(batchSize)
@@ -1658,7 +1682,8 @@ object TaskPools {
             .copy(
                 currentCount = 0,
                 status = TaskStatus.PENDING,
-                unlockAtMillis = unlockAtMillis
+                unlockAtMillis = unlockAtMillis,
+                progressStartedAtMillis = 0L
             )
     }
 

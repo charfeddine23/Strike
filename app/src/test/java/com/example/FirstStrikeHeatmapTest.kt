@@ -1379,11 +1379,27 @@ class FirstStrikeHeatmapTest {
             Shadows.shadowOf(Looper.getMainLooper()).idle()
             composeRule.onAllNodesWithTag("heatmap_hotspot_marker_hotspot_0_$personId").fetchSemanticsNodes().isNotEmpty()
         }
-        composeRule.onNodeWithTag("heatmap_hotspot_marker_hotspot_0_$personId").performClick()
+        val markerNode = composeRule.onNodeWithTag("heatmap_hotspot_marker_hotspot_0_$personId")
+        val markerBounds = markerNode.getBoundsInRoot()
+        val markerCenterX = (markerBounds.left + markerBounds.right) / 2f
+        val markerCenterY = (markerBounds.top + markerBounds.bottom) / 2f
+
+        markerNode.performClick()
         composeRule.waitForIdle()
 
         composeRule.onNodeWithTag("heatmap_hotspot_sheet").assertIsDisplayed()
-        composeRule.onNodeWithTag("hotspot_person_item_$personId").assertIsDisplayed()
+        val circleNode = composeRule.onNodeWithTag("hotspot_person_item_$personId").assertIsDisplayed()
+        val circleBounds = circleNode.getBoundsInRoot()
+        val circleWidthDp = circleBounds.right - circleBounds.left
+        val circleHeightDp = circleBounds.bottom - circleBounds.top
+        assertTrue("Circular popup should be compact (<= 170.dp), got $circleWidthDp", circleWidthDp.value <= 170f)
+        assertTrue("Circular popup height should be compact (<= 170.dp), got $circleHeightDp", circleHeightDp.value <= 170f)
+        assertTrue(
+            "Circular popup ($circleBounds) must emerge from and cover tapped hotspot center ($markerCenterX, $markerCenterY)",
+            markerCenterX in circleBounds.left..circleBounds.right &&
+                markerCenterY in circleBounds.top..circleBounds.bottom
+        )
+
         composeRule.onNode(
             hasTestTag("hotspot_person_item_$personId") and hasAnyDescendant(hasText("طاهر قسنطينة", substring = true)),
             useUnmergedTree = true

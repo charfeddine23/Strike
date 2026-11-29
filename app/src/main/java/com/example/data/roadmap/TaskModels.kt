@@ -81,12 +81,26 @@ data class TaskItem(
     val difficultyTier: Int = 1,
     val titleEn: String = title,
     val descriptionEn: String = description,
-    val unlockAtMillis: Long = 0L // 0L = unlocked immediately; > nowMillis = locked on cycle cooldown
+    val unlockAtMillis: Long = 0L, // 0L = unlocked immediately; > nowMillis = locked on cycle cooldown
+    val progressStartedAtMillis: Long = 0L // Epoch millis when current attempt started; DAILY goals must finish within 24h
 ) {
     val isReadyToClaim: Boolean get() = status == TaskStatus.READY_TO_CLAIM
     val isCompleted: Boolean get() = status == TaskStatus.COMPLETED || status == TaskStatus.SKIPPED
     val progressFraction: Float get() = (currentCount.toFloat() / targetCount.toFloat().coerceAtLeast(1f)).coerceIn(0f, 1f)
     fun isLocked(nowMillis: Long = System.currentTimeMillis()): Boolean = unlockAtMillis > nowMillis
+    fun isDailyWindowExpired(nowMillis: Long = System.currentTimeMillis()): Boolean {
+        return period == TaskPeriod.DAILY &&
+            status == TaskStatus.PENDING &&
+            currentCount > 0 &&
+            progressStartedAtMillis > 0L &&
+            (nowMillis - progressStartedAtMillis) > TaskPools.DAILY_FULFILLMENT_WINDOW_MILLIS
+    }
+    fun dailyWindowRemainingMillis(nowMillis: Long = System.currentTimeMillis()): Long {
+        if (period != TaskPeriod.DAILY || status != TaskStatus.PENDING || currentCount <= 0 || progressStartedAtMillis <= 0L) {
+            return 0L
+        }
+        return ((progressStartedAtMillis + TaskPools.DAILY_FULFILLMENT_WINDOW_MILLIS) - nowMillis).coerceAtLeast(0L)
+    }
     // Eternal / Annual tasks CANNOT be skipped with keys — genuine completion is strictly enforced
     val canBeSkipped: Boolean get() = period != TaskPeriod.YEARLY && period != TaskPeriod.EVERLASTING
     fun getLocalizedTitle(lang: String): String = if (lang == "ar") title else titleEn
