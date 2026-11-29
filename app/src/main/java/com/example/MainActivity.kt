@@ -206,6 +206,9 @@ class MainActivity : FragmentActivity() {
         CallNotificationHelper.createNotificationChannel(this)
         pendingNotificationIndividualId.value = extractNotificationIndividualId(intent)
         enableEdgeToEdge()
+        if (viewModel.isScreenshotBlockingEnabled.value || !viewModel.isAppUnlocked.value) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        }
 
         setContent {
             val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
@@ -222,17 +225,20 @@ class MainActivity : FragmentActivity() {
 
             val rootView = LocalView.current
             if (!rootView.isInEditMode) {
-                SideEffect {
+                LaunchedEffect(rootView, isDarkTheme) {
                     val controller = WindowCompat.getInsetsController(window, rootView)
-                    controller.isAppearanceLightStatusBars = !isDarkTheme
-                    controller.isAppearanceLightNavigationBars = !isDarkTheme
-
-                    if (isScreenSecureRequired) {
-                        window.setFlags(
-                            WindowManager.LayoutParams.FLAG_SECURE,
-                            WindowManager.LayoutParams.FLAG_SECURE
-                        )
-                    } else {
+                    if (controller.isAppearanceLightStatusBars != !isDarkTheme) {
+                        controller.isAppearanceLightStatusBars = !isDarkTheme
+                    }
+                    if (controller.isAppearanceLightNavigationBars != !isDarkTheme) {
+                        controller.isAppearanceLightNavigationBars = !isDarkTheme
+                    }
+                }
+                LaunchedEffect(isScreenSecureRequired) {
+                    val hasSecureFlag = (window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE) != 0
+                    if (isScreenSecureRequired && !hasSecureFlag) {
+                        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                    } else if (!isScreenSecureRequired && hasSecureFlag) {
                         window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
                     }
                 }
@@ -343,9 +349,8 @@ fun LiquidGlassApp(
     val isDataEntryOpen by viewModel.isDataEntryOpen.collectAsStateWithLifecycle()
     val lifecycleOwner = LocalLifecycleOwner.current
 
-    // Automatically check for updates when entering the app (including after fingerprint unlock)
+    // Automatically check for updates once on entry (task cycles were just synced in ViewModel.init)
     LaunchedEffect(Unit) {
-        viewModel.refreshTaskCycles()
         viewModel.checkForAppUpdate(isAutoCheck = true)
     }
 
@@ -358,12 +363,17 @@ fun LiquidGlassApp(
         onConsumeNotificationIndividualId()
     }
 
-    // Check for updates & refresh dynamic task cycles every time the user returns to the app
+    // Refresh task cycles & check updates on subsequent resumes when returning from background
     DisposableEffect(lifecycleOwner) {
+        var skipInitialResume = true
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
-                viewModel.refreshTaskCycles()
-                viewModel.checkForAppUpdate(isAutoCheck = true)
+                if (skipInitialResume) {
+                    skipInitialResume = false
+                } else {
+                    viewModel.refreshTaskCycles()
+                    viewModel.checkForAppUpdate(isAutoCheck = true)
+                }
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -453,6 +463,7 @@ fun LiquidGlassApp(
         val isTransitioning = curtainProgress in 0.001f..0.999f
         val transitionArc = sin(curtainProgress * PI).toFloat().coerceIn(0f, 1f)
         val canUseRenderBlur = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !isRobolectricRuntime()
+        val cachedBlurEffects = remember { mutableMapOf<Int, androidx.compose.ui.graphics.RenderEffect>() }
 
         if (showMainPages) {
         Box(
@@ -462,8 +473,15 @@ fun LiquidGlassApp(
                 .graphicsLayer {
                     // Blur In: soft optical bokeh (24dp) sharpens into razor focus (0dp) as pages arrive
                     val blurPx = (1f - curtainProgress) * maxPagesBlurPx
-                    renderEffect = if (canUseRenderBlur && blurPx > 0.5f) {
-                        RenderEffect.createBlurEffect(blurPx, blurPx, Shader.TileMode.CLAMP).asComposeRenderEffect()
+                    val quantizedBlur = ((blurPx / 2f).toInt() * 2).coerceIn(0, 26)
+                    renderEffect = if (canUseRenderBlur && quantizedBlur >= 2) {
+                        cachedBlurEffects.getOrPut(quantizedBlur) {
+                            RenderEffect.createBlurEffect(
+                                quantizedBlur.toFloat(),
+                                quantizedBlur.toFloat(),
+                                Shader.TileMode.CLAMP
+                            ).asComposeRenderEffect()
+                        }
                     } else {
                         null
                     }
@@ -721,8 +739,15 @@ fun LiquidGlassApp(
                     .graphicsLayer {
                         // Blur Out: map recedes softly backward into deep bokeh (0dp -> 26dp)
                         val blurPx = curtainProgress * maxHeatmapBlurPx
-                        renderEffect = if (canUseRenderBlur && blurPx > 0.5f) {
-                            RenderEffect.createBlurEffect(blurPx, blurPx, Shader.TileMode.CLAMP).asComposeRenderEffect()
+                        val quantizedBlur = ((blurPx / 2f).toInt() * 2).coerceIn(0, 26)
+                        renderEffect = if (canUseRenderBlur && quantizedBlur >= 2) {
+                            cachedBlurEffects.getOrPut(quantizedBlur) {
+                                RenderEffect.createBlurEffect(
+                                    quantizedBlur.toFloat(),
+                                    quantizedBlur.toFloat(),
+                                    Shader.TileMode.CLAMP
+                                ).asComposeRenderEffect()
+                            }
                         } else {
                             null
                         }

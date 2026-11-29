@@ -225,6 +225,14 @@ object RoadmapManager {
                     modified = true
                     nextItem = nextItem.copy(currentCount = 0, progressStartedAtMillis = 0L)
                 }
+                if (period == TaskPeriod.WEEKLY &&
+                    nextItem.status == TaskStatus.PENDING &&
+                    nextItem.currentCount > 0 &&
+                    (nextItem.isWeeklyWindowExpired(now) || nextItem.progressStartedAtMillis <= 0L)
+                ) {
+                    modified = true
+                    nextItem = nextItem.copy(currentCount = 0, progressStartedAtMillis = 0L)
+                }
                 nextItem
             }
             if (filtered.size != list.size) modified = true
@@ -256,17 +264,19 @@ object RoadmapManager {
             }
         }
 
-        // 2. Weekly Cycle (Capacity 7, Sunday 12:00 AM grant day)
+        // 2. Weekly Cycle (Capacity 7, Sunday 12:00 AM grant day; partial attempts expire after 7 days)
         val currentWeek = TaskPools.currentWeekString(now)
         val lastWeek = prefs.getString(KEY_LAST_WEEKLY_CODE, null)
         if (lastWeek != currentWeek || currentWeekly == null) {
+            val weeksDelta = TaskPools.weeksBetweenWeekStrings(lastWeek, currentWeek)
             val freshWeekly = TaskPools.fillActiveBatch(
                 period = TaskPeriod.WEEKLY,
                 existingPending = currentWeekly.orEmpty(),
                 completedIds = completed,
                 seedKey = currentWeek,
                 batchSize = 7,
-                nowMillis = now
+                nowMillis = now,
+                expireStaleWeeklyProgress = weeksDelta >= 2 || weeksDelta < 0
             )
             _weeklyTasks.value = freshWeekly
             saveTasks(context, KEY_WEEKLY_TASKS_JSON, freshWeekly)
@@ -870,12 +880,23 @@ object RoadmapManager {
                     effectiveItem = effectiveItem.copy(currentCount = 0, progressStartedAtMillis = 0L)
                 }
 
+                // Weekly Tasks Rule: target MUST be reached within 1 week (7 days); otherwise prior partial progress is voided
+                if (effectiveItem.period == TaskPeriod.WEEKLY &&
+                    effectiveItem.status == TaskStatus.PENDING &&
+                    effectiveItem.currentCount > 0 &&
+                    (effectiveItem.progressStartedAtMillis <= 0L ||
+                        (now - effectiveItem.progressStartedAtMillis) > TaskPools.WEEKLY_FULFILLMENT_WINDOW_MILLIS)
+                ) {
+                    changed = true
+                    effectiveItem = effectiveItem.copy(currentCount = 0, progressStartedAtMillis = 0L)
+                }
+
                 if (effectiveItem.status == TaskStatus.PENDING &&
                     !effectiveItem.isLocked(now) &&
                     shouldIncrement(effectiveItem, actionType)
                 ) {
                     changed = true
-                    val startedAt = if (effectiveItem.period == TaskPeriod.DAILY) {
+                    val startedAt = if (effectiveItem.period == TaskPeriod.DAILY || effectiveItem.period == TaskPeriod.WEEKLY) {
                         if (effectiveItem.currentCount == 0 || effectiveItem.progressStartedAtMillis <= 0L) now
                         else effectiveItem.progressStartedAtMillis
                     } else {

@@ -8,6 +8,7 @@ import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -37,15 +38,18 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.TaskAlt
+import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -172,7 +176,8 @@ fun TasksScreen(
                 nowMillis = tick
                 val expired = (viewModel.dailyTasks.value + viewModel.weeklyTasks.value + viewModel.monthlyTasks.value)
                     .any { it.unlockAtMillis in 1L..tick } ||
-                    viewModel.dailyTasks.value.any { it.isDailyWindowExpired(tick) }
+                    viewModel.dailyTasks.value.any { it.isDailyWindowExpired(tick) } ||
+                    viewModel.weeklyTasks.value.any { it.isWeeklyWindowExpired(tick) }
                 if (expired) {
                     viewModel.refreshTaskCycles()
                 }
@@ -368,28 +373,98 @@ fun TasksScreen(
                                 ),
                                 verticalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
-                                items(currentTasks, key = { it.id }) { task ->
-                                    TaskItemCard(
-                                        task = task,
-                                        nowMillis = nowMillis,
-                                        currentLang = currentLang,
-                                        isDarkTheme = isDarkTheme,
-                                        availableKeysForType = when (task.requiredSkipKey) {
-                                            SkipKeyType.WOODEN -> woodenKeys
-                                            SkipKeyType.BRONZE -> bronzeKeys
-                                            SkipKeyType.SILVER -> silverKeys
-                                        },
-                                        onClaimReward = {
-                                            HapticHelper.triggerActionHaptic(context, isHapticEnabled)
-                                            view.playSoundEffect(SoundEffectConstants.CLICK)
-                                            viewModel.claimTaskReward(task.id)
-                                        },
-                                        onSkipWithKey = {
-                                            HapticHelper.triggerActionHaptic(context, isHapticEnabled)
-                                            view.playSoundEffect(SoundEffectConstants.CLICK)
-                                            viewModel.useSkipKeyForTask(task.id)
+                                if (selectedTaskPeriod != TaskPeriod.YEARLY && selectedTaskPeriod != TaskPeriod.EVERLASTING) {
+                                    item(key = "cycle_summary_${selectedTaskPeriod.name}") {
+                                        TasksCycleOverviewBanner(
+                                            period = selectedTaskPeriod,
+                                            tasks = currentTasks,
+                                            nowMillis = nowMillis,
+                                            isAr = isAr,
+                                            isFr = isFr,
+                                            isDarkTheme = isDarkTheme,
+                                            cyanAccent = cyanAccent,
+                                            mintAccent = ledgerAccent,
+                                            amberAccent = amberAccent
+                                        )
+                                    }
+                                }
+
+                                if (currentTasks.isEmpty()) {
+                                    item(key = "tasks_empty_state") {
+                                        LiquidGlassCard(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(top = 8.dp),
+                                            shape = RoundedCornerShape(18.dp),
+                                            darkTheme = isDarkTheme
+                                        ) {
+                                            Column(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .padding(20.dp),
+                                                horizontalAlignment = Alignment.CenterHorizontally,
+                                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Default.TaskAlt,
+                                                    contentDescription = null,
+                                                    tint = cyanAccent,
+                                                    modifier = Modifier.size(30.dp)
+                                                )
+                                                Text(
+                                                    text = when {
+                                                        isAr -> "لا توجد مهام ضمن هذا التصنيف حالياً"
+                                                        isFr -> "Aucune tâche dans ce filtre"
+                                                        else -> "No tasks match this filter right now"
+                                                    },
+                                                    fontSize = 13.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = if (isDarkTheme) Color.White else DayTextPrimary
+                                                )
+                                                if (everlastingFilter != 0 && (selectedTaskPeriod == TaskPeriod.YEARLY || selectedTaskPeriod == TaskPeriod.EVERLASTING)) {
+                                                    OutlinedButton(
+                                                        onClick = { everlastingFilter = 0 },
+                                                        shape = RoundedCornerShape(10.dp)
+                                                    ) {
+                                                        Text(
+                                                            text = if (isAr) "عرض جميع المهام" else "Show all tasks",
+                                                            fontSize = 12.sp,
+                                                            fontWeight = FontWeight.Bold
+                                                        )
+                                                    }
+                                                }
+                                            }
                                         }
-                                    )
+                                    }
+                                } else {
+                                    items(currentTasks, key = { it.id }) { task ->
+                                        TaskItemCard(
+                                            task = task,
+                                            nowMillis = nowMillis,
+                                            currentLang = currentLang,
+                                            isDarkTheme = isDarkTheme,
+                                            availableKeysForType = when (task.requiredSkipKey) {
+                                                SkipKeyType.WOODEN -> woodenKeys
+                                                SkipKeyType.BRONZE -> bronzeKeys
+                                                SkipKeyType.SILVER -> silverKeys
+                                            },
+                                            modifier = Modifier.animateItem(
+                                                fadeInSpec = tween(180),
+                                                fadeOutSpec = tween(150),
+                                                placementSpec = tween(220, easing = FastOutSlowInEasing)
+                                            ),
+                                            onClaimReward = {
+                                                HapticHelper.triggerActionHaptic(context, isHapticEnabled)
+                                                view.playSoundEffect(SoundEffectConstants.CLICK)
+                                                viewModel.claimTaskReward(task.id)
+                                            },
+                                            onSkipWithKey = {
+                                                HapticHelper.triggerActionHaptic(context, isHapticEnabled)
+                                                view.playSoundEffect(SoundEffectConstants.CLICK)
+                                                viewModel.useSkipKeyForTask(task.id)
+                                            }
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -416,30 +491,34 @@ fun TasksScreen(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 PeriodFilterChip(
-                                    label = if (isAr) "يومية (5)" else "Daily (5)",
+                                    label = if (isAr) "اليومية • 5" else if (isFr) "Jour • 5" else "Daily • 5",
                                     isSelected = selectedTaskPeriod == TaskPeriod.DAILY,
+                                    hasReadyTask = dailyTasks.any { it.isReadyToClaim },
                                     accentColor = cyanAccent,
                                     isDarkTheme = isDarkTheme,
                                     onClick = { selectedTaskPeriod = TaskPeriod.DAILY }
                                 )
                                 PeriodFilterChip(
-                                    label = if (isAr) "أسبوعية (7)" else "Weekly (7)",
+                                    label = if (isAr) "الأسبوعية • 7" else if (isFr) "Semaine • 7" else "Weekly • 7",
                                     isSelected = selectedTaskPeriod == TaskPeriod.WEEKLY,
+                                    hasReadyTask = weeklyTasks.any { it.isReadyToClaim },
                                     accentColor = cyanAccent,
                                     isDarkTheme = isDarkTheme,
                                     onClick = { selectedTaskPeriod = TaskPeriod.WEEKLY }
                                 )
                                 PeriodFilterChip(
-                                    label = if (isAr) "شهرية (10)" else "Monthly (10)",
+                                    label = if (isAr) "الشهرية • 10" else if (isFr) "Mois • 10" else "Monthly • 10",
                                     isSelected = selectedTaskPeriod == TaskPeriod.MONTHLY,
+                                    hasReadyTask = monthlyTasks.any { it.isReadyToClaim },
                                     accentColor = cyanAccent,
                                     isDarkTheme = isDarkTheme,
                                     onClick = { selectedTaskPeriod = TaskPeriod.MONTHLY }
                                 )
                                 PeriodFilterChip(
-                                    label = if (isAr) "الأبدية (${yearlyTasks.size})" else "Eternal (${yearlyTasks.size})",
+                                    label = if (isAr) "الأبدية • ${yearlyTasks.size}" else if (isFr) "Éternel • ${yearlyTasks.size}" else "Eternal • ${yearlyTasks.size}",
                                     isSelected = selectedTaskPeriod == TaskPeriod.YEARLY,
-                                    accentColor = cyanAccent,
+                                    hasReadyTask = yearlyTasks.any { it.isReadyToClaim },
+                                    accentColor = amberAccent,
                                     isDarkTheme = isDarkTheme,
                                     modifier = Modifier.testTag("period_chip_eternal"),
                                     onClick = { selectedTaskPeriod = TaskPeriod.YEARLY }
@@ -887,12 +966,156 @@ fun SkipKeyShapeIcon(
 }
 
 @Composable
+private fun TasksCycleOverviewBanner(
+    period: TaskPeriod,
+    tasks: List<TaskItem>,
+    nowMillis: Long,
+    isAr: Boolean,
+    isFr: Boolean,
+    isDarkTheme: Boolean,
+    cyanAccent: Color,
+    mintAccent: Color,
+    amberAccent: Color
+) {
+    val readyCount = tasks.count { it.isReadyToClaim }
+    val lockedCount = tasks.count { it.isLocked(nowMillis) }
+    val activeCount = (tasks.size - readyCount - lockedCount).coerceAtLeast(0)
+    val titleColor = if (isDarkTheme) Color.White else DayTextPrimary
+    val mutedColor = if (isDarkTheme) Color(0xFF94A3B8) else DayTextSecondary
+
+    val ruleHint = when (period) {
+        TaskPeriod.DAILY -> when {
+            isAr -> "أكمل كل مهمة خلال 24 ساعة قبل انتهاء المحاولة • تتجدد 12:00 ليلاً"
+            isFr -> "Complétez chaque défi en 24h • Renouvellement à minuit"
+            else -> "Complete each attempt within 24h • Refreshes at 12:00 AM"
+        }
+        TaskPeriod.WEEKLY -> when {
+            isAr -> "أكمل كل مهمة خلال أسبوع واحد قبل انتهاء المهلة • تتجدد كل أحد 12:00 ليلاً"
+            isFr -> "Complétez chaque défi en 1 semaine • Renouvellement dimanche à minuit"
+            else -> "Complete each attempt within 1 week • Unlocks every Sunday at 12:00 AM"
+        }
+        TaskPeriod.MONTHLY -> when {
+            isAr -> "تتجدد المهام البديلة في اليوم 1 من كل شهر"
+            isFr -> "Renouvellement le 1er de chaque mois"
+            else -> "Replacement slots unlock on the 1st of each month"
+        }
+        else -> ""
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(if (isDarkTheme) Color(0xA60E1729) else Color(0xEAFFFFFF))
+            .border(
+                width = 1.dp,
+                color = if (readyCount > 0) mintAccent.copy(alpha = 0.55f) else if (isDarkTheme) Color(0x3038BDF8) else Color(0xFFD6E2F0),
+                shape = RoundedCornerShape(16.dp)
+            )
+            .padding(horizontal = 14.dp, vertical = 11.dp)
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                CycleStatMiniPill(
+                    label = if (isAr) "جاهزة" else if (isFr) "Prêtes" else "Ready",
+                    value = readyCount,
+                    accent = mintAccent,
+                    highlight = readyCount > 0,
+                    isDarkTheme = isDarkTheme
+                )
+                CycleStatMiniPill(
+                    label = if (isAr) "نشطة" else if (isFr) "Actives" else "Active",
+                    value = activeCount,
+                    accent = cyanAccent,
+                    highlight = false,
+                    isDarkTheme = isDarkTheme
+                )
+                CycleStatMiniPill(
+                    label = if (isAr) "بانتظار الفتح" else if (isFr) "En attente" else "Queued",
+                    value = lockedCount,
+                    accent = amberAccent,
+                    highlight = false,
+                    isDarkTheme = isDarkTheme
+                )
+            }
+
+            if (ruleHint.isNotEmpty()) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Icon(
+                        imageVector = if (period == TaskPeriod.DAILY || period == TaskPeriod.WEEKLY) Icons.Default.Timer else Icons.Default.Schedule,
+                        contentDescription = null,
+                        tint = if (period == TaskPeriod.DAILY || period == TaskPeriod.WEEKLY) cyanAccent else titleColor.copy(alpha = 0.7f),
+                        modifier = Modifier.size(13.dp)
+                    )
+                    Text(
+                        text = ruleHint,
+                        fontSize = 10.5.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = mutedColor,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CycleStatMiniPill(
+    label: String,
+    value: Int,
+    accent: Color,
+    highlight: Boolean,
+    isDarkTheme: Boolean
+) {
+    Row(
+        modifier = Modifier
+            .clip(RoundedCornerShape(10.dp))
+            .background(
+                if (highlight) accent.copy(alpha = if (isDarkTheme) 0.22f else 0.14f)
+                else if (isDarkTheme) Color(0x331E293B) else Color(0xFFF1F5F9)
+            )
+            .border(
+                width = if (highlight) 1.dp else 0.6.dp,
+                color = if (highlight) accent.copy(alpha = 0.75f) else accent.copy(alpha = 0.28f),
+                shape = RoundedCornerShape(10.dp)
+            )
+            .padding(horizontal = 10.dp, vertical = 5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Text(
+            text = "$value",
+            fontSize = 12.5.sp,
+            fontWeight = FontWeight.Black,
+            fontFamily = PlusJakartaSans,
+            color = accent
+        )
+        Text(
+            text = label,
+            fontSize = 10.5.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = if (isDarkTheme) Color(0xFFCBD5E1) else DayTextSecondary
+        )
+    }
+}
+
+@Composable
 fun TaskItemCard(
     task: TaskItem,
     nowMillis: Long = System.currentTimeMillis(),
     currentLang: String = "ar",
     isDarkTheme: Boolean = LocalAppDarkTheme.current,
     availableKeysForType: Int,
+    modifier: Modifier = Modifier,
     onClaimReward: () -> Unit = {},
     onSkipWithKey: () -> Unit
 ) {
@@ -911,405 +1134,484 @@ fun TaskItemCard(
     val mutedColor = if (isDarkTheme) Color(0xFF64748B) else DayTextTertiary
     val idBadgeBg = if (isDarkTheme) Color(0x2838BDF8) else Color(0x180284C7)
 
+    val stateAccent = when {
+        isReady -> mintAccent
+        task.isCompleted -> emeraldAccent
+        isLocked -> amberAccent
+        else -> cyanAccent
+    }
+    val animatedProgress by animateFloatAsState(
+        targetValue = when {
+            isReady || task.isCompleted -> 1f
+            isLocked -> 0f
+            else -> task.progressFraction
+        }.coerceIn(0f, 1f),
+        animationSpec = tween(durationMillis = 360, easing = FastOutSlowInEasing),
+        label = "task_progress_${task.id}"
+    )
+
     LiquidGlassCard(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .then(
                 when {
-                    isReady -> Modifier.border(1.4.dp, mintAccent, RoundedCornerShape(16.dp))
-                    isLocked -> Modifier.border(1.1.dp, amberAccent.copy(alpha = 0.55f), RoundedCornerShape(16.dp))
+                    isReady -> Modifier.border(1.4.dp, mintAccent.copy(alpha = 0.85f), RoundedCornerShape(18.dp))
+                    isLocked -> Modifier.border(1.dp, amberAccent.copy(alpha = 0.45f), RoundedCornerShape(18.dp))
                     else -> Modifier
                 }
             )
             .testTag("task_card_${task.id}"),
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(18.dp),
         darkTheme = isDarkTheme
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(14.dp)
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
+            // Zone 1: Leading Progress Ring + Meta Pills + Title & Clear Subtitle
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.Top
+                verticalAlignment = Alignment.Top,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(6.dp))
-                                .background(idBadgeBg)
-                                .border(0.9.dp, cyanAccent.copy(alpha = 0.6f), RoundedCornerShape(6.dp))
-                                .padding(horizontal = 6.dp, vertical = 2.dp)
-                                .testTag("task_id_badge_${task.id}")
-                        ) {
-                            Text(
-                                text = task.taskCode,
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.Black,
-                                fontFamily = PlusJakartaSans,
-                                color = cyanAccent
-                            )
-                        }
-
-                        val (tierLabel, tierColor) = when (task.difficultyTier) {
-                            1 -> (if (isAr) "سهل" else "Easy") to cyanAccent
-                            2 -> (if (isAr) "متوسط" else "Medium") to amberAccent
-                            3 -> (if (isAr) "متقدم" else "Hard") to if (isDarkTheme) Color(0xFFF97316) else Color(0xFFC2410C)
-                            else -> (if (isAr) "نخبوي" else "Elite") to violetAccent
-                        }
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(6.dp))
-                                .background(tierColor.copy(alpha = 0.16f))
-                                .border(0.8.dp, tierColor.copy(alpha = 0.6f), RoundedCornerShape(6.dp))
-                                .padding(horizontal = 6.dp, vertical = 2.dp)
-                        ) {
-                            Text(
-                                text = tierLabel,
-                                fontSize = 9.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = tierColor
+                // Visual Progress Ring / State Icon
+                Box(
+                    modifier = Modifier.size(44.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Canvas(modifier = Modifier.fillMaxSize()) {
+                        val strokeW = 3.2.dp.toPx()
+                        val radius = (size.minDimension - strokeW) / 2f
+                        val center = Offset(size.width / 2f, size.height / 2f)
+                        drawCircle(
+                            color = stateAccent.copy(alpha = if (isDarkTheme) 0.16f else 0.12f),
+                            radius = radius,
+                            center = center
+                        )
+                        drawCircle(
+                            color = stateAccent.copy(alpha = 0.24f),
+                            radius = radius,
+                            center = center,
+                            style = Stroke(width = strokeW)
+                        )
+                        if (animatedProgress > 0.005f) {
+                            drawArc(
+                                color = stateAccent,
+                                startAngle = -90f,
+                                sweepAngle = 360f * animatedProgress,
+                                useCenter = false,
+                                style = Stroke(width = strokeW, cap = StrokeCap.Round)
                             )
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(4.dp))
-
-                    Text(
-                        text = task.getLocalizedTitle(currentLang),
-                        fontWeight = FontWeight.Bold,
-                        fontFamily = PlusJakartaSans,
-                        fontSize = 14.sp,
-                        color = if (isLocked) descColor else titleColor
-                    )
-                    Text(
-                        text = task.getLocalizedDescription(currentLang),
-                        fontSize = 11.sp,
-                        color = descColor,
-                        modifier = Modifier.padding(top = 2.dp)
-                    )
+                    when {
+                        isReady -> Icon(
+                            imageVector = Icons.Default.AutoAwesome,
+                            contentDescription = null,
+                            tint = mintAccent,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        task.isCompleted -> Icon(
+                            imageVector = Icons.Default.CheckCircle,
+                            contentDescription = null,
+                            tint = emeraldAccent,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        isLocked -> Icon(
+                            imageVector = Icons.Default.Lock,
+                            contentDescription = null,
+                            tint = amberAccent,
+                            modifier = Modifier.size(17.dp)
+                        )
+                        else -> Text(
+                            text = if (task.targetCount <= 1) "0/${task.targetCount}" else "${task.currentCount}/${task.targetCount}",
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Black,
+                            fontFamily = PlusJakartaSans,
+                            color = stateAccent,
+                            maxLines = 1
+                        )
+                    }
                 }
 
-                Spacer(modifier = Modifier.width(8.dp))
-
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
-                    if (!task.canBeSkipped) {
+                    // Clean Top Meta Row: Code + Difficulty + No-Skip + XP Reward
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .background(idBadgeBg)
+                                    .border(0.8.dp, cyanAccent.copy(alpha = 0.55f), RoundedCornerShape(6.dp))
+                                    .padding(horizontal = 6.dp, vertical = 2.dp)
+                                    .testTag("task_id_badge_${task.id}")
+                            ) {
+                                Text(
+                                    text = task.taskCode,
+                                    fontSize = 9.5.sp,
+                                    fontWeight = FontWeight.Black,
+                                    fontFamily = PlusJakartaSans,
+                                    color = cyanAccent
+                                )
+                            }
+
+                            val (tierLabel, tierColor) = when (task.difficultyTier) {
+                                1 -> (if (isAr) "سهل" else if (isFr) "Facile" else "Easy") to cyanAccent
+                                2 -> (if (isAr) "متوسط" else if (isFr) "Moyen" else "Medium") to amberAccent
+                                3 -> (if (isAr) "متقدم" else if (isFr) "Difficile" else "Hard") to if (isDarkTheme) Color(0xFFF97316) else Color(0xFFC2410C)
+                                else -> (if (isAr) "نخبوي" else if (isFr) "Élite" else "Elite") to violetAccent
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .background(tierColor.copy(alpha = 0.14f))
+                                    .padding(horizontal = 6.dp, vertical = 2.dp)
+                            ) {
+                                Text(
+                                    text = tierLabel,
+                                    fontSize = 9.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = tierColor
+                                )
+                            }
+
+                            if (!task.canBeSkipped) {
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(6.dp))
+                                        .background(amberAccent.copy(alpha = if (isDarkTheme) 0.16f else 0.12f))
+                                        .border(0.8.dp, amberAccent.copy(alpha = 0.55f), RoundedCornerShape(6.dp))
+                                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                                        .testTag("task_cant_skip_badge_${task.id}")
+                                ) {
+                                    Text(
+                                        text = "can't skip",
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 9.sp,
+                                        color = amberAccent,
+                                        maxLines = 1
+                                    )
+                                }
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.width(6.dp))
+
                         Box(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(8.dp))
-                                .background(amberAccent.copy(alpha = if (isDarkTheme) 0.16f else 0.12f))
-                                .border(1.dp, amberAccent.copy(alpha = 0.6f), RoundedCornerShape(8.dp))
-                                .padding(horizontal = 7.dp, vertical = 4.dp)
-                                .testTag("task_cant_skip_badge_${task.id}")
+                                .background(
+                                    if (isReady) mintAccent.copy(alpha = if (isDarkTheme) 0.24f else 0.16f)
+                                    else emeraldAccent.copy(alpha = if (isDarkTheme) 0.18f else 0.12f)
+                                )
+                                .border(
+                                    width = 1.dp,
+                                    color = (if (isReady) mintAccent else emeraldAccent).copy(alpha = 0.85f),
+                                    shape = RoundedCornerShape(8.dp)
+                                )
+                                .padding(horizontal = 8.dp, vertical = 3.dp)
                         ) {
                             Text(
-                                text = "can't skip",
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 10.sp,
-                                color = amberAccent,
+                                text = "+${task.xpBounty} XP",
+                                fontWeight = FontWeight.Black,
+                                fontSize = 10.5.sp,
+                                fontFamily = PlusJakartaSans,
+                                color = if (isReady) mintAccent else emeraldAccent,
                                 maxLines = 1
                             )
                         }
                     }
 
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(
-                                if (isReady) mintAccent.copy(alpha = if (isDarkTheme) 0.22f else 0.15f)
-                                else emeraldAccent.copy(alpha = if (isDarkTheme) 0.2f else 0.14f)
-                            )
-                            .border(1.dp, if (isReady) mintAccent else emeraldAccent, RoundedCornerShape(8.dp))
-                            .padding(horizontal = 8.dp, vertical = 4.dp)
-                    ) {
-                        Text(
-                            text = "+${task.xpBounty} XP",
-                            fontWeight = FontWeight.Black,
-                            fontSize = 11.sp,
-                            color = if (isReady) mintAccent else emeraldAccent,
-                            maxLines = 1
-                        )
-                    }
+                    Text(
+                        text = task.getLocalizedTitle(currentLang),
+                        fontWeight = FontWeight.Bold,
+                        fontFamily = PlusJakartaSans,
+                        fontSize = 14.5.sp,
+                        lineHeight = 19.sp,
+                        color = if (isLocked) descColor else titleColor
+                    )
+
+                    Text(
+                        text = task.getLocalizedDescription(currentLang),
+                        fontSize = 11.5.sp,
+                        lineHeight = 16.sp,
+                        color = descColor
+                    )
                 }
             }
 
-            Spacer(modifier = Modifier.height(10.dp))
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(6.dp)
-                        .clip(RoundedCornerShape(3.dp))
-                        .background(if (isDarkTheme) Color(0x331E293B) else DayGlassSurfaceElevated)
+            // Zone 2: Smooth Animated Linear Progress Track + 24h Daily Timer Pill (when active)
+            if (!isLocked) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     Box(
                         modifier = Modifier
-                            .fillMaxWidth(task.progressFraction)
-                            .height(6.dp)
-                            .background(
-                                when {
-                                    isReady -> mintAccent
-                                    task.isCompleted -> emeraldAccent
-                                    isLocked -> mutedColor
-                                    else -> cyanAccent
-                                }
-                            )
+                            .weight(1f)
+                            .height(7.dp)
+                            .clip(CircleShape)
+                            .background(if (isDarkTheme) Color(0x331E293B) else DayGlassSurfaceElevated)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth(animatedProgress)
+                                .height(7.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    Brush.horizontalGradient(
+                                        listOf(stateAccent.copy(alpha = 0.82f), stateAccent)
+                                    )
+                                )
+                        )
+                    }
+                    Text(
+                        text = "${task.currentCount} / ${task.targetCount}",
+                        fontSize = 11.sp,
+                        fontFamily = PlusJakartaSans,
+                        color = if (isReady) mintAccent else if (isDarkTheme) Color(0xFFCBD5E1) else DayTextSecondary,
+                        fontWeight = FontWeight.ExtraBold
                     )
                 }
-                Spacer(modifier = Modifier.width(10.dp))
-                Text(
-                    text = "${task.currentCount} / ${task.targetCount}",
-                    fontSize = 10.sp,
-                    color = if (isReady) mintAccent else if (isDarkTheme) Color(0xFFCBD5E1) else DayTextSecondary,
-                    fontWeight = FontWeight.Bold
-                )
             }
 
-            if (task.period == TaskPeriod.DAILY &&
+            if ((task.period == TaskPeriod.DAILY || task.period == TaskPeriod.WEEKLY) &&
                 task.status == TaskStatus.PENDING &&
                 task.currentCount > 0 &&
                 task.progressStartedAtMillis > 0L
             ) {
-                val dailyDeadline = task.progressStartedAtMillis + TaskPools.DAILY_FULFILLMENT_WINDOW_MILLIS
-                val remainingStr = TaskPools.formatRemainingCountdown(dailyDeadline, nowMillis, currentLang)
-                Text(
-                    text = when {
-                        isAr -> "شرط الإنجاز خلال 24 ساعة • المتبقي: $remainingStr"
-                        isFr -> "Objectif sous 24h • Reste : $remainingStr"
-                        else -> "24h fulfillment window • $remainingStr left"
-                    },
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = amberAccent,
-                    modifier = Modifier.padding(top = 6.dp)
-                )
+                val windowMillis = if (task.period == TaskPeriod.DAILY) {
+                    TaskPools.DAILY_FULFILLMENT_WINDOW_MILLIS
+                } else {
+                    TaskPools.WEEKLY_FULFILLMENT_WINDOW_MILLIS
+                }
+                val deadlineMillis = task.progressStartedAtMillis + windowMillis
+                val remainingStr = TaskPools.formatRemainingCountdown(deadlineMillis, nowMillis, currentLang)
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(amberAccent.copy(alpha = if (isDarkTheme) 0.14f else 0.10f))
+                        .padding(horizontal = 9.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Timer,
+                        contentDescription = null,
+                        tint = amberAccent,
+                        modifier = Modifier.size(13.dp)
+                    )
+                    Text(
+                        text = if (task.period == TaskPeriod.DAILY) {
+                            when {
+                                isAr -> "مهلة 24 ساعة • المتبقي: $remainingStr"
+                                isFr -> "Délai 24h • Reste : $remainingStr"
+                                else -> "24h window • $remainingStr left"
+                            }
+                        } else {
+                            when {
+                                isAr -> "مهلة أسبوع • المتبقي: $remainingStr"
+                                isFr -> "Délai 7j • Reste : $remainingStr"
+                                else -> "1-week window • $remainingStr left"
+                            }
+                        },
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = amberAccent
+                    )
+                }
             }
 
-            if (isReady || isLocked || task.isCompleted || task.canBeSkipped) {
-                Spacer(modifier = Modifier.height(10.dp))
-            }
-
+            // Zone 3: Single Clean Contextual Action Footer
             when {
                 isReady -> {
-                    Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(
-                            text = when (task.period) {
-                                TaskPeriod.DAILY -> if (isAr) {
-                                    "اكتمل الهدف! اضغط «جمع» لاستلام المكافأة واستبدالها بمهمة جديدة تفتح 12:00 ليلاً"
-                                } else {
-                                    "Goal met! Tap Collect to claim XP and queue a replacement for midnight"
-                                }
-                                TaskPeriod.WEEKLY -> if (isAr) {
-                                    "اكتمل الهدف! اضغط «جمع» لاستلام المكافأة وتجهيز مهمة جديدة ليوم الأحد"
-                                } else {
-                                    "Goal met! Tap Collect to claim XP and queue a replacement for Sunday"
-                                }
-                                TaskPeriod.MONTHLY -> if (isAr) {
-                                    "اكتمل الهدف! اضغط «جمع» لاستلام المكافأة وتجهيز مهمة جديدة ليوم 1 من الشهر"
-                                } else {
-                                    "Goal met! Tap Collect to claim XP and queue a replacement for the 1st of month"
-                                }
-                                TaskPeriod.YEARLY, TaskPeriod.EVERLASTING -> if (isAr) {
-                                    "أنجزت مهمة أبدية! اضغط «جمع» لنقلها مباشرة إلى دفتر المهام المنجزة"
-                                } else {
-                                    "Eternal milestone reached! Tap Collect to move it to the Completed Tasks Ledger"
-                                }
-                            },
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = mintAccent
+                    Button(
+                        onClick = onClaimReward,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = mintAccent,
+                            contentColor = if (isDarkTheme) Color(0xFF041418) else Color.White
+                        ),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(44.dp)
+                            .testTag("btn_claim_task_${task.id}")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.AutoAwesome,
+                            contentDescription = null,
+                            modifier = Modifier.size(17.dp)
                         )
-                        Button(
-                            onClick = onClaimReward,
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = mintAccent,
-                                contentColor = if (isDarkTheme) Color(0xFF041418) else Color.White
-                            ),
-                            shape = RoundedCornerShape(10.dp),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(42.dp)
-                                .testTag("btn_claim_task_${task.id}")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.AutoAwesome,
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = if (isAr) "جمع (+${task.xpBounty} XP)" else "Collect (+${task.xpBounty} XP)",
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Black
-                            )
-                        }
+                        Spacer(modifier = Modifier.width(7.dp))
+                        Text(
+                            text = when {
+                                isAr -> "جمع المكافأة (+${task.xpBounty} XP)"
+                                isFr -> "Récupérer (+${task.xpBounty} XP)"
+                                else -> "Collect Reward (+${task.xpBounty} XP)"
+                            },
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Black
+                        )
                     }
                 }
                 isLocked -> {
                     val countdown = TaskPools.formatRemainingCountdown(task.unlockAtMillis, nowMillis, currentLang)
-                    val (grantTitle, grantSubtitle) = when (task.period) {
-                        TaskPeriod.DAILY -> Pair(
-                            when {
-                                isAr -> "منح وتجديد اليومي • الساعة 12:00 ليلاً"
-                                isFr -> "Attribution quotidienne • Minuit (00h00)"
-                                else -> "Daily Grant & Unlock • 12:00 AM Midnight"
-                            },
-                            when {
-                                isAr -> "تفتح المهمة البديلة في اليوم الجديد بعد:"
-                                isFr -> "Nouvelle permission à minuit dans :"
-                                else -> "Replacement task unlocks in:"
-                            }
-                        )
-                        TaskPeriod.WEEKLY -> Pair(
-                            when {
-                                isAr -> "يوم منح مهام 7 أيام • كل يوم أحد (12:00 ليلاً)"
-                                isFr -> "Attribution hebdo • Chaque Dimanche"
-                                else -> "Weekly Grant Day • Sunday (12:00 AM)"
-                            },
-                            when {
-                                isAr -> "تُمنح صلاحية الإنجاز بعد:"
-                                isFr -> "Ouverture dans :"
-                                else -> "Permission unlocks in:"
-                            }
-                        )
-                        TaskPeriod.MONTHLY -> Pair(
-                            when {
-                                isAr -> "يوم منح مهام الشهر • 1 من كل شهر (12:00 ليلاً)"
-                                isFr -> "Attribution mensuelle • 1er du mois"
-                                else -> "Monthly Grant Day • 1st of Month (12:00 AM)"
-                            },
-                            when {
-                                isAr -> "تُمنح صلاحية الإنجاز بعد:"
-                                isFr -> "Ouverture dans :"
-                                else -> "Permission unlocks in:"
-                            }
-                        )
-                        else -> "" to ""
+                    val unlockHint = when (task.period) {
+                        TaskPeriod.DAILY -> when {
+                            isAr -> "تفتح في اليوم الجديد (12:00 ليلاً)"
+                            isFr -> "Déblocage à minuit (00h00)"
+                            else -> "Unlocks at 12:00 AM midnight"
+                        }
+                        TaskPeriod.WEEKLY -> when {
+                            isAr -> "تفتح يوم الأحد (12:00 ليلاً)"
+                            isFr -> "Déblocage dimanche (00h00)"
+                            else -> "Unlocks Sunday (12:00 AM)"
+                        }
+                        TaskPeriod.MONTHLY -> when {
+                            isAr -> "تفتح في 1 من الشهر"
+                            isFr -> "Déblocage le 1er du mois"
+                            else -> "Unlocks 1st of month"
+                        }
+                        else -> ""
                     }
-                    Column(
+                    Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(12.dp))
-                            .background(amberAccent.copy(alpha = if (isDarkTheme) 0.14f else 0.10f))
-                            .border(1.dp, amberAccent.copy(alpha = 0.6f), RoundedCornerShape(12.dp))
-                            .padding(horizontal = 10.dp, vertical = 9.dp)
+                            .background(amberAccent.copy(alpha = if (isDarkTheme) 0.12f else 0.09f))
+                            .border(0.9.dp, amberAccent.copy(alpha = 0.45f), RoundedCornerShape(12.dp))
+                            .padding(horizontal = 11.dp, vertical = 8.dp)
                             .testTag("task_cooldown_timer_${task.id}"),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            modifier = Modifier.weight(1f)
                         ) {
                             Icon(
-                                imageVector = Icons.Default.Lock,
+                                imageVector = Icons.Default.Schedule,
                                 contentDescription = null,
                                 tint = amberAccent,
                                 modifier = Modifier.size(14.dp)
                             )
                             Text(
-                                text = grantTitle,
+                                text = unlockHint,
                                 fontSize = 10.5.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = amberAccent
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (isDarkTheme) Color(0xFFE2E8F0) else DayTextPrimary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(if (isDarkTheme) Color(0xCC0B1324) else DayGlassSurface)
+                                .border(1.dp, amberAccent.copy(alpha = 0.85f), RoundedCornerShape(8.dp))
+                                .padding(horizontal = 9.dp, vertical = 4.dp)
                         ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Schedule,
-                                    contentDescription = null,
-                                    tint = if (isDarkTheme) Color(0xFFFDE68A) else amberAccent,
-                                    modifier = Modifier.size(14.dp)
-                                )
-                                Spacer(modifier = Modifier.width(5.dp))
-                                Text(
-                                    text = grantSubtitle,
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = if (isDarkTheme) Color(0xFFE2E8F0) else DayTextPrimary
-                                )
-                            }
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Box(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .background(if (isDarkTheme) Color(0xCC0B1324) else DayGlassSurface)
-                                    .border(1.dp, amberAccent, RoundedCornerShape(8.dp))
-                                    .padding(horizontal = 9.dp, vertical = 4.dp)
-                            ) {
-                                Text(
-                                    text = countdown,
-                                    fontSize = 11.5.sp,
-                                    fontWeight = FontWeight.Black,
-                                    fontFamily = PlusJakartaSans,
-                                    color = amberAccent
-                                )
-                            }
+                            Text(
+                                text = countdown,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Black,
+                                fontFamily = PlusJakartaSans,
+                                color = amberAccent
+                            )
                         }
                     }
                 }
                 task.isCompleted -> {
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(emeraldAccent.copy(alpha = if (isDarkTheme) 0.12f else 0.08f))
+                            .padding(vertical = 7.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.Center
                     ) {
-                        Icon(imageVector = Icons.Default.CheckCircle, contentDescription = null, tint = emeraldAccent, modifier = Modifier.size(16.dp))
+                        Icon(
+                            imageVector = Icons.Default.CheckCircle,
+                            contentDescription = null,
+                            tint = emeraldAccent,
+                            modifier = Modifier.size(15.dp)
+                        )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = if (isAr) "مكتملة (+${task.xpBounty} XP حُصدت بنجاح)" else "Completed (+${task.xpBounty} XP Claimed)",
+                            text = when {
+                                isAr -> "مكتملة • +${task.xpBounty} XP"
+                                isFr -> "Terminée • +${task.xpBounty} XP"
+                                else -> "Completed • +${task.xpBounty} XP"
+                            },
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
                             color = emeraldAccent
                         )
                     }
                 }
-                !task.canBeSkipped -> Unit
-                else -> {
+                task.canBeSkipped -> {
+                    val keyColor = when (task.requiredSkipKey) {
+                        SkipKeyType.WOODEN -> if (isDarkTheme) Color(0xFFD97706) else Color(0xFF92400E)
+                        SkipKeyType.BRONZE -> if (isDarkTheme) Color(0xFFF59E0B) else Color(0xFFB45309)
+                        SkipKeyType.SILVER -> if (isDarkTheme) Color(0xFFE2E8F0) else Color(0xFF475569)
+                    }
+                    val hasKeyAvailable = availableKeysForType > 0
+
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            text = if (isAr) "تُنجز بالنشاط الفعلي أو بالتجاوز" else "Complete via activity or skip-key",
-                            fontSize = 10.sp,
-                            color = mutedColor,
-                            fontWeight = FontWeight.Medium
-                        )
-
-                        val keyColor = when (task.requiredSkipKey) {
-                            SkipKeyType.WOODEN -> if (isDarkTheme) Color(0xFFD97706) else Color(0xFF92400E)
-                            SkipKeyType.BRONZE -> if (isDarkTheme) Color(0xFFF59E0B) else Color(0xFFB45309)
-                            SkipKeyType.SILVER -> if (isDarkTheme) Color(0xFFE2E8F0) else Color(0xFF475569)
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Bolt,
+                                contentDescription = null,
+                                tint = cyanAccent.copy(alpha = 0.85f),
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Text(
+                                text = when {
+                                    isAr -> "تُحتسب تلقائياً عند التنفيذ"
+                                    isFr -> "Suivi automatique en direct"
+                                    else -> "Auto-tracked from activity"
+                                },
+                                fontSize = 10.5.sp,
+                                color = mutedColor,
+                                fontWeight = FontWeight.Medium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
-                        val hasKeyAvailable = availableKeysForType > 0
+
+                        Spacer(modifier = Modifier.width(8.dp))
 
                         OutlinedButton(
                             onClick = onSkipWithKey,
                             enabled = hasKeyAvailable,
                             shape = RoundedCornerShape(10.dp),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
                             border = androidx.compose.foundation.BorderStroke(
                                 1.1.dp,
                                 if (hasKeyAvailable) keyColor.copy(alpha = 0.8f) else mutedColor.copy(alpha = 0.35f)
@@ -1327,11 +1629,11 @@ fun TaskItemCard(
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
                                 text = when {
-                                    isAr -> "تجاوز"
-                                    isFr -> "Passer"
-                                    else -> "Skip"
+                                    isAr -> if (hasKeyAvailable) "تجاوز ($availableKeysForType)" else "تجاوز"
+                                    isFr -> if (hasKeyAvailable) "Passer ($availableKeysForType)" else "Passer"
+                                    else -> if (hasKeyAvailable) "Skip ($availableKeysForType)" else "Skip"
                                 },
-                                fontSize = 11.5.sp,
+                                fontSize = 11.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = if (hasKeyAvailable) keyColor else mutedColor
                             )
@@ -1347,6 +1649,7 @@ fun TaskItemCard(
 fun PeriodFilterChip(
     label: String,
     isSelected: Boolean,
+    hasReadyTask: Boolean = false,
     accentColor: Color = NeonCyan,
     isDarkTheme: Boolean = LocalAppDarkTheme.current,
     modifier: Modifier = Modifier,
@@ -1369,19 +1672,32 @@ fun PeriodFilterChip(
         else -> DayTextSecondary
     }
 
-    Box(
+    Row(
         modifier = modifier
-            .clip(RoundedCornerShape(10.dp))
+            .minimumInteractiveComponentSize()
+            .height(36.dp)
+            .clip(RoundedCornerShape(12.dp))
             .background(bgColor)
-            .border(1.dp, borderColor, RoundedCornerShape(10.dp))
+            .border(if (isSelected) 1.2.dp else 1.dp, borderColor, RoundedCornerShape(12.dp))
             .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 6.dp)
+            .padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
     ) {
+        if (hasReadyTask) {
+            Box(
+                modifier = Modifier
+                    .size(7.dp)
+                    .clip(CircleShape)
+                    .background(if (isDarkTheme) ElectricMint else DayEmerald)
+            )
+        }
         Text(
             text = label,
-            fontSize = 11.sp,
-            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-            color = textColor
+            fontSize = 11.5.sp,
+            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+            color = textColor,
+            maxLines = 1
         )
     }
 }

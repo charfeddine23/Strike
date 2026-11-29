@@ -26,6 +26,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -52,8 +53,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.AddLocationAlt
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Close
@@ -627,6 +626,14 @@ fun FirstStrikeHeatmapScreen(
         if (!isRobolectricRuntime()) {
             val mapView = remember(activeController) { activeController.getOrCreateMapView() }
 
+            AndroidView(
+                factory = {
+                    (mapView.parent as? ViewGroup)?.removeView(mapView)
+                    mapView
+                },
+                modifier = Modifier.fillMaxSize()
+            )
+
             DisposableEffect(lifecycleOwner, activeController, mapView) {
                 activeController.onStrikeTapped = { strikePoint, hotspot, screenPt ->
                     selectedStrikePoint = strikePoint
@@ -670,14 +677,6 @@ fun FirstStrikeHeatmapScreen(
                     }
                 }
             }
-
-            AndroidView(
-                factory = {
-                    (mapView.parent as? ViewGroup)?.removeView(mapView)
-                    mapView
-                },
-                modifier = Modifier.fillMaxSize()
-            )
         } else {
             // High-craft static dark/light tactical canvas preview for Robolectric JVM environment
             Box(modifier = Modifier.fillMaxSize()) {
@@ -1736,22 +1735,14 @@ private fun HotspotCircularStrikerPopup(
     val density = LocalDensity.current
     val circleDiameterDp = 152.dp
     val haloSizeDp = 176.dp
-    val navBtnSizeDp = 48.dp
-    val navGapDp = 6.dp
-    val totalRowWidthDp = if (totalPeople > 1) {
-        haloSizeDp + navBtnSizeDp * 2 + navGapDp * 2
-    } else {
-        haloSizeDp
-    }
 
-    val totalRowWidthPx = with(density) { totalRowWidthDp.toPx() }
     val haloSizePx = with(density) { haloSizeDp.toPx() }
     val edgePaddingPx = with(density) { 10.dp.toPx() }
     val topSafePx = with(density) { 64.dp.toPx() }
     val bottomSafePx = with(density) { 78.dp.toPx() }
 
-    val leftPx = (anchorPx.x - totalRowWidthPx / 2f)
-        .coerceIn(edgePaddingPx, (containerWidthPx - totalRowWidthPx - edgePaddingPx).coerceAtLeast(edgePaddingPx))
+    val leftPx = (anchorPx.x - haloSizePx / 2f)
+        .coerceIn(edgePaddingPx, (containerWidthPx - haloSizePx - edgePaddingPx).coerceAtLeast(edgePaddingPx))
     val topPx = (anchorPx.y - haloSizePx / 2f)
         .coerceIn(topSafePx, (containerHeightPx - haloSizePx - bottomSafePx).coerceAtLeast(topSafePx))
 
@@ -1771,230 +1762,203 @@ private fun HotspotCircularStrikerPopup(
         Box(
             modifier = Modifier
                 .offset { IntOffset(leftPx.roundToInt(), topPx.roundToInt()) }
-                .width(totalRowWidthDp)
-                .height(haloSizeDp)
+                .size(haloSizeDp)
                 .graphicsLayer {
                     scaleX = popupScale.value
                     scaleY = popupScale.value
                     alpha = popupAlpha.value
                     transformOrigin = TransformOrigin.Center
                 }
+                .then(
+                    if (totalPeople > 1) {
+                        Modifier.pointerInput(totalPeople, activeIndex) {
+                            var totalDrag = 0f
+                            detectHorizontalDragGestures(
+                                onDragStart = { totalDrag = 0f },
+                                onHorizontalDrag = { change, dragAmount ->
+                                    totalDrag += dragAmount
+                                    change.consume()
+                                },
+                                onDragEnd = {
+                                    if (totalDrag > 36f) onPrevious()
+                                    else if (totalDrag < -36f) onNext()
+                                }
+                            )
+                        }
+                    } else {
+                        Modifier
+                    }
+                )
                 .testTag("heatmap_hotspot_sheet"),
             contentAlignment = Alignment.Center
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(navGapDp)
-            ) {
-                if (totalPeople > 1) {
-                    IconButton(
-                        onClick = onPrevious,
-                        modifier = Modifier
-                            .size(navBtnSizeDp)
-                            .clip(CircleShape)
-                            .background(if (isDark) Color(0xCC0D182D) else Color(0xEBFFFFFF))
-                            .border(1.dp, primaryAccent.copy(alpha = 0.55f), CircleShape)
-                            .testTag("hotspot_prev_striker_btn")
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
-                            contentDescription = if (isAr) "السابق" else "Previous",
-                            tint = textPrimary
+            // Ambient jewel halo + expanding burst ring emerging from the hotspot
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val center = Offset(size.width / 2f, size.height / 2f)
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        0.00f to primaryAccent.copy(alpha = if (isDark) 0.40f else 0.28f),
+                        0.58f to secondaryAccent.copy(alpha = if (isDark) 0.16f else 0.12f),
+                        0.86f to primaryAccent.copy(alpha = 0.06f),
+                        1.00f to Color.Transparent,
+                        center = center,
+                        radius = size.minDimension / 2f
+                    ),
+                    radius = size.minDimension / 2f,
+                    center = center
+                )
+                val pulseAlpha = (1f - rippleProgress.value).coerceIn(0f, 1f) * 0.65f
+                if (pulseAlpha > 0.01f) {
+                    drawCircle(
+                        color = primaryAccent.copy(alpha = pulseAlpha),
+                        radius = (size.minDimension * 0.34f) + (size.minDimension * 0.16f * rippleProgress.value),
+                        center = center,
+                        style = Stroke(width = 2.dp.toPx())
+                    )
+                }
+            }
+
+            // Compact Circular Liquid-Glass Window covering the hotspot
+            Box(
+                modifier = Modifier
+                    .size(circleDiameterDp)
+                    .clip(CircleShape)
+                    .background(
+                        brush = Brush.radialGradient(
+                            colors = if (isDark) {
+                                listOf(
+                                    Color(0xF5152440),
+                                    Color(0xF70D172B),
+                                    Color(0xFA060B16)
+                                )
+                            } else {
+                                listOf(
+                                    Color(0xFFFFFFFF),
+                                    Color(0xFAF3F8FF),
+                                    Color(0xF5E2EEFC)
+                                )
+                            }
                         )
-                    }
+                    )
+                    .border(
+                        width = 1.8.dp,
+                        brush = Brush.sweepGradient(
+                            listOf(
+                                primaryAccent,
+                                Color.White.copy(alpha = if (isDark) 0.72f else 0.95f),
+                                secondaryAccent,
+                                primaryAccent.copy(alpha = 0.65f),
+                                primaryAccent
+                            )
+                        ),
+                        shape = CircleShape
+                    )
+                    .clickable(onClick = onOpenProfile)
+                    .testTag("hotspot_person_item_${person.id}"),
+                contentAlignment = Alignment.Center
+            ) {
+                // Subtle crystal specular highlight & inner hairline ring
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    val center = Offset(size.width / 2f, size.height / 2f)
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            0.00f to Color.White.copy(alpha = if (isDark) 0.14f else 0.65f),
+                            0.55f to Color.Transparent,
+                            center = Offset(size.width * 0.30f, size.height * 0.20f),
+                            radius = size.minDimension * 0.48f
+                        ),
+                        radius = size.minDimension * 0.48f,
+                        center = Offset(size.width * 0.30f, size.height * 0.20f)
+                    )
+                    drawCircle(
+                        color = primaryAccent.copy(alpha = if (isDark) 0.26f else 0.32f),
+                        radius = (size.minDimension / 2f) - 7.dp.toPx(),
+                        center = center,
+                        style = Stroke(width = 1.dp.toPx())
+                    )
                 }
 
-                Box(
-                    modifier = Modifier.size(haloSizeDp),
-                    contentAlignment = Alignment.Center
+                // Strictly ONLY Striker Name and Strike Count below it
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
                 ) {
-                    // Ambient jewel halo + expanding burst ring emerging from the hotspot
-                    Canvas(modifier = Modifier.fillMaxSize()) {
-                        val center = Offset(size.width / 2f, size.height / 2f)
-                        drawCircle(
-                            brush = Brush.radialGradient(
-                                0.00f to primaryAccent.copy(alpha = if (isDark) 0.40f else 0.28f),
-                                0.58f to secondaryAccent.copy(alpha = if (isDark) 0.16f else 0.12f),
-                                0.86f to primaryAccent.copy(alpha = 0.06f),
-                                1.00f to Color.Transparent,
-                                center = center,
-                                radius = size.minDimension / 2f
-                            ),
-                            radius = size.minDimension / 2f,
-                            center = center
-                        )
-                        val pulseAlpha = (1f - rippleProgress.value).coerceIn(0f, 1f) * 0.65f
-                        if (pulseAlpha > 0.01f) {
-                            drawCircle(
-                                color = primaryAccent.copy(alpha = pulseAlpha),
-                                radius = (size.minDimension * 0.34f) + (size.minDimension * 0.16f * rippleProgress.value),
-                                center = center,
-                                style = Stroke(width = 2.dp.toPx())
-                            )
-                        }
-                    }
+                    Text(
+                        text = person.fullName,
+                        fontSize = 15.5.sp,
+                        lineHeight = 19.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        fontFamily = PlusJakartaSans,
+                        color = textPrimary,
+                        textAlign = TextAlign.Center,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
 
-                    // Compact Circular Liquid-Glass Window covering the hotspot
+                    Spacer(modifier = Modifier.height(7.dp))
+
                     Box(
                         modifier = Modifier
-                            .size(circleDiameterDp)
+                            .width(30.dp)
+                            .height(1.5.dp)
                             .clip(CircleShape)
                             .background(
-                                brush = Brush.radialGradient(
-                                    colors = if (isDark) {
-                                        listOf(
-                                            Color(0xF5152440),
-                                            Color(0xF70D172B),
-                                            Color(0xFA060B16)
-                                        )
-                                    } else {
-                                        listOf(
-                                            Color(0xFFFFFFFF),
-                                            Color(0xFAF3F8FF),
-                                            Color(0xF5E2EEFC)
-                                        )
-                                    }
+                                Brush.horizontalGradient(
+                                    listOf(
+                                        Color.Transparent,
+                                        primaryAccent,
+                                        Color.Transparent
+                                    )
                                 )
                             )
-                            .border(
-                                width = 1.8.dp,
-                                brush = Brush.sweepGradient(
-                                    listOf(
-                                        primaryAccent,
-                                        Color.White.copy(alpha = if (isDark) 0.72f else 0.95f),
-                                        secondaryAccent,
-                                        primaryAccent.copy(alpha = 0.65f),
-                                        primaryAccent
-                                    )
-                                ),
-                                shape = CircleShape
-                            )
-                            .clickable(onClick = onOpenProfile)
-                            .testTag("hotspot_person_item_${person.id}"),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        // Subtle crystal specular highlight & inner hairline ring
-                        Canvas(modifier = Modifier.fillMaxSize()) {
-                            val center = Offset(size.width / 2f, size.height / 2f)
-                            drawCircle(
-                                brush = Brush.radialGradient(
-                                    0.00f to Color.White.copy(alpha = if (isDark) 0.14f else 0.65f),
-                                    0.55f to Color.Transparent,
-                                    center = Offset(size.width * 0.30f, size.height * 0.20f),
-                                    radius = size.minDimension * 0.48f
-                                ),
-                                radius = size.minDimension * 0.48f,
-                                center = Offset(size.width * 0.30f, size.height * 0.20f)
-                            )
-                            drawCircle(
-                                color = primaryAccent.copy(alpha = if (isDark) 0.26f else 0.32f),
-                                radius = (size.minDimension / 2f) - 7.dp.toPx(),
-                                center = center,
-                                style = Stroke(width = 1.dp.toPx())
-                            )
-                        }
+                    )
 
-                        // Strictly ONLY Striker Name and Strike Count below it
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Center
-                        ) {
-                            Text(
-                                text = person.fullName,
-                                fontSize = 15.5.sp,
-                                lineHeight = 19.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                fontFamily = PlusJakartaSans,
-                                color = textPrimary,
-                                textAlign = TextAlign.Center,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis
-                            )
+                    Spacer(modifier = Modifier.height(6.dp))
 
-                            Spacer(modifier = Modifier.height(7.dp))
+                    Text(
+                        text = "${person.strikeCount}",
+                        fontSize = 25.sp,
+                        lineHeight = 27.sp,
+                        fontWeight = FontWeight.Black,
+                        fontFamily = PlusJakartaSans,
+                        color = primaryAccent,
+                        textAlign = TextAlign.Center
+                    )
 
-                            Box(
-                                modifier = Modifier
-                                    .width(30.dp)
-                                    .height(1.5.dp)
-                                    .clip(CircleShape)
-                                    .background(
-                                        Brush.horizontalGradient(
-                                            listOf(
-                                                Color.Transparent,
-                                                primaryAccent,
-                                                Color.Transparent
-                                            )
-                                        )
-                                    )
-                            )
-
-                            Spacer(modifier = Modifier.height(6.dp))
-
-                            Text(
-                                text = "${person.strikeCount}",
-                                fontSize = 25.sp,
-                                lineHeight = 27.sp,
-                                fontWeight = FontWeight.Black,
-                                fontFamily = PlusJakartaSans,
-                                color = primaryAccent,
-                                textAlign = TextAlign.Center
-                            )
-
-                            Text(
-                                text = strikeUnitLabel,
-                                fontSize = 10.5.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                fontFamily = PlusJakartaSans,
-                                color = textSecondary,
-                                textAlign = TextAlign.Center,
-                                maxLines = 1
-                            )
-                        }
-
-                        if (totalPeople > 1) {
-                            Row(
-                                modifier = Modifier
-                                    .align(Alignment.BottomCenter)
-                                    .padding(bottom = 11.dp),
-                                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                repeat(totalPeople.coerceAtMost(8)) { dotIdx ->
-                                    val isCurrent = dotIdx == (activeIndex % totalPeople.coerceAtMost(8))
-                                    Box(
-                                        modifier = Modifier
-                                            .size(if (isCurrent) 6.dp else 4.dp)
-                                            .clip(CircleShape)
-                                            .background(
-                                                if (isCurrent) primaryAccent
-                                                else textSecondary.copy(alpha = 0.35f)
-                                            )
-                                    )
-                                }
-                            }
-                        }
-                    }
+                    Text(
+                        text = strikeUnitLabel,
+                        fontSize = 10.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        fontFamily = PlusJakartaSans,
+                        color = textSecondary,
+                        textAlign = TextAlign.Center,
+                        maxLines = 1
+                    )
                 }
 
                 if (totalPeople > 1) {
-                    IconButton(
-                        onClick = onNext,
+                    Row(
                         modifier = Modifier
-                            .size(navBtnSizeDp)
-                            .clip(CircleShape)
-                            .background(if (isDark) Color(0xCC0D182D) else Color(0xEBFFFFFF))
-                            .border(1.dp, primaryAccent.copy(alpha = 0.55f), CircleShape)
-                            .testTag("hotspot_next_striker_btn")
+                            .align(Alignment.BottomCenter)
+                            .padding(bottom = 11.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                            contentDescription = if (isAr) "التالي" else "Next",
-                            tint = textPrimary
-                        )
+                        repeat(totalPeople.coerceAtMost(8)) { dotIdx ->
+                            val isCurrent = dotIdx == (activeIndex % totalPeople.coerceAtMost(8))
+                            Box(
+                                modifier = Modifier
+                                    .size(if (isCurrent) 6.dp else 4.dp)
+                                    .clip(CircleShape)
+                                    .background(
+                                        if (isCurrent) primaryAccent
+                                        else textSecondary.copy(alpha = 0.35f)
+                                    )
+                            )
+                        }
                     }
                 }
             }

@@ -31,6 +31,7 @@ object TaskPools {
     const val ROADMAP_LEVEL_500_XP = 1_000_000L
     const val ROADMAP_LEVEL_700_XP = 20_000_000L
     const val DAILY_FULFILLMENT_WINDOW_MILLIS = 24L * 60L * 60L * 1000L
+    const val WEEKLY_FULFILLMENT_WINDOW_MILLIS = 7L * 24L * 60L * 60L * 1000L
 
     private data class TaskBlueprint(
         val title: String,
@@ -1503,6 +1504,20 @@ object TaskPools {
         return "SUN_" + SimpleDateFormat("yyyy-MM-dd", Locale.US).format(cal.time)
     }
 
+    fun weeksBetweenWeekStrings(startWeek: String?, endWeek: String): Int {
+        if (startWeek.isNullOrBlank()) return Int.MAX_VALUE
+        val startDate = startWeek.trim().removePrefix("SUN_")
+        val endDate = endWeek.trim().removePrefix("SUN_")
+        return try {
+            val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply { isLenient = false }
+            val start = sdf.parse(startDate) ?: return Int.MAX_VALUE
+            val end = sdf.parse(endDate) ?: return Int.MAX_VALUE
+            ((end.time - start.time) / WEEKLY_FULFILLMENT_WINDOW_MILLIS).toInt()
+        } catch (_: Exception) {
+            Int.MAX_VALUE
+        }
+    }
+
     /**
      * 1st-of-month anchored Monthly cycle key (the 1st of each month starts a new Monthly grant window).
      */
@@ -1607,7 +1622,8 @@ object TaskPools {
         seedKey: String,
         batchSize: Int,
         nowMillis: Long = System.currentTimeMillis(),
-        expireStaleDailyProgress: Boolean = false
+        expireStaleDailyProgress: Boolean = false,
+        expireStaleWeeklyProgress: Boolean = false
     ): List<TaskItem> {
         val pool = when (period) {
             TaskPeriod.DAILY -> ALL_DAILY_TASKS
@@ -1629,13 +1645,17 @@ object TaskPools {
                     resolvedStatus == TaskStatus.PENDING &&
                     existing.currentCount > 0 &&
                     (expireStaleDailyProgress || existing.isDailyWindowExpired(nowMillis) || existing.progressStartedAtMillis <= 0L)
+                val isWeeklyPendingExpired = period == TaskPeriod.WEEKLY &&
+                    resolvedStatus == TaskStatus.PENDING &&
+                    existing.currentCount > 0 &&
+                    (expireStaleWeeklyProgress || existing.isWeeklyWindowExpired(nowMillis) || existing.progressStartedAtMillis <= 0L)
                 val resolvedCount = when {
                     resolvedStatus == TaskStatus.READY_TO_CLAIM -> freshMeta.targetCount
-                    isDailyPendingExpired -> 0
+                    isDailyPendingExpired || isWeeklyPendingExpired -> 0
                     else -> existing.currentCount.coerceIn(0, (freshMeta.targetCount - 1).coerceAtLeast(0))
                 }
                 val resolvedProgressStart = when {
-                    period != TaskPeriod.DAILY -> 0L
+                    period != TaskPeriod.DAILY && period != TaskPeriod.WEEKLY -> 0L
                     resolvedCount == 0 -> 0L
                     else -> existing.progressStartedAtMillis.coerceAtLeast(0L)
                 }

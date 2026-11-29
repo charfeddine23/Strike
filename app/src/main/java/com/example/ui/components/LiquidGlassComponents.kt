@@ -62,6 +62,7 @@ import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
@@ -672,10 +673,28 @@ fun Modifier.edgeFadeInBlur(
         return@composed this
     }
 
+    val density = LocalDensity.current
+    val radiusPx = with(density) { blurRadius.toPx().coerceAtLeast(1f) }
+    val renderBlur = remember(radiusPx) {
+        AndroidRenderEffect.createBlurEffect(
+            radiusPx,
+            radiusPx,
+            Shader.TileMode.CLAMP
+        ).asComposeRenderEffect()
+    }
     val contentLayer = rememberGraphicsLayer()
     val topBlurLayer = rememberGraphicsLayer()
     val bottomBlurLayer = rememberGraphicsLayer()
     val offscreenPaint = remember { Paint() }
+    val brushCache = remember {
+        object {
+            var lastTopH = -1f
+            var topMaskBrush: Brush? = null
+            var lastBottomStartY = -1f
+            var lastTotalH = -1f
+            var bottomMaskBrush: Brush? = null
+        }
+    }
 
     this.drawWithContent {
         val totalW = size.width
@@ -683,7 +702,6 @@ fun Modifier.edgeFadeInBlur(
         val safeFraction = maxEdgeFraction.coerceIn(0.15f, 0.65f)
         val topH = topHeight.toPx().coerceIn(0f, totalH * safeFraction)
         val bottomH = bottomHeight.toPx().coerceIn(0f, totalH * 0.35f)
-        val radiusPx = blurRadius.toPx().coerceAtLeast(1f)
 
         if (totalW < 2f || totalH < 2f || (topH < 2f && bottomH < 2f)) {
             drawContent()
@@ -696,12 +714,6 @@ fun Modifier.edgeFadeInBlur(
         }
         drawLayer(contentLayer)
 
-        val renderBlur = AndroidRenderEffect.createBlurEffect(
-            radiusPx,
-            radiusPx,
-            Shader.TileMode.CLAMP
-        ).asComposeRenderEffect()
-
         val wInt = totalW.toInt().coerceAtLeast(1)
 
         if (topH >= 2f) {
@@ -710,15 +722,22 @@ fun Modifier.edgeFadeInBlur(
             topBlurLayer.record(size = IntSize(wInt, topHInt)) {
                 drawLayer(contentLayer)
             }
-            val topMaskBrush = Brush.verticalGradient(
-                0.00f to Color.White,
-                0.56f to Color.White.copy(alpha = 0.94f),
-                0.76f to Color.White.copy(alpha = 0.64f),
-                0.90f to Color.White.copy(alpha = 0.24f),
-                1.00f to Color.Transparent,
-                startY = 0f,
-                endY = topH
-            )
+            val topMaskBrush = if (brushCache.lastTopH == topH && brushCache.topMaskBrush != null) {
+                brushCache.topMaskBrush!!
+            } else {
+                Brush.verticalGradient(
+                    0.00f to Color.White,
+                    0.56f to Color.White.copy(alpha = 0.94f),
+                    0.76f to Color.White.copy(alpha = 0.64f),
+                    0.90f to Color.White.copy(alpha = 0.24f),
+                    1.00f to Color.Transparent,
+                    startY = 0f,
+                    endY = topH
+                ).also {
+                    brushCache.lastTopH = topH
+                    brushCache.topMaskBrush = it
+                }
+            }
             drawIntoCanvas { canvas ->
                 canvas.saveLayer(Rect(0f, 0f, totalW, topH), offscreenPaint)
                 drawLayer(topBlurLayer)
@@ -741,15 +760,27 @@ fun Modifier.edgeFadeInBlur(
                     drawLayer(contentLayer)
                 }
             }
-            val bottomMaskBrush = Brush.verticalGradient(
-                0.00f to Color.Transparent,
-                0.12f to Color.White.copy(alpha = 0.12f),
-                0.32f to Color.White.copy(alpha = 0.42f),
-                0.62f to Color.White.copy(alpha = 0.88f),
-                1.00f to Color.White,
-                startY = bottomStartY,
-                endY = totalH
-            )
+            val bottomMaskBrush = if (
+                brushCache.lastBottomStartY == bottomStartY &&
+                brushCache.lastTotalH == totalH &&
+                brushCache.bottomMaskBrush != null
+            ) {
+                brushCache.bottomMaskBrush!!
+            } else {
+                Brush.verticalGradient(
+                    0.00f to Color.Transparent,
+                    0.12f to Color.White.copy(alpha = 0.12f),
+                    0.32f to Color.White.copy(alpha = 0.42f),
+                    0.62f to Color.White.copy(alpha = 0.88f),
+                    1.00f to Color.White,
+                    startY = bottomStartY,
+                    endY = totalH
+                ).also {
+                    brushCache.lastBottomStartY = bottomStartY
+                    brushCache.lastTotalH = totalH
+                    brushCache.bottomMaskBrush = it
+                }
+            }
             drawIntoCanvas { canvas ->
                 canvas.saveLayer(Rect(0f, bottomStartY, totalW, totalH), offscreenPaint)
                 translate(left = 0f, top = bottomStartY) {
