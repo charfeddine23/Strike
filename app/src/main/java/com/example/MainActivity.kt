@@ -314,8 +314,8 @@ fun LiquidGlassApp(
     }
 
     val curtainScope = rememberCoroutineScope()
-    // 0f = Full-screen First-Strike Heatmap (sharp focus), 1f = Main Application Pages (blurred-in focus)
-    val heatmapCurtainProgress = remember { Animatable(0f) }
+    // 0f = Full-screen First-Strike Heatmap (sharp focus), 1f = Main Application Pages (starts on HOME)
+    val heatmapCurtainProgress = remember { Animatable(1f) }
     val showHeatmapEntry = heatmapCurtainProgress.value < 0.5f
     fun animateCurtainTo(target: Float, initialVelocityProgress: Float = 0f) {
         curtainScope.launch {
@@ -433,7 +433,10 @@ fun LiquidGlassApp(
         }
     }
 
-    // Hardware/gesture BackHandler: return from secondary screens to HOME
+    // Hardware/gesture BackHandler: return from Heatmap to HOME, or from secondary screens to HOME
+    BackHandler(enabled = showHeatmapEntry) {
+        animateCurtainTo(1f)
+    }
     BackHandler(enabled = !showHeatmapEntry && currentScreen != AppScreen.HOME) {
         currentScreen = AppScreen.HOME
     }

@@ -266,35 +266,43 @@ class FirstStrikeHeatmapTest {
         }
     }
 
+    private fun openHeatmapFromHome() {
+        composeRule.waitUntil(timeoutMillis = 5_000L) {
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+            composeRule.onAllNodesWithTag("home_heatmap_card").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("home_heatmap_card").performScrollTo().performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000L) {
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+            composeRule.onAllNodesWithTag("first_strike_heatmap_screen").fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
     @Test
-    fun launchIntoFullScreenHeatmap_hidesTopAndBottomBarsUntilEnterOrSettingsReopen() {
+    fun launchOpensHomeScreen_andHeatmapOpensOnDemandHidingTopAndBottomBars() {
         composeRule.waitForIdle()
 
-        // Launch opens full-screen First-Strike Heatmap and completely hides TopBar & BottomBar
+        // Launch ALWAYS opens directly on the Home screen with TopBar & BottomBar visible
+        assertEquals(0, composeRule.onAllNodesWithTag("first_strike_heatmap_screen").fetchSemanticsNodes().size)
+        composeRule.onNodeWithTag("top_bar_outer_container").assertIsDisplayed()
+        composeRule.onNodeWithTag("bottom_bar_outer_container").assertIsDisplayed()
+        composeRule.onNodeWithTag("home_heatmap_card").performScrollTo().assertIsDisplayed()
+
+        // Open Heatmap from Home card -> TopBar & BottomBar hide and map HUD appears
+        openHeatmapFromHome()
         composeRule.onNodeWithTag("first_strike_heatmap_screen").assertIsDisplayed()
         composeRule.onNodeWithTag("heatmap_lower_hud_dock").assertIsDisplayed()
         composeRule.onNodeWithTag("heatmap_swipe_up_hide_btn").assertIsDisplayed()
-        composeRule.onNodeWithTag("heatmap_summary_toggle_bar").assertIsDisplayed()
-        composeRule.onNodeWithTag("heatmap_total_mapped_counter").assertIsDisplayed()
-        composeRule.onNodeWithTag("heatmap_hud_view_switcher").assertIsDisplayed()
-        composeRule.onNodeWithTag("heatmap_hud_mode_heatmap_btn").assertIsDisplayed()
-        composeRule.onNodeWithTag("heatmap_hud_mode_pins_btn").assertIsDisplayed()
-        composeRule.onNodeWithTag("heatmap_bottom_bar").assertIsDisplayed()
+        assertEquals(0, composeRule.onAllNodesWithTag("heatmap_summary_toggle_bar").fetchSemanticsNodes().size)
+        assertEquals(0, composeRule.onAllNodesWithTag("heatmap_bottom_bar").fetchSemanticsNodes().size)
+        assertEquals(0, composeRule.onAllNodesWithTag("heatmap_enter_btn").fetchSemanticsNodes().size)
         composeRule.onNodeWithTag("heatmap_know_location_btn").assertIsDisplayed()
-        composeRule.onNodeWithTag("heatmap_enter_btn").assertIsDisplayed()
+        composeRule.onNodeWithTag("heatmap_search_btn").assertIsDisplayed()
         composeRule.onNodeWithTag("heatmap_layers_btn").assertIsDisplayed()
+        assertEquals(0, composeRule.onAllNodesWithTag("heatmap_stats_pill").fetchSemanticsNodes().size)
         assertEquals(0, composeRule.onAllNodesWithTag("heatmap_top_location_btn").fetchSemanticsNodes().size)
         assertEquals(0, composeRule.onAllNodesWithTag("top_bar_outer_container").fetchSemanticsNodes().size)
         assertEquals(0, composeRule.onAllNodesWithTag("bottom_bar_outer_container").fetchSemanticsNodes().size)
-
-        // Ensure Summary bar does NOT duplicate "Hottest" (reserved for top-left card)
-        assertEquals(
-            0,
-            composeRule.onAllNodes(
-                hasTestTag("heatmap_summary_toggle_bar") and hasAnyDescendant(hasText("Hottest", substring = true)),
-                useUnmergedTree = true
-            ).fetchSemanticsNodes().size
-        )
 
         // Open floating Layers switcher and inspect halo legend
         composeRule.onNodeWithTag("heatmap_layers_btn").performClick()
@@ -313,12 +321,12 @@ class FirstStrikeHeatmapTest {
         ).assertIsDisplayed()
         composeRule.onNodeWithTag("heatmap_theme_light_btn").performClick()
         composeRule.onNodeWithTag("heatmap_3d_buildings_toggle").performClick()
-        composeRule.onNodeWithTag("heatmap_hud_mode_pins_btn").performClick()
-        composeRule.onNodeWithTag("heatmap_hud_mode_heatmap_btn").performClick()
+        composeRule.onNodeWithTag("heatmap_mode_pins_btn").performClick()
+        composeRule.onNodeWithTag("heatmap_mode_heat_btn").performClick()
         composeRule.waitForIdle()
 
-        // Tap Enter -> navigates smoothly into Main App and reveals TopBar & BottomBar
-        composeRule.onNodeWithTag("heatmap_enter_btn").performClick()
+        // Tap Swipe up pill -> navigates smoothly back into Main App and reveals TopBar & BottomBar
+        composeRule.onNodeWithTag("heatmap_swipe_up_hide_btn").performClick()
         composeRule.waitForIdle()
         assertEquals(0, composeRule.onAllNodesWithTag("first_strike_heatmap_screen").fetchSemanticsNodes().size)
         composeRule.onNodeWithTag("top_bar_outer_container").assertIsDisplayed()
@@ -362,6 +370,7 @@ class FirstStrikeHeatmapTest {
             )
         }
 
+        openHeatmapFromHome()
         composeRule.waitUntil(timeoutMillis = 5_000L) {
             Shadows.shadowOf(Looper.getMainLooper()).idle()
             composeRule.onAllNodesWithTag("heatmap_hotspot_marker_hotspot_0_$personId").fetchSemanticsNodes().isNotEmpty()
@@ -392,8 +401,6 @@ class FirstStrikeHeatmapTest {
 
     @Test
     fun dataEntryDialog_canPickFirstStrikeLocationAndPersistToDatabase() {
-        composeRule.waitForIdle()
-        composeRule.onNodeWithTag("heatmap_swipe_up_hide_btn").performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("home_records_btn").performClick()
         composeRule.waitForIdle()
@@ -490,39 +497,41 @@ class FirstStrikeHeatmapTest {
                 )
             )
         }
+        openHeatmapFromHome()
         composeRule.waitUntil(timeoutMillis = 5_000L) {
             Shadows.shadowOf(Looper.getMainLooper()).idle()
             composeRule.onAllNodes(
-                hasTestTag("heatmap_total_mapped_counter") and hasAnyDescendant(hasText("2", substring = true)),
+                hasTestTag("heatmap_search_btn"),
                 useUnmergedTree = true
             ).fetchSemanticsNodes().isNotEmpty()
         }
 
         val swipeBtn = composeRule.onNodeWithTag("heatmap_swipe_up_hide_btn").assertIsDisplayed()
-        val summaryBar = composeRule.onNodeWithTag("heatmap_summary_toggle_bar").assertIsDisplayed()
-        composeRule.onNodeWithTag("heatmap_layers_btn").assertIsDisplayed()
+        assertEquals(0, composeRule.onAllNodesWithTag("heatmap_stats_pill").fetchSemanticsNodes().size)
+        assertEquals(0, composeRule.onAllNodesWithTag("heatmap_summary_toggle_bar").fetchSemanticsNodes().size)
+        assertEquals(0, composeRule.onAllNodesWithTag("heatmap_bottom_bar").fetchSemanticsNodes().size)
+        assertEquals(0, composeRule.onAllNodesWithTag("heatmap_enter_btn").fetchSemanticsNodes().size)
+        val layersBtn = composeRule.onNodeWithTag("heatmap_layers_btn").assertIsDisplayed()
         assertEquals(0, composeRule.onAllNodesWithTag("heatmap_top_location_btn").fetchSemanticsNodes().size)
-        val bottomBar = composeRule.onNodeWithTag("heatmap_bottom_bar").assertIsDisplayed()
         val knowLocBtn = composeRule.onNodeWithTag("heatmap_know_location_btn").assertIsDisplayed()
-        val enterBtn = composeRule.onNodeWithTag("heatmap_enter_btn").assertIsDisplayed()
 
-        val swipeBounds = swipeBtn.getBoundsInRoot()
-        val summaryBounds = summaryBar.getBoundsInRoot()
-        val bottomBarBounds = bottomBar.getBoundsInRoot()
+        val layersBounds = layersBtn.getBoundsInRoot()
         val knowLocBounds = knowLocBtn.getBoundsInRoot()
-        val enterBounds = enterBtn.getBoundsInRoot()
 
         assertTrue(
-            "Elevated Swipe Up pill (${swipeBounds.bottom}) must sit above Summary/Toggle bar (${summaryBounds.top})",
-            swipeBounds.bottom <= summaryBounds.top
+            "Location icon button (${knowLocBounds.top}) must sit directly below Layers/View mode button (${layersBounds.bottom})",
+            layersBounds.bottom <= knowLocBounds.top
         )
-        assertTrue(
-            "Summary/Toggle bar (${summaryBounds.bottom}) must sit cleanly above Dual-Action bar (${bottomBarBounds.top})",
-            summaryBounds.bottom <= bottomBarBounds.top
-        )
-        assertTrue(
-            "Know My Location and Enter must sit side-by-side inside Bottom Dual-Action Bar",
-            knowLocBounds.right <= enterBounds.left || enterBounds.right <= knowLocBounds.left
+        assertEquals(
+            0,
+            composeRule.onAllNodes(
+                hasTestTag("heatmap_know_location_btn") and (
+                    hasAnyDescendant(hasText("Know My Location", substring = true)) or
+                        hasAnyDescendant(hasText("موقعي", substring = true)) or
+                        hasAnyDescendant(hasText("Ma position", substring = true))
+                    ),
+                useUnmergedTree = true
+            ).fetchSemanticsNodes().size
         )
 
         // 1. Swipe up gesture on elevated pill hides the map & reveals TopBar/BottomBar
@@ -613,24 +622,36 @@ class FirstStrikeHeatmapTest {
         val ctx = ApplicationProvider.getApplicationContext<Context>()
         val db = AppDatabase.getDatabase(ctx)
         val repo = IndividualRepository(db.individualDao(), db.strikeEventDao())
-        runBlocking(Dispatchers.IO) {
+        val unpinned = Individual(
+            id = 104L,
+            fullName = "بلال غير محدد",
+            type = "M",
+            length = 20.0,
+            width = 10.0,
+            size = 200.0,
+            sScore = 65.0,
+            fScore = 65.0,
+            cScore = 65.0,
+            boost = 195.0,
+            strikeCount = 1
+        )
+        val bilalId = runBlocking(Dispatchers.IO) {
             repo.save(cooler.copy(id = 0))
             repo.save(hot1.copy(id = 0))
             repo.save(hot2.copy(id = 0))
+            repo.save(unpinned.copy(id = 0))
         }
 
+        openHeatmapFromHome()
         composeRule.waitUntil(timeoutMillis = 5_000L) {
             Shadows.shadowOf(Looper.getMainLooper()).idle()
-            composeRule.onAllNodes(
-                hasTestTag("heatmap_stats_pill") and hasAnyDescendant(hasText("Oran Center", substring = true)),
-                useUnmergedTree = true
-            ).fetchSemanticsNodes().isNotEmpty()
+            composeRule.onAllNodesWithTag("heatmap_search_btn").fetchSemanticsNodes().isNotEmpty()
         }
 
-        composeRule.onNodeWithTag("heatmap_stats_pill").performClick()
+        composeRule.onNodeWithTag("heatmap_search_btn").performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("heatmap_all_strikes_panel").assertIsDisplayed()
-        // All 3 mapped individuals across different regions appear in the list (Oran + Algiers)
+        // All registered individuals (pinned + unpinned) appear in the search panel
         composeRule.onNode(
             hasTestTag("heatmap_all_strikes_panel") and hasAnyDescendant(hasText("خالد", substring = true)),
             useUnmergedTree = true
@@ -639,8 +660,32 @@ class FirstStrikeHeatmapTest {
             hasTestTag("heatmap_all_strikes_panel") and hasAnyDescendant(hasText("أمين", substring = true)),
             useUnmergedTree = true
         ).assertIsDisplayed()
+        composeRule.onNode(
+            hasTestTag("heatmap_all_strikes_panel") and hasAnyDescendant(hasText("بلال غير محدد", substring = true)),
+            useUnmergedTree = true
+        ).assertIsDisplayed()
 
-        // Filter list to Algiers ("أمين"), tap it -> closes list & focuses map automatically on that strike
+        // Assign a map location directly from the search panel for the unpinned individual
+        composeRule.onNodeWithTag("heatmap_assign_location_btn_$bilalId").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("first_strike_picker_dialog").assertIsDisplayed()
+        composeRule.onNodeWithTag("picker_confirm_btn").performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000L) {
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+            composeRule.onAllNodesWithTag("first_strike_picker_dialog").fetchSemanticsNodes().isEmpty()
+        }
+        val assignedBilal = runBlocking(Dispatchers.IO) {
+            AppDatabase.getDatabase(ctx).individualDao().getIndividualById(bilalId)
+        }
+        assertNotNull(assignedBilal)
+        assertTrue(assignedBilal!!.hasFirstStrikeLocation)
+
+        // Assigning a location closes the search overlay so the map frames the new pin
+        assertEquals(0, composeRule.onAllNodesWithTag("heatmap_all_strikes_panel").fetchSemanticsNodes().size)
+
+        // Re-open search panel, filter list to Algiers ("أمين"), tap it -> closes list & focuses map automatically
+        composeRule.onNodeWithTag("heatmap_search_btn").performClick()
+        composeRule.waitForIdle()
         composeRule.onNodeWithTag("heatmap_strikes_search_input").performTextInput("أمين")
         composeRule.waitForIdle()
         val ameenId = runBlocking(Dispatchers.IO) {
@@ -650,21 +695,21 @@ class FirstStrikeHeatmapTest {
         composeRule.waitForIdle()
 
         assertEquals(0, composeRule.onAllNodesWithTag("heatmap_all_strikes_panel").fetchSemanticsNodes().size)
-        composeRule.onNode(
-            hasTestTag("heatmap_stats_pill") and hasAnyDescendant(hasText("أمين", substring = true)),
-            useUnmergedTree = true
-        ).assertIsDisplayed()
     }
 
     @Test
     fun curtainDragUpFromHeatmapAndPullDownFromTopBar_tracksFingerAndTransitionsSmoothly() {
         composeRule.waitForIdle()
+        assertEquals(0, composeRule.onAllNodesWithTag("first_strike_heatmap_screen").fetchSemanticsNodes().size)
+        composeRule.onNodeWithTag("top_bar_outer_container").assertIsDisplayed()
+
+        openHeatmapFromHome()
         composeRule.onNodeWithTag("first_strike_heatmap_screen").assertIsDisplayed()
         assertEquals(0, composeRule.onAllNodesWithTag("top_bar_outer_container").fetchSemanticsNodes().size)
 
         // 1. Slow partial drag up (hold finger down) -> reveals underlying app pages in sync with finger
-        val bottomBar = composeRule.onNodeWithTag("heatmap_bottom_bar")
-        bottomBar.performTouchInput {
+        val bottomDock = composeRule.onNodeWithTag("heatmap_lower_hud_dock")
+        bottomDock.performTouchInput {
             down(center)
             moveBy(Offset(0f, -110f), delayMillis = 450L)
         }
@@ -676,7 +721,7 @@ class FirstStrikeHeatmapTest {
         )
 
         // Gentle release below threshold snaps back cleanly to full-screen heatmap
-        bottomBar.performTouchInput { up() }
+        bottomDock.performTouchInput { up() }
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("first_strike_heatmap_screen").assertIsDisplayed()
         assertEquals(0, composeRule.onAllNodesWithTag("top_bar_outer_container").fetchSemanticsNodes().size)
@@ -760,7 +805,8 @@ class FirstStrikeHeatmapTest {
             )
         }
 
-        // Wait for both hotspots to be active on initial heatmap launch
+        // Open heatmap from Home and wait for both hotspots to be active
+        openHeatmapFromHome()
         composeRule.waitUntil(timeoutMillis = 5_000L) {
             Shadows.shadowOf(Looper.getMainLooper()).idle()
             composeRule.onAllNodesWithTag("heatmap_hotspot_marker_hotspot_0_$person1Id").fetchSemanticsNodes().isNotEmpty() &&
@@ -984,9 +1030,7 @@ class FirstStrikeHeatmapTest {
             )
         }
 
-        // Exit launch heatmap cleanly and verify top bar icons are not wrapped in a pill container
-        composeRule.waitForIdle()
-        composeRule.onNodeWithTag("heatmap_swipe_up_hide_btn").performClick()
+        // App launches on Home directly; verify top bar icons are not wrapped in a pill container
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("top_bar_outer_container").assertIsDisplayed()
         assertEquals(0, composeRule.onAllNodesWithTag("top_bar_telemetry_pill_container").fetchSemanticsNodes().size)
@@ -1039,7 +1083,7 @@ class FirstStrikeHeatmapTest {
         }
         composeRule.onNodeWithTag("settings_open_heatmap_btn").performScrollTo().performClick()
         composeRule.waitForIdle()
-        composeRule.onNodeWithTag("heatmap_stats_pill").performClick()
+        composeRule.onNodeWithTag("heatmap_search_btn").performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("heatmap_all_strikes_panel").assertIsDisplayed()
         composeRule.onNode(
@@ -1145,8 +1189,6 @@ class FirstStrikeHeatmapTest {
 
         // Verify inside striker profile card in DashboardScreen
         composeRule.waitForIdle()
-        composeRule.onNodeWithTag("heatmap_swipe_up_hide_btn").performClick()
-        composeRule.waitForIdle()
         composeRule.onNodeWithTag("home_records_btn").performClick()
         composeRule.waitUntil(timeoutMillis = 5_000L) {
             Shadows.shadowOf(Looper.getMainLooper()).idle()
@@ -1234,8 +1276,6 @@ class FirstStrikeHeatmapTest {
             )
         }
 
-        composeRule.waitForIdle()
-        composeRule.onNodeWithTag("heatmap_swipe_up_hide_btn").performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("home_records_btn").performClick()
         composeRule.waitUntil(timeoutMillis = 5_000L) {
@@ -1334,6 +1374,7 @@ class FirstStrikeHeatmapTest {
             )
         }
 
+        openHeatmapFromHome()
         composeRule.waitUntil(timeoutMillis = 5_000L) {
             Shadows.shadowOf(Looper.getMainLooper()).idle()
             composeRule.onAllNodesWithTag("heatmap_hotspot_marker_hotspot_0_$personId").fetchSemanticsNodes().isNotEmpty()
@@ -1342,26 +1383,31 @@ class FirstStrikeHeatmapTest {
         composeRule.waitForIdle()
 
         composeRule.onNodeWithTag("heatmap_hotspot_sheet").assertIsDisplayed()
-        composeRule.onNodeWithTag("selected_strike_detail_card").assertIsDisplayed()
+        composeRule.onNodeWithTag("hotspot_person_item_$personId").assertIsDisplayed()
         composeRule.onNode(
-            hasTestTag("selected_strike_detail_card") and hasAnyDescendant(hasText("طاهر قسنطينة", substring = true)),
+            hasTestTag("hotspot_person_item_$personId") and hasAnyDescendant(hasText("طاهر قسنطينة", substring = true)),
             useUnmergedTree = true
         ).assertIsDisplayed()
         composeRule.onNode(
-            hasTestTag("selected_strike_detail_card") and hasAnyDescendant(hasText("2026-10-14", substring = true)),
-            useUnmergedTree = true
-        ).assertIsDisplayed()
-        composeRule.onNode(
-            hasTestTag("selected_strike_detail_card") and hasAnyDescendant(hasText("Sidi M'Cid", substring = true)),
-            useUnmergedTree = true
-        ).assertIsDisplayed()
-        composeRule.onNode(
-            hasTestTag("selected_strike_detail_card") and hasAnyDescendant(hasText("Evening tactical checkpoint", substring = true)),
+            hasTestTag("hotspot_person_item_$personId") and hasAnyDescendant(hasText("3", substring = false)),
             useUnmergedTree = true
         ).assertIsDisplayed()
 
-        // Navigate directly from the specific strike detail card to the striker profile
-        composeRule.onNodeWithTag("btn_selected_strike_open_profile").performClick()
+        // Circular popup must NOT display date, place, or notes
+        assertEquals(
+            0,
+            composeRule.onAllNodes(
+                hasTestTag("hotspot_person_item_$personId") and (
+                    hasAnyDescendant(hasText("2026-10-14", substring = true)) or
+                        hasAnyDescendant(hasText("Sidi M'Cid", substring = true)) or
+                        hasAnyDescendant(hasText("Evening tactical checkpoint", substring = true))
+                    ),
+                useUnmergedTree = true
+            ).fetchSemanticsNodes().size
+        )
+
+        // Tap the circular striker popup directly to open the striker's profile
+        composeRule.onNodeWithTag("hotspot_person_item_$personId").performClick()
         composeRule.waitUntil(timeoutMillis = 5_000L) {
             Shadows.shadowOf(Looper.getMainLooper()).idle()
             composeRule.onAllNodesWithTag("person_first_strike_location_panel_$personId").fetchSemanticsNodes().isNotEmpty()
