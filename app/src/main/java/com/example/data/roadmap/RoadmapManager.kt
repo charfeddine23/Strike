@@ -2,6 +2,7 @@ package com.example.data.roadmap
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.util.Log
 import com.example.data.flame.FlameManager
 import com.example.data.profile.ProfileManager
 import com.example.data.profile.SkipKeyType
@@ -1095,7 +1096,8 @@ object RoadmapManager {
                 if (v > 0L) result[k] = v
             }
             result
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            Log.w("RoadmapManager", "Failed to parse task timestamps (${e.javaClass.simpleName})")
             emptyMap()
         }
     }
@@ -1179,7 +1181,8 @@ object RoadmapManager {
         val str = getPrefs(context).getString(key, null) ?: return null
         return try {
             jsonArrayToTasks(JSONArray(str), sortForYearly = sortForYearly)
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            Log.w("RoadmapManager", "Failed to parse saved tasks for key=$key (${e.javaClass.simpleName})")
             null
         }
     }
@@ -1284,7 +1287,8 @@ object RoadmapManager {
         if (raw.isNullOrBlank()) return emptyList()
         return try {
             jsonArrayToXpHistory(JSONArray(raw))
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            Log.w("RoadmapManager", "Failed to parse XP history (${e.javaClass.simpleName})")
             emptyList()
         }
     }

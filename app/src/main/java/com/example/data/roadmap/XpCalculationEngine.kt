@@ -2,6 +2,7 @@ package com.example.data.roadmap
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.util.Log
 import com.example.data.flame.FlameLogEntry
 import com.example.data.model.Individual
 import com.example.data.model.StrikeEvent
@@ -580,7 +581,8 @@ object XpCalculationEngine {
                 set(Calendar.MILLISECOND, 0)
             }
             cal.timeInMillis
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            Log.w("XpCalculationEngine", "Invalid start-of-day date format (${e.javaClass.simpleName})")
             null
         }
     }
@@ -597,7 +599,8 @@ object XpCalculationEngine {
                 set(Calendar.MILLISECOND, 999)
             }
             cal.timeInMillis
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            Log.w("XpCalculationEngine", "Invalid end-of-day date format (${e.javaClass.simpleName})")
             null
         }
     }

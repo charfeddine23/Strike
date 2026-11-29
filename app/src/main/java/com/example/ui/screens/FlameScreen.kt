@@ -156,12 +156,10 @@ private enum class FlameLogFilter {
     SIMULATOR
 }
 
-@Suppress("UNUSED_PARAMETER")
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun FlameScreen(
     viewModel: IndividualViewModel,
-    onNavigateBack: () -> Unit = {},
     modifier: Modifier = Modifier,
     isDarkTheme: Boolean = LocalAppDarkTheme.current
 ) {

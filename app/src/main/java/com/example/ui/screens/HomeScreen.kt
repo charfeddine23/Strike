@@ -439,8 +439,10 @@ fun HomeScreen(
                         cyanAccent.copy(alpha = if (isDarkTheme) 0.74f else 0.68f)
                     )
                 )
+                val currentA = personA
+                val currentB = personB
                 val matchupSummary = when {
-                    personA != null && personB != null -> "${personA!!.fullName} vs ${personB!!.fullName}"
+                    currentA != null && currentB != null -> "${currentA.fullName} vs ${currentB.fullName}"
                     isAr -> "مقارنة تحليلية للأفراد • ${allIndividuals.size} ملف"
                     isFr -> "Comparaison analytique • ${allIndividuals.size} fiches"
                     else -> "Head-to-Head Metrics • ${allIndividuals.size} profiles"

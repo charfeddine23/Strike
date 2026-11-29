@@ -80,37 +80,6 @@ import com.example.ui.viewmodel.IndividualViewModel
 import com.example.util.HapticHelper
 import kotlinx.coroutines.delay
 
-/**
- * Full-screen dedicated Tasks Ledger ("دفتر المهام"):
- * 1. Top bar: Title "دفتر المهام" with Back action & overall badge
- * 2. Two stat containers: Completed Tasks count & Uncompleted Tasks count
- * 3. Period filter row: اليومية | الأسبوعية | الشهرية | الأبدية | الكل
- * 5. Expanded task list occupying the remaining vertical space
- */
-@Composable
-fun TasksLedgerScreen(
-    viewModel: IndividualViewModel,
-    onNavigateBack: () -> Unit,
-    modifier: Modifier = Modifier,
-    @Suppress("UNUSED_PARAMETER") onOpenRoadmap: () -> Unit = onNavigateBack,
-    @Suppress("UNUSED_PARAMETER") onOpenXpLogs: () -> Unit = {},
-    isDarkTheme: Boolean = LocalAppDarkTheme.current
-) {
-    val scaffoldPadding = LocalScaffoldContentPadding.current
-    Box(modifier = modifier.fillMaxSize()) {
-        RoadmapAmbientBackground(
-            modifier = Modifier.fillMaxSize(),
-            darkTheme = isDarkTheme
-        )
-        TasksLedgerContent(
-            viewModel = viewModel,
-            topHeaderClearanceDp = scaffoldPadding.calculateTopPadding() + 6.dp,
-            isDarkTheme = isDarkTheme,
-            modifier = Modifier.fillMaxSize()
-        )
-    }
-}
-
 @Composable
 fun TasksLedgerContent(
     viewModel: IndividualViewModel,

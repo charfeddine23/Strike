@@ -49,7 +49,7 @@ abstract class AppDatabase : RoomDatabase() {
                     "strikepulse_database"
                 )
                     .addMigrations(MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
-                    .fallbackToDestructiveMigration()
+                    .fallbackToDestructiveMigrationFrom(dropAllTables = true, 1, 2, 3)
                     .addCallback(object : RoomDatabase.Callback() {
                         override fun onOpen(db: SupportSQLiteDatabase) {
                             super.onOpen(db)

@@ -131,7 +131,6 @@ import kotlin.math.PI
 @Composable
 fun RoadmapScreen(
     viewModel: IndividualViewModel,
-    @Suppress("UNUSED_PARAMETER") onNavigateBack: () -> Unit = {},
     modifier: Modifier = Modifier,
     isDarkTheme: Boolean = LocalAppDarkTheme.current,
     initialMainTab: Int = 0,

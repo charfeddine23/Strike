@@ -697,8 +697,7 @@ fun DashboardScreen(
     }
 
     // Delete confirmation dialog
-    if (individualToDelete != null) {
-        val target = individualToDelete!!
+    individualToDelete?.let { target ->
         AlertDialog(
             onDismissRequest = { individualToDelete = null },
             containerColor = if (isDarkTheme) Color(0xFF0E1729) else Color(0xFFF8FAFC),
@@ -725,8 +724,7 @@ fun DashboardScreen(
         )
     }
     // Person Historical Strikes by Year Editor Dialog
-    if (personForHistoricalEdit != null) {
-        val target = personForHistoricalEdit!!
+    personForHistoricalEdit?.let { target ->
         val resolvedTarget = remember(target.id, allList) {
             allList.firstOrNull { it.id == target.id } ?: target
         }
@@ -746,8 +744,7 @@ fun DashboardScreen(
             }
         )
     }
-    if (personForLocationEdit != null) {
-        val target = personForLocationEdit!!
+    personForLocationEdit?.let { target ->
         Dialog(
             onDismissRequest = { personForLocationEdit = null },
             properties = DialogProperties(
@@ -790,8 +787,7 @@ fun DashboardScreen(
         }
     }
 
-    if (personForMultiStrike != null) {
-        val target = personForMultiStrike!!
+    personForMultiStrike?.let { target ->
         PersonMultiStrikeDialog(
             individual = target,
             personStrikeEvents = eventsByIndividual[target.id].orEmpty(),
@@ -813,8 +809,7 @@ fun DashboardScreen(
         )
     }
 
-    if (strikeEventForLocationEdit != null) {
-        val targetEvent = strikeEventForLocationEdit!!
+    strikeEventForLocationEdit?.let { targetEvent ->
         val ownerPerson = remember(targetEvent.individualId, allList) {
             allList.firstOrNull { it.id == targetEvent.individualId }
         }

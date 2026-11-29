@@ -2,6 +2,7 @@ package com.example
 
 import android.content.Context
 import android.content.ContextWrapper
+import android.content.Intent
 import android.content.res.AssetManager
 import android.content.res.Configuration
 import android.content.res.Resources
@@ -17,7 +18,6 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
@@ -26,10 +26,8 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
@@ -146,9 +144,7 @@ import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.InventoryScreen
 import com.example.ui.screens.RoadmapScreen
 import com.example.ui.screens.StrikeScreen
-import com.example.ui.screens.TasksLedgerScreen
 import com.example.ui.screens.TasksScreen
-import com.example.ui.screens.XpLogsScreen
 import com.example.ui.theme.AppThemeMode
 import com.example.ui.theme.CosmicDarkSurface
 import com.example.ui.theme.DarkNavBg
@@ -182,8 +178,6 @@ enum class AppScreen {
     DEVIATIONS,
     TASKS,
     ROADMAP,
-    TASKS_LEDGER,
-    XP_LOGS,
     PROFILE
 }
 
@@ -191,10 +185,26 @@ class MainActivity : FragmentActivity() {
     private val viewModel: IndividualViewModel by viewModels {
         IndividualViewModel.provideFactory(application)
     }
+    private val pendingNotificationIndividualId = mutableStateOf<Long?>(null)
+
+    private fun extractNotificationIndividualId(intent: Intent?): Long? {
+        if (intent == null || !intent.hasExtra(CallNotificationHelper.EXTRA_NAV_INDIVIDUAL_ID)) return null
+        val id = intent.getLongExtra(CallNotificationHelper.EXTRA_NAV_INDIVIDUAL_ID, -1L)
+        return id.takeIf { it > 0L }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        extractNotificationIndividualId(intent)?.let { id ->
+            pendingNotificationIndividualId.value = id
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         CallNotificationHelper.createNotificationChannel(this)
+        pendingNotificationIndividualId.value = extractNotificationIndividualId(intent)
         enableEdgeToEdge()
 
         setContent {
@@ -265,11 +275,16 @@ class MainActivity : FragmentActivity() {
                                 isHapticEnabled = isHapticEnabled
                             )
                         } else {
+                            val notifIndividualId by pendingNotificationIndividualId
                             LiquidGlassApp(
                                 viewModel = viewModel,
                                 isDarkTheme = isDarkTheme,
                                 currentLang = currentLang,
-                                onSelectLanguage = { viewModel.setLanguage(it) }
+                                onSelectLanguage = { viewModel.setLanguage(it) },
+                                pendingNotificationIndividualId = notifIndividualId,
+                                onConsumeNotificationIndividualId = {
+                                    pendingNotificationIndividualId.value = null
+                                }
                             )
                         }
                     }
@@ -284,7 +299,9 @@ fun LiquidGlassApp(
     viewModel: IndividualViewModel,
     isDarkTheme: Boolean,
     currentLang: String,
-    onSelectLanguage: (String) -> Unit
+    onSelectLanguage: (String) -> Unit,
+    pendingNotificationIndividualId: Long? = null,
+    onConsumeNotificationIndividualId: () -> Unit = {}
 ) {
     val appContext = LocalContext.current.applicationContext
     val heatmapMapController = remember {
@@ -330,6 +347,15 @@ fun LiquidGlassApp(
     LaunchedEffect(Unit) {
         viewModel.refreshTaskCycles()
         viewModel.checkForAppUpdate(isAutoCheck = true)
+    }
+
+    LaunchedEffect(pendingNotificationIndividualId) {
+        val targetId = pendingNotificationIndividualId ?: return@LaunchedEffect
+        viewModel.resetFilters()
+        viewModel.focusIndividualProfile(targetId)
+        currentScreen = AppScreen.DASHBOARD
+        animateCurtainTo(1f)
+        onConsumeNotificationIndividualId()
     }
 
     // Check for updates & refresh dynamic task cycles every time the user returns to the app
@@ -407,13 +433,9 @@ fun LiquidGlassApp(
         }
     }
 
-    // Hardware/gesture BackHandler: return from TASKS_LEDGER or XP_LOGS to TASKS, otherwise return to HOME
+    // Hardware/gesture BackHandler: return from secondary screens to HOME
     BackHandler(enabled = !showHeatmapEntry && currentScreen != AppScreen.HOME) {
-        currentScreen = if (currentScreen == AppScreen.TASKS_LEDGER || currentScreen == AppScreen.XP_LOGS) {
-            AppScreen.TASKS
-        } else {
-            AppScreen.HOME
-        }
+        currentScreen = AppScreen.HOME
     }
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
@@ -488,34 +510,21 @@ fun LiquidGlassApp(
                 )
             },
             bottomBar = {
-                AnimatedVisibility(
-                    visible = currentScreen != AppScreen.TASKS_LEDGER && currentScreen != AppScreen.XP_LOGS,
-                    enter = expandVertically(tween(170, easing = FastOutSlowInEasing)) + fadeIn(tween(150)),
-                    exit = shrinkVertically(tween(140, easing = FastOutLinearInEasing)) + fadeOut(tween(100))
-                ) {
-                    LiquidGlassBottomBar(
-                        currentScreen = currentScreen,
-                        isDarkTheme = isDarkTheme,
-                        onScreenSelected = { screen ->
-                            if (screen != AppScreen.DASHBOARD) {
-                                showRecordsDashboardDialog = false
-                            }
-                            currentScreen = screen
+                LiquidGlassBottomBar(
+                    currentScreen = currentScreen,
+                    isDarkTheme = isDarkTheme,
+                    onScreenSelected = { screen ->
+                        if (screen != AppScreen.DASHBOARD) {
+                            showRecordsDashboardDialog = false
                         }
-                    )
-                }
+                        currentScreen = screen
+                    }
+                )
             },
             snackbarHost = {
-                val bottomBarHidden = currentScreen == AppScreen.TASKS_LEDGER || currentScreen == AppScreen.XP_LOGS
                 SnackbarHost(
                     hostState = snackbarHostState,
-                    modifier = if (bottomBarHidden) {
-                        Modifier
-                            .windowInsetsPadding(WindowInsets.navigationBars)
-                            .padding(bottom = 12.dp)
-                    } else {
-                        Modifier.padding(bottom = 8.dp)
-                    }
+                    modifier = Modifier.padding(bottom = 8.dp)
                 )
             }
         ) { innerPadding ->
@@ -542,18 +551,7 @@ fun LiquidGlassApp(
                                 .fillMaxSize()
                                 .clipToBounds(),
                 transitionSpec = {
-                    val hubIndex = mapOf(
-                        AppScreen.TASKS_LEDGER to -1,
-                        AppScreen.ROADMAP to 0,
-                        AppScreen.XP_LOGS to 1
-                    )
-                    val initialHub = hubIndex[initialState]
-                    val targetHub = hubIndex[targetState]
-                    val dir = if (initialHub != null && targetHub != null) {
-                        if (targetHub >= initialHub) 1 else -1
-                    } else {
-                        (if (targetState.ordinal >= initialState.ordinal) 1 else -1) * rtlSign
-                    }
+                    val dir = (if (targetState.ordinal >= initialState.ordinal) 1 else -1) * rtlSign
                     val exitAnim = fadeOut(
                         animationSpec = tween(durationMillis = 65, easing = FastOutLinearInEasing)
                     ) + slideOutHorizontally(
@@ -618,19 +616,16 @@ fun LiquidGlassApp(
 
                     AppScreen.FLAME -> FlameScreen(
                         viewModel = viewModel,
-                        onNavigateBack = { currentScreen = AppScreen.HOME },
                         isDarkTheme = isDarkTheme
                     )
 
                     AppScreen.DEVIATIONS -> DeviationsScreen(
                         viewModel = viewModel,
-                        onNavigateBack = { currentScreen = AppScreen.HOME },
                         isDarkTheme = isDarkTheme
                     )
 
                     AppScreen.TASKS -> TasksScreen(
                         viewModel = viewModel,
-                        onNavigateBack = { currentScreen = AppScreen.HOME },
                         isDarkTheme = isDarkTheme,
                         initialTab = tasksHubTab,
                         onTabChanged = { tasksHubTab = it }
@@ -638,26 +633,9 @@ fun LiquidGlassApp(
 
                     AppScreen.ROADMAP -> RoadmapScreen(
                         viewModel = viewModel,
-                        onNavigateBack = { currentScreen = AppScreen.HOME },
                         isDarkTheme = isDarkTheme,
                         initialMainTab = roadmapMainTab,
                         onMainTabChanged = { roadmapMainTab = it }
-                    )
-
-                    AppScreen.TASKS_LEDGER -> TasksLedgerScreen(
-                        viewModel = viewModel,
-                        onNavigateBack = { currentScreen = AppScreen.TASKS },
-                        onOpenRoadmap = { currentScreen = AppScreen.ROADMAP },
-                        onOpenXpLogs = { currentScreen = AppScreen.XP_LOGS },
-                        isDarkTheme = isDarkTheme
-                    )
-
-                    AppScreen.XP_LOGS -> XpLogsScreen(
-                        viewModel = viewModel,
-                        onNavigateBack = { currentScreen = AppScreen.TASKS },
-                        onOpenTasksLedger = { currentScreen = AppScreen.TASKS_LEDGER },
-                        onOpenRoadmap = { currentScreen = AppScreen.ROADMAP },
-                        isDarkTheme = isDarkTheme
                     )
 
                     AppScreen.PROFILE -> com.example.ui.screens.ProfileScreen(
@@ -896,16 +874,6 @@ fun LiquidGlassTopBar(
         AppScreen.DEVIATIONS -> stringResource(R.string.deviations_title)
         AppScreen.TASKS -> stringResource(R.string.nav_tasks)
         AppScreen.ROADMAP -> stringResource(R.string.roadmap_title)
-        AppScreen.TASKS_LEDGER -> when (currentLang) {
-            "ar" -> "دفتر المهام"
-            "fr" -> "Registre des missions"
-            else -> "Tasks Ledger"
-        }
-        AppScreen.XP_LOGS -> when (currentLang) {
-            "ar" -> "سجل نقاط XP"
-            "fr" -> "Journaux XP"
-            else -> "Xp Logs"
-        }
         AppScreen.PROFILE -> when (currentLang) {
             "ar" -> "الملف الشخصي"
             "fr" -> "Profil"

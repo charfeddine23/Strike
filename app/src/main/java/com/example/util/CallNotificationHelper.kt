@@ -1,12 +1,16 @@
 package com.example.util
 
+import android.Manifest
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Build
+import android.util.Log
 import androidx.core.app.NotificationCompat
+import androidx.core.content.ContextCompat
 import com.example.MainActivity
 import com.example.R
 import com.example.data.model.Individual
@@ -14,6 +18,8 @@ import com.example.data.model.Individual
 object CallNotificationHelper {
 
     const val CHANNEL_ID = "striker_call_alerts_channel"
+    const val EXTRA_NAV_INDIVIDUAL_ID = "EXTRA_NAV_INDIVIDUAL_ID"
+    private const val TAG = "CallNotificationHelper"
     private const val CHANNEL_NAME = "Striker Incoming Calls"
     private const val CHANNEL_DESC = "Notifications when a registered striker calls your device"
 
@@ -43,6 +49,14 @@ object CallNotificationHelper {
      * Displays a notification when an incoming call matches a registered individual.
      */
     fun showStrikerCallNotification(context: Context, individual: Individual) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS)
+            != PackageManager.PERMISSION_GRANTED
+        ) {
+            Log.w(TAG, "Skipping call notification: POST_NOTIFICATIONS permission not granted")
+            return
+        }
+
         createNotificationChannel(context)
 
         val notificationManager =
@@ -50,8 +64,8 @@ object CallNotificationHelper {
                 ?: return
 
         val launchIntent = Intent(context, MainActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-            putExtra("EXTRA_NAV_INDIVIDUAL_ID", individual.id)
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+            putExtra(EXTRA_NAV_INDIVIDUAL_ID, individual.id)
         }
 
         val pendingIntent = PendingIntent.getActivity(
@@ -100,7 +114,11 @@ object CallNotificationHelper {
             .build()
 
         val notificationId = 2000 + (individual.id % 1000).toInt()
-        notificationManager.notify(notificationId, notification)
+        try {
+            notificationManager.notify(notificationId, notification)
+        } catch (se: SecurityException) {
+            Log.w(TAG, "Failed to post call notification (${se.javaClass.simpleName})")
+        }
     }
 
     /**

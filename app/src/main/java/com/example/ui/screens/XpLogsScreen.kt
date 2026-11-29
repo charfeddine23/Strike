@@ -83,30 +83,6 @@ import java.util.Date
 import java.util.Locale
 
 @Composable
-fun XpLogsScreen(
-    viewModel: IndividualViewModel,
-    onNavigateBack: () -> Unit,
-    modifier: Modifier = Modifier,
-    @Suppress("UNUSED_PARAMETER") onOpenTasksLedger: () -> Unit = {},
-    @Suppress("UNUSED_PARAMETER") onOpenRoadmap: () -> Unit = onNavigateBack,
-    isDarkTheme: Boolean = LocalAppDarkTheme.current
-) {
-    val scaffoldPadding = LocalScaffoldContentPadding.current
-    Box(modifier = modifier.fillMaxSize()) {
-        RoadmapAmbientBackground(
-            modifier = Modifier.fillMaxSize(),
-            darkTheme = isDarkTheme
-        )
-        XpLogsContent(
-            viewModel = viewModel,
-            topHeaderClearanceDp = scaffoldPadding.calculateTopPadding() + 6.dp,
-            isDarkTheme = isDarkTheme,
-            modifier = Modifier.fillMaxSize()
-        )
-    }
-}
-
-@Composable
 fun XpLogsContent(
     viewModel: IndividualViewModel,
     topHeaderClearanceDp: androidx.compose.ui.unit.Dp,

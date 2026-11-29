@@ -3,6 +3,7 @@ package com.example.ui.viewmodel
 import android.app.Application
 import android.content.Context
 import android.net.Uri
+import android.util.Log
 import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.ViewModel
@@ -93,23 +94,14 @@ class IndividualViewModel(
     private val _isAppUnlocked = MutableStateFlow(!securityPrefs.isFingerprintLockEnabled)
     val isAppUnlocked: StateFlow<Boolean> = _isAppUnlocked.asStateFlow()
 
-    // Events flow for snackbars/toasts
-    private val _eventFlow = MutableSharedFlow<String>()
-    val eventFlow: SharedFlow<String> = _eventFlow.asSharedFlow()
-
     private val _uiEvents = MutableSharedFlow<UiEvent>()
     val uiEvents: SharedFlow<UiEvent> = _uiEvents.asSharedFlow()
 
     val titleRegrindTargets = com.example.data.profile.ProfileManager.titleRegrindTargets
 
     private suspend fun emitMessage(msg: String) {
-        _eventFlow.emit(msg)
         _uiEvents.emit(UiEvent.ShowMessage(msg))
     }
-
-    // Strike button animation trigger
-    private val _strikeAnimCount = MutableStateFlow(0)
-    val strikeAnimCount: StateFlow<Int> = _strikeAnimCount.asStateFlow()
 
     // Individuals stream
     val allIndividuals: StateFlow<List<Individual>> = repository.allIndividuals.stateIn(
@@ -177,7 +169,8 @@ class IndividualViewModel(
                 val ts = tuple.latestDate?.let { dateStr ->
                     try {
                         dateFormat.parse(dateStr)?.time
-                    } catch (_: Exception) {
+                    } catch (e: Exception) {
+                        Log.w("IndividualViewModel", "Invalid latest strike date format (${e.javaClass.simpleName})")
                         null
                     }
                 } ?: 0L
@@ -1031,67 +1024,6 @@ class IndividualViewModel(
         _personBId.value = a
     }
 
-    /**
-     * Increment strike count - AUTOMATICALLY stores to database with current date, time, year!
-     */
-    fun triggerStrike(delta: Int = 1) {
-        viewModelScope.launch {
-            val target = currentStrikeIndividual.value ?: return@launch
-            val latestBefore = repository.getLatestStrikeDate()
-            val eventId = repository.incrementStrike(target.id, delta)
-            _strikeAnimCount.value += 1
-
-            val today = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
-            val strikesToday = repository.getEventsForDate(today)
-
-            val result = FlameManager.onStrikeRegistered(
-                context = getApplication(),
-                strikeDate = today,
-                boost = target.boost,
-                personName = target.fullName,
-                latestDateBeforeInsert = latestBefore,
-                strikesToday = strikesToday,
-                strikeCount = delta
-            )
-
-            if (result.penaltyDeducted > 0.0) {
-                repository.updateEventNotes(eventId, "PENALTY:${result.penaltyDeducted}|RULE:${result.ruleApplied}")
-            }
-
-            val msg = when (result.ruleApplied) {
-                "DOUBLE_STRIKE" -> {
-                    when (currentLanguage.value) {
-                        "ar" -> "عقوبة الضربة المزدوجة! (-${String.format(Locale.US, "%.1f", result.penaltyDeducted)} نقطة) وفتح درع 3 أيام"
-                        "fr" -> "Pénalité Double Strike ! (-${String.format(Locale.US, "%.1f", result.penaltyDeducted)} pts) & Bouclier 3j débloqué"
-                        else -> "Double Strike Penalty! (-${String.format(Locale.US, "%.1f", result.penaltyDeducted)} pts) & 3-Day Shield unlocked"
-                    }
-                }
-                "MULTI_STRIKE_COMBO" -> {
-                    when (currentLanguage.value) {
-                        "ar" -> "كومبو ضربات متعددة! (-${String.format(Locale.US, "%.1f", result.penaltyDeducted)} نقطة) وتفعيل درع 7 أيام تلقائياً"
-                        "fr" -> "Combo Multi-Strikes ! (-${String.format(Locale.US, "%.1f", result.penaltyDeducted)} pts) & Bouclier 7j activé"
-                        else -> "Multi-Strike Combo! (-${String.format(Locale.US, "%.1f", result.penaltyDeducted)} pts) & 7-Day Shield auto-activated"
-                    }
-                }
-                "EXTREME_OVERLOAD" -> {
-                    when (currentLanguage.value) {
-                        "ar" -> "تحميل زائد أقصى! تم تصفير نقاط الشعلة إلى 0 وتجميد النار"
-                        "fr" -> "Surcharge Extrême ! Score réinitialisé à 0 et flamme gelée"
-                        else -> "Extreme System Overload! Flame score reset to 0 & flame frozen"
-                    }
-                }
-                else -> {
-                    when (currentLanguage.value) {
-                        "ar" -> "تم تسجيل ضربة +$delta (${target.fullName})"
-                        "fr" -> "Strike enregistré +$delta (${target.fullName})"
-                        else -> "Strike registered +$delta (${target.fullName})"
-                    }
-                }
-            }
-            emitMessage(msg)
-        }
-    }
-
     fun incrementStrikeForId(id: Long, delta: Int = 1) {
         recordStrikesWithLocation(
             id = id,
@@ -1126,7 +1058,6 @@ class IndividualViewModel(
                 lng = validLng,
                 placeName = cleanPlace
             )
-            _strikeAnimCount.value += 1
 
             if (target != null) {
                 val today = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
@@ -1195,18 +1126,6 @@ class IndividualViewModel(
                 }
                 emitMessage(msg)
             }
-        }
-    }
-
-    fun resetStrikes(id: Long) {
-        viewModelScope.launch {
-            repository.setStrikeCount(id, 0)
-            val msg = when (currentLanguage.value) {
-                "ar" -> "تم تصفير عداد الضربات"
-                "fr" -> "Compteur de strikes réinitialisé"
-                else -> "Strikes reset"
-            }
-            emitMessage(msg)
         }
     }
 
@@ -1291,8 +1210,8 @@ class IndividualViewModel(
                         } else {
                             syncTelemetryWithEngine(recalculateExactIfDated = false)
                         }
-                    } catch (_: Exception) {
-                        // Telemetry recalculation is secondary; never abort saved historical strikes
+                    } catch (e: Exception) {
+                        Log.w("IndividualViewModel", "Telemetry sync skipped after historical strike update (${e.javaClass.simpleName})")
                     }
                 }
                 val msg = when (lang) {
@@ -1492,7 +1411,7 @@ class IndividualViewModel(
                         individualToSave
                     }
                     val savedId = repository.save(preparedIndividual)
-                    val effectiveId = if (!isNewRecord) currentEditingId!! else savedId
+                    val effectiveId = currentEditingId?.takeIf { !isNewRecord } ?: savedId
 
                     val appCtx = getApplication<Application>()
                     val oldHistTotalForSave = if (!isNewRecord && currentEditingId != null && historicalChanged) {
@@ -1527,8 +1446,8 @@ class IndividualViewModel(
                             } else {
                                 syncTelemetryWithEngine(recalculateExactIfDated = false)
                             }
-                        } catch (_: Exception) {
-                            // Telemetry recalculation is secondary; never abort saved historical strikes
+                        } catch (e: Exception) {
+                            Log.w("IndividualViewModel", "Telemetry sync skipped after save (${e.javaClass.simpleName})")
                         }
                     }
                 }
@@ -1651,8 +1570,6 @@ class IndividualViewModel(
      * adds it back to the current Flame Score (Flame Score + penaltyValue),
      * and updates both the database and the UI instantly.
      */
-    fun deleteStrike(event: StrikeEvent) = deleteStrikeEvent(event)
-
     fun deleteStrikeEvent(event: StrikeEvent) {
         viewModelScope.launch {
             val effective = event.getEffectivePenalty()
@@ -1687,7 +1604,6 @@ class IndividualViewModel(
                 "fr" -> "Annuler"
                 else -> "Undo"
             }
-            _eventFlow.emit(msg)
             _uiEvents.emit(
                 UiEvent.ShowUndoSnackbar(
                     message = msg,

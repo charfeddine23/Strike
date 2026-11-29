@@ -888,7 +888,8 @@ fun BiometricDeleteStrikeDialog(
                     lineHeight = 19.sp
                 )
 
-                if (!authErrorMessage.isNullOrBlank()) {
+                val currentAuthError = authErrorMessage
+                if (!currentAuthError.isNullOrBlank()) {
                     Spacer(modifier = Modifier.height(10.dp))
                     Box(
                         modifier = Modifier
@@ -900,7 +901,7 @@ fun BiometricDeleteStrikeDialog(
                             .padding(10.dp)
                     ) {
                         Text(
-                            text = authErrorMessage!!,
+                            text = currentAuthError,
                             fontSize = 12.sp,
                             color = accentRose,
                             fontWeight = FontWeight.Medium

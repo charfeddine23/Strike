@@ -221,9 +221,11 @@ fun ComparisonScreen(
             }
         }
 
-        if (personA != null && personB != null) {
-            val a = personA!!
-            val b = personB!!
+        val currentA = personA
+        val currentB = personB
+        if (currentA != null && currentB != null) {
+            val a = currentA
+            val b = currentB
 
             // Overall Summary Card
             item {

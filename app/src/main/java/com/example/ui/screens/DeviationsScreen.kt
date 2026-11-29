@@ -135,7 +135,6 @@ import kotlin.math.sin
 @Composable
 fun DeviationsScreen(
     viewModel: IndividualViewModel,
-    @Suppress("UNUSED_PARAMETER") onNavigateBack: () -> Unit = {},
     modifier: Modifier = Modifier,
     isDarkTheme: Boolean = LocalAppDarkTheme.current
 ) {

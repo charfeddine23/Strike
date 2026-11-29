@@ -170,27 +170,29 @@ object ContactsPickerHelper {
             val shouldQueryPhones = hasPhone > 0 || !contactId.isNullOrBlank()
             if (shouldQueryPhones) {
                 try {
-                    val selection: String
-                    val selectionArgs: Array<String>
-                    if (!contactId.isNullOrBlank()) {
-                        selection = "${ContactsContract.CommonDataKinds.Phone.CONTACT_ID} = ?"
-                        selectionArgs = arrayOf(contactId!!)
-                    } else {
-                        selection = "${ContactsContract.CommonDataKinds.Phone.LOOKUP_KEY} = ?"
-                        selectionArgs = arrayOf(lookupKey!!)
+                    val currentContactId = contactId?.takeIf { it.isNotBlank() }
+                    val currentLookupKey = lookupKey?.takeIf { it.isNotBlank() }
+                    val querySpec = when {
+                        currentContactId != null ->
+                            "${ContactsContract.CommonDataKinds.Phone.CONTACT_ID} = ?" to arrayOf(currentContactId)
+                        currentLookupKey != null ->
+                            "${ContactsContract.CommonDataKinds.Phone.LOOKUP_KEY} = ?" to arrayOf(currentLookupKey)
+                        else -> null
                     }
 
-                    context.contentResolver.query(
-                        ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
-                        arrayOf(ContactsContract.CommonDataKinds.Phone.NUMBER),
-                        selection,
-                        selectionArgs,
-                        null
-                    )?.use { phoneCursor ->
-                        if (phoneCursor.moveToFirst()) {
-                            val numIdx = phoneCursor.getColumnIndex(ContactsContract.CommonDataKinds.Phone.NUMBER)
-                            if (numIdx != -1) {
-                                contactPhone = phoneCursor.getString(numIdx)?.trim().orEmpty()
+                    if (querySpec != null) {
+                        context.contentResolver.query(
+                            ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+                            arrayOf(ContactsContract.CommonDataKinds.Phone.NUMBER),
+                            querySpec.first,
+                            querySpec.second,
+                            null
+                        )?.use { phoneCursor ->
+                            if (phoneCursor.moveToFirst()) {
+                                val numIdx = phoneCursor.getColumnIndex(ContactsContract.CommonDataKinds.Phone.NUMBER)
+                                if (numIdx != -1) {
+                                    contactPhone = phoneCursor.getString(numIdx)?.trim().orEmpty()
+                                }
                             }
                         }
                     }

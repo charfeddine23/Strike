@@ -1726,8 +1726,7 @@ private fun SettingsPanelBody(
     }
 
     // Modal Dialog to Confirm Restore Option (Merge vs Replace)
-    if (showRestoreConfirmDialog && pendingRestoreUri != null) {
-        val uri = pendingRestoreUri!!
+    pendingRestoreUri?.takeIf { showRestoreConfirmDialog }?.let { uri ->
         AlertDialog(
             onDismissRequest = {
                 showRestoreConfirmDialog = false

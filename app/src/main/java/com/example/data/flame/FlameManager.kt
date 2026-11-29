@@ -2,6 +2,7 @@ package com.example.data.flame
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.util.Log
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -246,7 +247,8 @@ object FlameManager {
             val savedTypeName = prefs.getString(KEY_ACTIVE_SHIELD_TYPE, ActiveShieldType.SHIELD_72H.name)
             _activeShieldType.value = try {
                 ActiveShieldType.valueOf(savedTypeName ?: ActiveShieldType.SHIELD_72H.name)
-            } catch (_: Exception) {
+            } catch (e: Exception) {
+                Log.w("FlameManager", "Unknown active shield type (${e.javaClass.simpleName})")
                 ActiveShieldType.SHIELD_72H
             }
         } else {
@@ -266,7 +268,8 @@ object FlameManager {
                     val savedTypeName = prefs.getString(KEY_ACTIVE_SHIELD_TYPE, ActiveShieldType.SHIELD_72H.name)
                     try {
                         ActiveShieldType.valueOf(savedTypeName ?: ActiveShieldType.SHIELD_72H.name)
-                    } catch (_: Exception) {
+                    } catch (e: Exception) {
+                        Log.w("FlameManager", "Unknown fallback shield type (${e.javaClass.simpleName})")
                         ActiveShieldType.SHIELD_72H
                     }
                 } else {
@@ -327,7 +330,8 @@ object FlameManager {
                     )
                 }
                 _flameLogs.value = list
-            } catch (_: Exception) {
+            } catch (e: Exception) {
+                Log.w("FlameManager", "Failed to parse stored flame logs (${e.javaClass.simpleName})")
                 _flameLogs.value = emptyList()
             }
         } else {
@@ -1162,7 +1166,12 @@ object FlameManager {
         val defaultEnd = prefs.getString(KEY_END_COUNT_DATE, null)?.takeIf { it.isNotBlank() } ?: today
         val rangesJsonStr = prefs.getString(KEY_PER_ITEM_DATE_RANGES, null)
         val json = if (!rangesJsonStr.isNullOrBlank()) {
-            try { JSONObject(rangesJsonStr) } catch (_: Exception) { null }
+            try {
+                JSONObject(rangesJsonStr)
+            } catch (e: Exception) {
+                Log.w("FlameManager", "Failed to parse date ranges config (${e.javaClass.simpleName})")
+                null
+            }
         } else null
 
         fun parseRange(key: String): DateRangeConfig? {
@@ -1557,7 +1566,8 @@ object FlameManager {
             val parsed = sdf.parse(dateStr.trim()) ?: return System.currentTimeMillis()
             val midday = parsed.time + (12 * 3600 * 1000L)
             midday.coerceAtMost(System.currentTimeMillis())
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            Log.w("FlameManager", "Failed to parse midday date (${e.javaClass.simpleName})")
             System.currentTimeMillis()
         }
     }
@@ -1569,7 +1579,8 @@ object FlameManager {
             val to = sdf.parse(toDateStr) ?: return 0
             val diff = to.time - from.time
             (diff / (24 * 60 * 60 * 1000L)).coerceAtLeast(0)
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            Log.w("FlameManager", "Failed to compute day difference (${e.javaClass.simpleName})")
             0
         }
     }
@@ -1607,7 +1618,8 @@ object FlameManager {
         try {
             val array = logsToJsonArray(logs)
             getPrefs(context).edit().putString(KEY_FLAME_LOGS, array.toString()).apply()
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            Log.w("FlameManager", "Failed to persist flame logs (${e.javaClass.simpleName})")
         }
     }
 

@@ -317,8 +317,7 @@ fun InventoryScreen(
     }
 
     // 1-Second Long-Press Translucent Animated Detail ModalBottomSheet
-    if (selectedTooltip != null) {
-        val spec = selectedTooltip!!
+    selectedTooltip?.let { spec ->
         ModalBottomSheet(
             onDismissRequest = { selectedTooltip = null },
             sheetState = sheetState,

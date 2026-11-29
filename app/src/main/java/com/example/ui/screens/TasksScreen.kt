@@ -132,7 +132,6 @@ import kotlinx.coroutines.delay
 @Composable
 fun TasksScreen(
     viewModel: IndividualViewModel,
-    @Suppress("UNUSED_PARAMETER") onNavigateBack: () -> Unit = {},
     modifier: Modifier = Modifier,
     isDarkTheme: Boolean = LocalAppDarkTheme.current,
     initialTab: Int = 0,

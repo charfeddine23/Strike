@@ -5,6 +5,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import android.util.Log
 import androidx.core.content.FileProvider
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -107,7 +108,8 @@ object AppUpdateManager {
             if (uri.userInfo != null) return false
             val host = uri.host?.lowercase(Locale.US) ?: return false
             host in TRUSTED_GITHUB_HOSTS
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            Log.w("AppUpdateManager", "Rejected malformed URL (${e.javaClass.simpleName})")
             false
         }
     }
@@ -646,7 +648,8 @@ object AppUpdateManager {
             next
         } catch (ce: CancellationException) {
             throw ce
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            Log.w("AppUpdateManager", "Update check failed (${e.javaClass.simpleName})")
             val err = if (isAutoCheck) {
                 AppUpdateState.Idle
             } else {
@@ -796,7 +799,8 @@ object AppUpdateManager {
             ready
         } catch (ce: CancellationException) {
             throw ce
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            Log.w("AppUpdateManager", "Update download failed (${e.javaClass.simpleName})")
             val err = AppUpdateState.Error(
                 messageAr = "انقطع التحميل: تحقق من الاتصال وحاول مجدداً",
                 fallbackUrl = release.htmlUrl,
@@ -858,7 +862,8 @@ object AppUpdateManager {
             }
             context.startActivity(intent)
             true
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            Log.w("AppUpdateManager", "Failed to open external release URL (${e.javaClass.simpleName})")
             false
         }
     }
@@ -914,7 +919,8 @@ object AppUpdateManager {
                     finalUrl = resolvedUrl
                 )
             }
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            Log.w("AppUpdateManager", "Network fetch failed (${e.javaClass.simpleName})")
             null
         }
     }

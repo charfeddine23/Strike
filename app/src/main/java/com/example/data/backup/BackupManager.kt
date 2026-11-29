@@ -2,6 +2,7 @@ package com.example.data.backup
 
 import android.content.Context
 import android.net.Uri
+import android.util.Log
 import com.example.BuildConfig
 import com.example.data.flame.FlameManager
 import com.example.data.local.SecurityPreferences
@@ -157,7 +158,8 @@ class BackupManager(private val repository: IndividualRepository) {
                 individualsCount = individuals.size,
                 strikeEventsCount = strikeEvents.size
             )
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            Log.e("BackupManager", "Backup export failed (${e.javaClass.simpleName})")
             val errMsg = if (lang == "ar") {
                 "فشل حفظ النسخة الاحتياطية؛ تعذّر الوصول إلى ملف الوجهة."
             } else {
@@ -330,7 +332,8 @@ class BackupManager(private val repository: IndividualRepository) {
                 individualsCount = result.first,
                 strikeEventsCount = result.second
             )
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            Log.e("BackupManager", "Backup import failed (${e.javaClass.simpleName})")
             val errMsg = if (lang == "ar") {
                 "ملف النسخة الاحتياطية غير صالح أو تالف."
             } else {

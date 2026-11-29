@@ -2,6 +2,7 @@ package com.example.data.profile
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.util.Log
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -802,8 +803,10 @@ object ProfileManager {
             putInt(KEY_POTION_CRYO_INFUSION, _cryoInfusionCount.value)
             putInt(KEY_POTION_ETERNAL_REBIRTH, _eternalRebirthCount.value)
             putInt(KEY_PULSE_ELIXIR_USES_LEFT, _pulseElixirUsesLeft.value)
-            if (_shadowSerumExpiresAt.value != null) putLong(KEY_SHADOW_SERUM_EXPIRES_AT, _shadowSerumExpiresAt.value!!) else remove(KEY_SHADOW_SERUM_EXPIRES_AT)
-            if (_gabrielDropletExpiresAt.value != null) putLong(KEY_GABRIEL_DROPLET_EXPIRES_AT, _gabrielDropletExpiresAt.value!!) else remove(KEY_GABRIEL_DROPLET_EXPIRES_AT)
+            val shadowExpires = _shadowSerumExpiresAt.value
+            val gabrielExpires = _gabrielDropletExpiresAt.value
+            if (shadowExpires != null) putLong(KEY_SHADOW_SERUM_EXPIRES_AT, shadowExpires) else remove(KEY_SHADOW_SERUM_EXPIRES_AT)
+            if (gabrielExpires != null) putLong(KEY_GABRIEL_DROPLET_EXPIRES_AT, gabrielExpires) else remove(KEY_GABRIEL_DROPLET_EXPIRES_AT)
             if (cryoAutoExp > 0L) putLong(KEY_CRYO_INFUSION_AUTO_EXPIRES_AT, cryoAutoExp) else remove(KEY_CRYO_INFUSION_AUTO_EXPIRES_AT)
             putBoolean(KEY_HAS_CRYO_BUFF_ARMED, _hasCryoBuffArmed.value)
             putBoolean(KEY_HAS_REBIRTH_ACTIVE, _hasRebirthImmunity.value)
@@ -857,7 +860,8 @@ object ProfileManager {
                 }
             }
             result
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            Log.w("ProfileManager", "Failed to parse regrind targets (${e.javaClass.simpleName})")
             emptyMap()
         }
     }
