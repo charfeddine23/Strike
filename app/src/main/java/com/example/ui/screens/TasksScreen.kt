@@ -177,7 +177,8 @@ fun TasksScreen(
                 val expired = (viewModel.dailyTasks.value + viewModel.weeklyTasks.value + viewModel.monthlyTasks.value)
                     .any { it.unlockAtMillis in 1L..tick } ||
                     viewModel.dailyTasks.value.any { it.isDailyWindowExpired(tick) } ||
-                    viewModel.weeklyTasks.value.any { it.isWeeklyWindowExpired(tick) }
+                    viewModel.weeklyTasks.value.any { it.isWeeklyWindowExpired(tick) } ||
+                    viewModel.monthlyTasks.value.any { it.isMonthlyWindowExpired(tick) }
                 if (expired) {
                     viewModel.refreshTaskCycles()
                 }
@@ -995,9 +996,9 @@ private fun TasksCycleOverviewBanner(
             else -> "Complete each attempt within 1 week • Unlocks every Sunday at 12:00 AM"
         }
         TaskPeriod.MONTHLY -> when {
-            isAr -> "تتجدد المهام البديلة في اليوم 1 من كل شهر"
-            isFr -> "Renouvellement le 1er de chaque mois"
-            else -> "Replacement slots unlock on the 1st of each month"
+            isAr -> "أكمل كل مهمة خلال شهر واحد قبل انتهاء المهلة • تتجدد في 1 من كل شهر"
+            isFr -> "Complétez chaque défi en 1 mois • Renouvellement le 1er du mois"
+            else -> "Complete each attempt within 1 month • Unlocks on the 1st of each month"
         }
         else -> ""
     }
@@ -1049,9 +1050,9 @@ private fun TasksCycleOverviewBanner(
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Icon(
-                        imageVector = if (period == TaskPeriod.DAILY || period == TaskPeriod.WEEKLY) Icons.Default.Timer else Icons.Default.Schedule,
+                        imageVector = if (period == TaskPeriod.DAILY || period == TaskPeriod.WEEKLY || period == TaskPeriod.MONTHLY) Icons.Default.Timer else Icons.Default.Schedule,
                         contentDescription = null,
-                        tint = if (period == TaskPeriod.DAILY || period == TaskPeriod.WEEKLY) cyanAccent else titleColor.copy(alpha = 0.7f),
+                        tint = if (period == TaskPeriod.DAILY || period == TaskPeriod.WEEKLY || period == TaskPeriod.MONTHLY) cyanAccent else titleColor.copy(alpha = 0.7f),
                         modifier = Modifier.size(13.dp)
                     )
                     Text(
@@ -1390,15 +1391,15 @@ fun TaskItemCard(
                 }
             }
 
-            if ((task.period == TaskPeriod.DAILY || task.period == TaskPeriod.WEEKLY) &&
+            if ((task.period == TaskPeriod.DAILY || task.period == TaskPeriod.WEEKLY || task.period == TaskPeriod.MONTHLY) &&
                 task.status == TaskStatus.PENDING &&
                 task.currentCount > 0 &&
                 task.progressStartedAtMillis > 0L
             ) {
-                val windowMillis = if (task.period == TaskPeriod.DAILY) {
-                    TaskPools.DAILY_FULFILLMENT_WINDOW_MILLIS
-                } else {
-                    TaskPools.WEEKLY_FULFILLMENT_WINDOW_MILLIS
+                val windowMillis = when (task.period) {
+                    TaskPeriod.DAILY -> TaskPools.DAILY_FULFILLMENT_WINDOW_MILLIS
+                    TaskPeriod.WEEKLY -> TaskPools.WEEKLY_FULFILLMENT_WINDOW_MILLIS
+                    else -> TaskPools.MONTHLY_FULFILLMENT_WINDOW_MILLIS
                 }
                 val deadlineMillis = task.progressStartedAtMillis + windowMillis
                 val remainingStr = TaskPools.formatRemainingCountdown(deadlineMillis, nowMillis, currentLang)
@@ -1417,17 +1418,21 @@ fun TaskItemCard(
                         modifier = Modifier.size(13.dp)
                     )
                     Text(
-                        text = if (task.period == TaskPeriod.DAILY) {
-                            when {
+                        text = when (task.period) {
+                            TaskPeriod.DAILY -> when {
                                 isAr -> "مهلة 24 ساعة • المتبقي: $remainingStr"
                                 isFr -> "Délai 24h • Reste : $remainingStr"
                                 else -> "24h window • $remainingStr left"
                             }
-                        } else {
-                            when {
+                            TaskPeriod.WEEKLY -> when {
                                 isAr -> "مهلة أسبوع • المتبقي: $remainingStr"
                                 isFr -> "Délai 7j • Reste : $remainingStr"
                                 else -> "1-week window • $remainingStr left"
+                            }
+                            else -> when {
+                                isAr -> "مهلة شهر • المتبقي: $remainingStr"
+                                isFr -> "Délai 30j • Reste : $remainingStr"
+                                else -> "1-month window • $remainingStr left"
                             }
                         },
                         fontSize = 10.sp,

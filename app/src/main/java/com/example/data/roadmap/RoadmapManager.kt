@@ -233,6 +233,14 @@ object RoadmapManager {
                     modified = true
                     nextItem = nextItem.copy(currentCount = 0, progressStartedAtMillis = 0L)
                 }
+                if (period == TaskPeriod.MONTHLY &&
+                    nextItem.status == TaskStatus.PENDING &&
+                    nextItem.currentCount > 0 &&
+                    (nextItem.isMonthlyWindowExpired(now) || nextItem.progressStartedAtMillis <= 0L)
+                ) {
+                    modified = true
+                    nextItem = nextItem.copy(currentCount = 0, progressStartedAtMillis = 0L)
+                }
                 nextItem
             }
             if (filtered.size != list.size) modified = true
@@ -289,17 +297,19 @@ object RoadmapManager {
             }
         }
 
-        // 3. Monthly Cycle (Capacity 10, 1st of month 12:00 AM grant day)
+        // 3. Monthly Cycle (Capacity 10, 1st of month 12:00 AM grant day; partial attempts expire after 1 month)
         val currentMonth = TaskPools.currentMonthString(now)
         val lastMonth = prefs.getString(KEY_LAST_MONTHLY_CODE, null)
         if (lastMonth != currentMonth || currentMonthly == null) {
+            val monthsDelta = TaskPools.monthsBetweenMonthStrings(lastMonth, currentMonth)
             val freshMonthly = TaskPools.fillActiveBatch(
                 period = TaskPeriod.MONTHLY,
                 existingPending = currentMonthly.orEmpty(),
                 completedIds = completed,
                 seedKey = currentMonth,
                 batchSize = 10,
-                nowMillis = now
+                nowMillis = now,
+                expireStaleMonthlyProgress = monthsDelta >= 2 || monthsDelta < 0
             )
             _monthlyTasks.value = freshMonthly
             saveTasks(context, KEY_MONTHLY_TASKS_JSON, freshMonthly)
@@ -891,12 +901,27 @@ object RoadmapManager {
                     effectiveItem = effectiveItem.copy(currentCount = 0, progressStartedAtMillis = 0L)
                 }
 
+                // Monthly Tasks Rule: target MUST be reached within 1 month (30 days); otherwise prior partial progress is voided
+                if (effectiveItem.period == TaskPeriod.MONTHLY &&
+                    effectiveItem.status == TaskStatus.PENDING &&
+                    effectiveItem.currentCount > 0 &&
+                    (effectiveItem.progressStartedAtMillis <= 0L ||
+                        (now - effectiveItem.progressStartedAtMillis) > TaskPools.MONTHLY_FULFILLMENT_WINDOW_MILLIS)
+                ) {
+                    changed = true
+                    effectiveItem = effectiveItem.copy(currentCount = 0, progressStartedAtMillis = 0L)
+                }
+
                 if (effectiveItem.status == TaskStatus.PENDING &&
                     !effectiveItem.isLocked(now) &&
                     shouldIncrement(effectiveItem, actionType)
                 ) {
                     changed = true
-                    val startedAt = if (effectiveItem.period == TaskPeriod.DAILY || effectiveItem.period == TaskPeriod.WEEKLY) {
+                    val startedAt = if (
+                        effectiveItem.period == TaskPeriod.DAILY ||
+                        effectiveItem.period == TaskPeriod.WEEKLY ||
+                        effectiveItem.period == TaskPeriod.MONTHLY
+                    ) {
                         if (effectiveItem.currentCount == 0 || effectiveItem.progressStartedAtMillis <= 0L) now
                         else effectiveItem.progressStartedAtMillis
                     } else {

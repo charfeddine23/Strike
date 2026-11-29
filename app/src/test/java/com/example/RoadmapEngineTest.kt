@@ -508,6 +508,58 @@ class RoadmapEngineTest {
     }
 
     @Test
+    fun testMonthlyTaskRequiresCompletionWithinOneMonthOrProgressResetsToZero() {
+        val multiStepMonthly = RoadmapManager.monthlyTasks.value
+            .firstOrNull { !it.isLocked() && it.targetCount >= 2 }
+            ?: run {
+                RoadmapManager.completeTask(app, RoadmapManager.monthlyTasks.value.first().id)
+                RoadmapManager.monthlyTasks.value.first { !it.isLocked() && it.targetCount >= 2 }
+            }
+
+        val triggerAction = if (multiStepMonthly.actionTag == "BALANCE") "DEFLAME" else multiStepMonthly.actionTag
+        val t0 = System.currentTimeMillis()
+        // 1. Trigger 1 step at t0
+        RoadmapManager.onActionOccurred(app, triggerAction, nowMillis = t0)
+        val afterFirst = RoadmapManager.monthlyTasks.value.first { it.id == multiStepMonthly.id }
+        assertEquals(1, afterFirst.currentCount)
+        assertEquals(TaskStatus.PENDING, afterFirst.status)
+        assertEquals(t0, afterFirst.progressStartedAtMillis)
+
+        // 2. Check at 29d 23h 59m (< 1 month) -> progress is still alive
+        val withinMonth = t0 + TaskPools.MONTHLY_FULFILLMENT_WINDOW_MILLIS - 60_000L
+        RoadmapManager.refreshCyclesIfNeeded(app, nowMillis = withinMonth)
+        val stillActive = RoadmapManager.monthlyTasks.value.first { it.id == multiStepMonthly.id }
+        assertEquals(1, stillActive.currentCount)
+
+        // 3. Cross 1-month deadline without achieving targetCount -> ALL partial progress resets to 0
+        val afterMonth = t0 + TaskPools.MONTHLY_FULFILLMENT_WINDOW_MILLIS + 1_000L
+        RoadmapManager.refreshCyclesIfNeeded(app, nowMillis = afterMonth)
+        val expiredTask = RoadmapManager.monthlyTasks.value.first { it.id == multiStepMonthly.id }
+        assertEquals("Expired >30d Monthly task must reset partial progress to 0", 0, expiredTask.currentCount)
+        assertEquals(TaskStatus.PENDING, expiredTask.status)
+        assertEquals(0L, expiredTask.progressStartedAtMillis)
+
+        // 4. Performing another action after >1 month starts fresh at 1 (never carries over expired count)
+        RoadmapManager.onActionOccurred(app, triggerAction, nowMillis = afterMonth + 2_000L)
+        val restarted = RoadmapManager.monthlyTasks.value.first { it.id == multiStepMonthly.id }
+        assertEquals(1, restarted.currentCount)
+        assertEquals(TaskStatus.PENDING, restarted.status)
+        assertEquals(afterMonth + 2_000L, restarted.progressStartedAtMillis)
+
+        // 5. Completing remaining steps within the fresh 30-day window marks READY_TO_CLAIM
+        repeat(multiStepMonthly.targetCount - 1) { step ->
+            RoadmapManager.onActionOccurred(
+                app,
+                triggerAction,
+                nowMillis = afterMonth + 60_000L * (step + 2)
+            )
+        }
+        val achieved = RoadmapManager.monthlyTasks.value.first { it.id == multiStepMonthly.id }
+        assertEquals(multiStepMonthly.targetCount, achieved.currentCount)
+        assertEquals(TaskStatus.READY_TO_CLAIM, achieved.status)
+    }
+
+    @Test
     fun testEternalTasksHoldUntilClaimAndTransferToLedger() {
         val initialEternal = RoadmapManager.yearlyTasks.value
         assertEquals(250, initialEternal.size)
