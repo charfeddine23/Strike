@@ -16,7 +16,7 @@ import java.util.Random
  *   * Daily (5 active slots): Light, practical 24h micro-discipline & single-action triggers
  *   * Weekly (7 active slots): 7-day consistency, streaks, strategic potions & moderate key allocation
  *   * Monthly (10 active slots): Medium-term systemic progression & structured milestones
- *   * Annual (all 250 displayed at once): High-tier macro-achievements (skip-keys strictly prohibited)
+ *   * Eternal (all 250 displayed at once): Timeless open-ended macro-achievements with no deadline (skip-keys strictly prohibited)
  * - Progressive Ordering: Catalogs and active slices are strictly ordered from easiest to hardest,
  *   with XP rewards scaling monotonically with true effort.
  */
@@ -1105,11 +1105,11 @@ object TaskPools {
     }
 
     // ==========================================
-    // 4. ANNUAL TASKS POOL (250 MACRO-ACHIEVEMENTS, NO SKIPS ALLOWED)
+    // 4. ETERNAL TASKS POOL (250 TIMELESS MACRO-ACHIEVEMENTS, NO TIME LIMIT, NO SKIPS ALLOWED)
     // ==========================================
 
     private val annualTiers = listOf(
-        "الأساس السنوي" to "Annual Foundation",
+        "الأساس الأبدي" to "Eternal Foundation",
         "الالتزام المستدام" to "Sustained Commitment",
         "السيطرة الاستراتيجية" to "Strategic Control",
         "المجد السيبراني" to "Cyber Glory",
@@ -1119,7 +1119,7 @@ object TaskPools {
     val ALL_EVERLASTING_TASKS: List<TaskItem> by lazy {
         val blueprints = mutableListOf<TaskBlueprint>()
 
-        // 1. Annual Macro Strikes Ladder (55 tasks: 10 -> 500 verified cumulative strikes)
+        // 1. Eternal Macro Strikes Ladder (55 tasks: 10 -> 500 verified cumulative strikes)
         for (k in 0 until 55) {
             val target = 10 + (k * 490 / 54)
             val (phaseAr, phaseEn) = annualTiers[(k * annualTiers.size / 55).coerceAtMost(4)]
@@ -1131,10 +1131,10 @@ object TaskPools {
             }
             blueprints.add(
                 TaskBlueprint(
-                    title = "إنجاز سنوي: $target سترايك موثق ($phaseAr)",
-                    description = "تحقيق حاجز $target سترايك فعلي وحقيقي على مدار السنة دون أي مفتاح تجاوز",
-                    titleEn = "Annual Achievement: $target Verified Strikes ($phaseEn)",
-                    descriptionEn = "Reach $target genuine logged strikes across the year — skip keys prohibited.",
+                    title = "إنجاز أبدي: $target سترايك موثق ($phaseAr)",
+                    description = "تحقيق حاجز $target سترايك فعلي وحقيقي بلا وقت محدد ودون أي مفتاح تجاوز",
+                    titleEn = "Eternal Achievement: $target Verified Strikes ($phaseEn)",
+                    descriptionEn = "Reach $target genuine logged strikes with no time limit — skip keys prohibited.",
                     targetCount = target,
                     difficultyTier = tier,
                     difficultyScore = 50 + target * 2,
@@ -1143,7 +1143,7 @@ object TaskPools {
             )
         }
 
-        // 2. Annual Macro Deflame Discipline (45 tasks: 50 -> 1000 cumulative actions)
+        // 2. Eternal Macro Deflame Discipline (45 tasks: 50 -> 1000 cumulative actions)
         for (k in 0 until 45) {
             val target = 50 + (k * 950 / 44)
             val (phaseAr, phaseEn) = annualTiers[(k * annualTiers.size / 45).coerceAtMost(4)]
@@ -1155,10 +1155,10 @@ object TaskPools {
             }
             blueprints.add(
                 TaskBlueprint(
-                    title = "سيادة التبريد السنوية: $target ضغطة Deflame ($phaseAr)",
-                    description = "إتمام $target عملية تخفيض حراري فعلية عبر زر Deflame خلال رحلة العام",
-                    titleEn = "Annual Deflame Mastery: $target Presses ($phaseEn)",
-                    descriptionEn = "Complete $target genuine Deflame cooldowns throughout your annual journey.",
+                    title = "سيادة التبريد الأبدية: $target ضغطة Deflame ($phaseAr)",
+                    description = "إتمام $target عملية تخفيض حراري فعلية عبر زر Deflame على امتداد رحلتك بلا وقت محدد",
+                    titleEn = "Eternal Deflame Mastery: $target Presses ($phaseEn)",
+                    descriptionEn = "Complete $target genuine Deflame cooldowns along your timeless journey.",
                     targetCount = target,
                     difficultyTier = tier,
                     difficultyScore = 45 + target,
@@ -1167,7 +1167,7 @@ object TaskPools {
             )
         }
 
-        // 3. Annual Macro Girl Discipline (45 tasks: 50 -> 1000 cumulative actions)
+        // 3. Eternal Macro Girl Discipline (45 tasks: 50 -> 1000 cumulative actions)
         for (k in 0 until 45) {
             val target = 50 + (k * 950 / 44)
             val (phaseAr, phaseEn) = annualTiers[(k * annualTiers.size / 45).coerceAtMost(4)]
@@ -1179,10 +1179,10 @@ object TaskPools {
             }
             blueprints.add(
                 TaskBlueprint(
-                    title = "انضباط Girl السنوي: $target عملية تبريد ($phaseAr)",
-                    description = "تسجيل $target تفعيل تبريد فعلي لزر Girl على مدار المسار السنوي",
-                    titleEn = "Annual Girl Discipline: $target Cooldowns ($phaseEn)",
-                    descriptionEn = "Log $target real Girl cooldown activations along your annual path.",
+                    title = "انضباط Girl الأبدي: $target عملية تبريد ($phaseAr)",
+                    description = "تسجيل $target تفعيل تبريد فعلي لزر Girl على امتداد مسارك الأبدي بلا مهلة زمنية",
+                    titleEn = "Eternal Girl Discipline: $target Cooldowns ($phaseEn)",
+                    descriptionEn = "Log $target real Girl cooldown activations along your timeless path.",
                     targetCount = target,
                     difficultyTier = tier,
                     difficultyScore = 47 + target,
@@ -1191,7 +1191,7 @@ object TaskPools {
             )
         }
 
-        // 4. Annual Thermal Balance (30 tasks: 50 -> 800 cumulative actions)
+        // 4. Eternal Thermal Balance (30 tasks: 50 -> 800 cumulative actions)
         for (k in 0 until 30) {
             val target = 50 + (k * 750 / 29)
             val (phaseAr, phaseEn) = annualTiers[(k * annualTiers.size / 30).coerceAtMost(4)]
@@ -1203,10 +1203,10 @@ object TaskPools {
             }
             blueprints.add(
                 TaskBlueprint(
-                    title = "الاتزان الحراري السنوي: $target دورة ($phaseAr)",
-                    description = "الجمع الموثق بين Deflame وGirl بواقع $target عملية متوازنة سنوياً",
-                    titleEn = "Annual Thermal Equilibrium: $target Cycles ($phaseEn)",
-                    descriptionEn = "Accumulate $target combined Deflame and Girl balance cycles across the year.",
+                    title = "الاتزان الحراري الأبدي: $target دورة ($phaseAr)",
+                    description = "الجمع الموثق بين Deflame وGirl بواقع $target عملية متوازنة دون حد زمني",
+                    titleEn = "Eternal Thermal Equilibrium: $target Cycles ($phaseEn)",
+                    descriptionEn = "Accumulate $target combined Deflame and Girl balance cycles with no deadline.",
                     targetCount = target,
                     difficultyTier = tier,
                     difficultyScore = 60 + target + (target / 4),
@@ -1215,7 +1215,7 @@ object TaskPools {
             )
         }
 
-        // 5. Annual Archive Expansion (25 tasks: 5 -> 120 registered profiles)
+        // 5. Eternal Archive Expansion (25 tasks: 5 -> 120 registered profiles)
         for (k in 0 until 25) {
             val target = 5 + (k * 115 / 24)
             val (phaseAr, phaseEn) = annualTiers[(k * annualTiers.size / 25).coerceAtMost(4)]
@@ -1227,10 +1227,10 @@ object TaskPools {
             }
             blueprints.add(
                 TaskBlueprint(
-                    title = "شبكة السجلات السنوية: $target ملفاً مسجلاً ($phaseAr)",
-                    description = "بناء وتوثيق $target ملفات مكتملة البيانات داخل قاعدة بيانات التطبيق",
-                    titleEn = "Annual Archive Network: $target Profiles ($phaseEn)",
-                    descriptionEn = "Build and document $target complete individual profiles in the database.",
+                    title = "شبكة السجلات الأبدية: $target ملفاً مسجلاً ($phaseAr)",
+                    description = "بناء وتوثيق $target ملفات مكتملة البيانات داخل قاعدة بيانات التطبيق بلا وقت محدد",
+                    titleEn = "Eternal Archive Network: $target Profiles ($phaseEn)",
+                    descriptionEn = "Build and document $target complete individual profiles in the database with no time limit.",
                     targetCount = target,
                     difficultyTier = tier,
                     difficultyScore = 80 + target * 8,
@@ -1239,7 +1239,7 @@ object TaskPools {
             )
         }
 
-        // 6. Annual Shield & Potion Mastery (20 tasks: 10 SHIELD + 10 POTION)
+        // 6. Eternal Shield & Potion Mastery (20 tasks: 10 SHIELD + 10 POTION)
         for (k in 0 until 10) {
             val target = 5 + k * 3
             val tier = when {
@@ -1250,10 +1250,10 @@ object TaskPools {
             }
             blueprints.add(
                 TaskBlueprint(
-                    title = "درع الصمود السنوي: تفعيل $target دروع حماية",
-                    description = "حماية استمرارية الشعلة عبر $target تفعيلات فعلية للدروع الواقية في السنة",
-                    titleEn = "Annual Resilience Shield: $target Activations",
-                    descriptionEn = "Guard your flame continuity through $target real protective shield activations.",
+                    title = "درع الصمود الأبدي: تفعيل $target دروع حماية",
+                    description = "حماية استمرارية الشعلة عبر $target تفعيلات فعلية للدروع الواقية على مدى مسارك المفتوح",
+                    titleEn = "Eternal Resilience Shield: $target Activations",
+                    descriptionEn = "Guard your flame continuity through $target real protective shield activations with no deadline.",
                     targetCount = target,
                     difficultyTier = tier,
                     difficultyScore = 120 + target * 28,
@@ -1270,10 +1270,10 @@ object TaskPools {
             }
             blueprints.add(
                 TaskBlueprint(
-                    title = "خيمياء السيبرانية السنوية: $target جرعات مفعّلة",
-                    description = "استخدام $target جرعات تكتيكية حقيقية من مخزونك لدعم الأداء السنوي",
-                    titleEn = "Annual Cyber Alchemy: $target Potions Used",
-                    descriptionEn = "Activate $target real tactical potions from your inventory across the year.",
+                    title = "الخيمياء السيبرانية الأبدية: $target جرعات مفعّلة",
+                    description = "استخدام $target جرعات تكتيكية حقيقية من مخزونك لدعم التقدم الأبدي بلا وقت محدد",
+                    titleEn = "Eternal Cyber Alchemy: $target Potions Used",
+                    descriptionEn = "Activate $target real tactical potions from your inventory with no time limit.",
                     targetCount = target,
                     difficultyTier = tier,
                     difficultyScore = 220 + target * 40,
@@ -1282,7 +1282,7 @@ object TaskPools {
             )
         }
 
-        // 7. Annual Cumulative Cooldown & Discipline Pacts (15 tasks: 90 -> 1650 cumulative rounds)
+        // 7. Eternal Cumulative Cooldown & Discipline Pacts (15 tasks: 90 -> 1650 cumulative rounds)
         val disciplineMilestones = listOf(90, 160, 240, 330, 420, 520, 620, 730, 840, 960, 1080, 1200, 1350, 1500, 1650)
         disciplineMilestones.forEachIndexed { idx, cycleTarget ->
             val tier = when {
@@ -1293,10 +1293,10 @@ object TaskPools {
             }
             blueprints.add(
                 TaskBlueprint(
-                    title = "ميثاق الانضباط السنوي: إتمام $cycleTarget دورة تبريد وتوازن",
-                    description = "الالتزام المستدام بتنفيذ $cycleTarget عملية تبريد وتخفيض متزنة على مدار العام (دون أي مفاتيح تجاوز)",
-                    titleEn = "Annual Discipline Pact: $cycleTarget Cooldown & Balance Cycles",
-                    descriptionEn = "Sustain year-long commitment with $cycleTarget balanced Deflame/Girl actions — no skip keys allowed.",
+                    title = "ميثاق الانضباط الأبدي: إتمام $cycleTarget دورة تبريد وتوازن",
+                    description = "الالتزام المستدام بتنفيذ $cycleTarget عملية تبريد وتخفيض متزنة بلا وقت محدد (دون أي مفاتيح تجاوز)",
+                    titleEn = "Eternal Discipline Pact: $cycleTarget Cooldown & Balance Cycles",
+                    descriptionEn = "Sustain open-ended commitment with $cycleTarget balanced Deflame/Girl actions — no deadline, no skip keys.",
                     targetCount = cycleTarget,
                     difficultyTier = tier,
                     difficultyScore = 100 + idx * 75,
@@ -1394,9 +1394,9 @@ object TaskPools {
             ),
             ApexFeat(
                 "حارس النور الأعلى: بلوغ 15,000 نقطة شعلة",
-                "بلوغ 15,000 نقطة صافية عبر الالتزام المستدام طوال العام",
+                "بلوغ 15,000 نقطة صافية عبر الالتزام المستدام والمفتوح بلا وقت محدد",
                 "High Light Guardian: 15,000 Flame Pts",
-                "Reach 15,000 pure points through sustained year-long commitment.",
+                "Reach 15,000 pure points through sustained timeless commitment.",
                 4, 1120
             ),
             ApexFeat(
@@ -1449,7 +1449,7 @@ object TaskPools {
             val xp = EVERLASTING_XP_LIST[i]
             TaskItem(
                 id = "everlasting_${i + 1}",
-                period = TaskPeriod.YEARLY,
+                period = TaskPeriod.EVERLASTING,
                 title = bp.title,
                 description = bp.description,
                 xpBounty = xp,
@@ -1458,7 +1458,9 @@ object TaskPools {
                 actionTag = bp.actionTag,
                 difficultyTier = bp.difficultyTier,
                 titleEn = bp.titleEn,
-                descriptionEn = bp.descriptionEn
+                descriptionEn = bp.descriptionEn,
+                unlockAtMillis = 0L,
+                progressStartedAtMillis = 0L
             )
         }
     }
@@ -1742,8 +1744,8 @@ object TaskPools {
     }
 
     /**
-     * Eternal / Annual Master Goals Tasks:
-     * - Unclaimed tasks (PENDING & READY_TO_CLAIM) appear in the Eternal Goals tab.
+     * Eternal Master Goals Tasks (No deadline / No time limit):
+     * - Unclaimed tasks (PENDING & READY_TO_CLAIM) remain open forever until genuinely achieved.
      * - Once claimed ("جمع"), completed Eternal tasks leave this active list and transfer directly
      *   to the Tasks Ledger ("دفتر المهام المنجزة").
      */
@@ -1760,10 +1762,20 @@ object TaskPools {
             } else {
                 val isReady = saved != null && (saved.status == TaskStatus.READY_TO_CLAIM || saved.currentCount >= task.targetCount)
                 if (isReady) {
-                    task.copy(status = TaskStatus.READY_TO_CLAIM, currentCount = task.targetCount, unlockAtMillis = 0L)
+                    task.copy(
+                        status = TaskStatus.READY_TO_CLAIM,
+                        currentCount = task.targetCount,
+                        unlockAtMillis = 0L,
+                        progressStartedAtMillis = 0L
+                    )
                 } else {
                     val savedProgress = (saved?.currentCount ?: 0).coerceIn(0, (task.targetCount - 1).coerceAtLeast(0))
-                    task.copy(status = TaskStatus.PENDING, currentCount = savedProgress, unlockAtMillis = 0L)
+                    task.copy(
+                        status = TaskStatus.PENDING,
+                        currentCount = savedProgress,
+                        unlockAtMillis = 0L,
+                        progressStartedAtMillis = 0L
+                    )
                 }
             }
         }

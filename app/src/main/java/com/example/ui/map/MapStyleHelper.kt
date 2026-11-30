@@ -10,6 +10,7 @@ import com.example.data.model.StrikeEvent
 import org.json.JSONArray
 import org.json.JSONObject
 import org.maplibre.android.MapLibre
+import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.maps.MapLibreMap
@@ -17,6 +18,7 @@ import org.maplibre.android.maps.MapLibreMapOptions
 import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
 import org.maplibre.android.offline.OfflineManager
+import java.util.WeakHashMap
 import org.maplibre.android.style.expressions.Expression
 import org.maplibre.android.style.layers.BackgroundLayer
 import org.maplibre.android.style.layers.CircleLayer
@@ -173,6 +175,77 @@ object MapStyleHelper {
     private val LIGHT_LABEL_HALO = AndroidColor.parseColor("#FFFFFF")
 
     private val cachedHeatSprites = arrayOfNulls<Bitmap>(5)
+    private val lastAppliedGeoJsonByStyle = WeakHashMap<Style, MutableMap<String, String>>()
+
+    internal fun shouldUpdateGeoJsonSource(style: Style, sourceId: String, geoJson: String): Boolean {
+        synchronized(lastAppliedGeoJsonByStyle) {
+            val perSource = lastAppliedGeoJsonByStyle.getOrPut(style) { mutableMapOf() }
+            if (perSource[sourceId] == geoJson) return false
+            perSource[sourceId] = geoJson
+            return true
+        }
+    }
+
+    internal fun recordGeoJsonSourceApplied(style: Style, sourceId: String, geoJson: String) {
+        synchronized(lastAppliedGeoJsonByStyle) {
+            val perSource = lastAppliedGeoJsonByStyle.getOrPut(style) { mutableMapOf() }
+            perSource[sourceId] = geoJson
+        }
+    }
+
+    fun hasRenderableHotspots(
+        individuals: List<Individual>,
+        strikeEvents: List<StrikeEvent> = emptyList()
+    ): Boolean = collectAllMappedPoints(individuals, strikeEvents).isNotEmpty()
+
+    /**
+     * Triggers an immediate native MapLibre GL repaint and TextureView invalidation.
+     */
+    fun forceMapRepaint(mapLibreMap: MapLibreMap?, mapView: MapView? = null) {
+        try {
+            mapLibreMap?.triggerRepaint()
+        } catch (_: Throwable) {
+            // Best-effort guard if native map is mid-lifecycle transition
+        }
+        mapView?.postInvalidateOnAnimation()
+    }
+
+    /**
+     * Performs an imperceptible sub-thousandth zoom settle + immediate restore so MapLibre's
+     * native Transform, HeatmapLayer FBO, and SymbolLayer placement re-evaluate all loaded
+     * GeoJSON hotspot tiles immediately on entry without waiting for a user pinch-zoom gesture.
+     */
+    fun refreshCameraProjectionAfterStyleReady(
+        mapLibreMap: MapLibreMap?,
+        mapView: MapView? = null
+    ) {
+        val map = mapLibreMap ?: return
+        try {
+            val current = map.cameraPosition
+            val target = current.target ?: DEFAULT_CENTER
+            val zoom = current.zoom.takeIf { it.isFinite() && it >= 1.4 } ?: DEFAULT_ZOOM
+            val epsilonZoom = if (zoom + 0.002 <= 21.0) zoom + 0.002 else zoom - 0.002
+            map.moveCamera(
+                CameraUpdateFactory.newCameraPosition(
+                    CameraPosition.Builder(current)
+                        .target(target)
+                        .zoom(epsilonZoom)
+                        .build()
+                )
+            )
+            map.moveCamera(
+                CameraUpdateFactory.newCameraPosition(
+                    CameraPosition.Builder(current)
+                        .target(target)
+                        .zoom(zoom)
+                        .build()
+                )
+            )
+        } catch (_: Throwable) {
+            // Fall through to repaint
+        }
+        forceMapRepaint(map, mapView)
+    }
 
     private data class HeatSpriteSpec(
         val bandIndex: Int,
@@ -1016,12 +1089,15 @@ object MapStyleHelper {
         val geoJson = buildFirstStrikeGeoJson(individuals, strikeEvents)
         val existingSource = style.getSourceAs<GeoJsonSource>(FIRST_STRIKE_SOURCE_ID)
         if (existingSource != null) {
-            existingSource.setGeoJson(geoJson)
+            if (shouldUpdateGeoJsonSource(style, FIRST_STRIKE_SOURCE_ID, geoJson)) {
+                existingSource.setGeoJson(geoJson)
+            }
         } else {
             val highPrecisionOptions = GeoJsonOptions()
                 .withMaxZoom(15)
                 .withBuffer(512)
                 .withTolerance(0.0f)
+            recordGeoJsonSourceApplied(style, FIRST_STRIKE_SOURCE_ID, geoJson)
             style.addSource(GeoJsonSource(FIRST_STRIKE_SOURCE_ID, geoJson, highPrecisionOptions))
         }
 
@@ -1177,17 +1253,23 @@ object MapStyleHelper {
         val geoJson = buildRoutineStrikeGeoJson(individuals, strikeEvents)
         val existingSource = style.getSourceAs<GeoJsonSource>(ROUTINE_STRIKE_SOURCE_ID)
         if (existingSource != null) {
-            existingSource.setGeoJson(geoJson)
+            if (shouldUpdateGeoJsonSource(style, ROUTINE_STRIKE_SOURCE_ID, geoJson)) {
+                existingSource.setGeoJson(geoJson)
+            }
         } else {
             // maxZoom=14 + buffer=512 allows MapLibre to overzoom cleanly up to z22 without clipping large heat sprites at tiny deep-zoom tile edges
+            recordGeoJsonSourceApplied(style, ROUTINE_STRIKE_SOURCE_ID, geoJson)
             style.addSource(GeoJsonSource(ROUTINE_STRIKE_SOURCE_ID, geoJson, highResHeatOptions))
         }
 
         val clusterGeoJson = buildRoutineHotspotClusterGeoJson(individuals, strikeEvents)
         val existingClusterSource = style.getSourceAs<GeoJsonSource>(ROUTINE_HOTSPOT_CLUSTER_SOURCE_ID)
         if (existingClusterSource != null) {
-            existingClusterSource.setGeoJson(clusterGeoJson)
+            if (shouldUpdateGeoJsonSource(style, ROUTINE_HOTSPOT_CLUSTER_SOURCE_ID, clusterGeoJson)) {
+                existingClusterSource.setGeoJson(clusterGeoJson)
+            }
         } else {
+            recordGeoJsonSourceApplied(style, ROUTINE_HOTSPOT_CLUSTER_SOURCE_ID, clusterGeoJson)
             style.addSource(
                 GeoJsonSource(
                     ROUTINE_HOTSPOT_CLUSTER_SOURCE_ID,
@@ -1258,7 +1340,9 @@ object MapStyleHelper {
                 style.addLayer(routineHeatmapLayer)
             }
         } else {
-            existingHeat.maxZoom = 14.4f
+            if (existingHeat.maxZoom != 14.4f) {
+                existingHeat.maxZoom = 14.4f
+            }
             existingHeat.setProperties(
                 PropertyFactory.heatmapIntensity(heatIntensityExpr),
                 PropertyFactory.heatmapRadius(heatRadiusExpr),
@@ -1321,7 +1405,9 @@ object MapStyleHelper {
                     style.addLayer(bandLayer)
                 }
             } else {
-                existingBand.minZoom = 11.8f
+                if (existingBand.minZoom != 11.8f) {
+                    existingBand.minZoom = 11.8f
+                }
                 existingBand.setProperties(
                     PropertyFactory.iconImage(spec.imageId),
                     PropertyFactory.iconSize(iconSizeExpr),
@@ -1512,8 +1598,11 @@ object MapStyleHelper {
         val geoJson = buildUserLocationGeoJson(userLat, userLng)
         val existingSource = style.getSourceAs<GeoJsonSource>(USER_LOCATION_SOURCE_ID)
         if (existingSource != null) {
-            existingSource.setGeoJson(geoJson)
+            if (shouldUpdateGeoJsonSource(style, USER_LOCATION_SOURCE_ID, geoJson)) {
+                existingSource.setGeoJson(geoJson)
+            }
         } else {
+            recordGeoJsonSourceApplied(style, USER_LOCATION_SOURCE_ID, geoJson)
             style.addSource(GeoJsonSource(USER_LOCATION_SOURCE_ID, geoJson))
         }
 
@@ -1557,8 +1646,11 @@ object MapStyleHelper {
         val geoJson = buildGeoJsonFromPoints(personLocations)
         val existingSource = style.getSourceAs<GeoJsonSource>(PICKER_PERSON_SOURCE_ID)
         if (existingSource != null) {
-            existingSource.setGeoJson(geoJson)
+            if (shouldUpdateGeoJsonSource(style, PICKER_PERSON_SOURCE_ID, geoJson)) {
+                existingSource.setGeoJson(geoJson)
+            }
         } else {
+            recordGeoJsonSourceApplied(style, PICKER_PERSON_SOURCE_ID, geoJson)
             style.addSource(
                 GeoJsonSource(
                     PICKER_PERSON_SOURCE_ID,

@@ -136,7 +136,7 @@ class NavigationAndRoadmapTabsTest {
         val ctx = ApplicationProvider.getApplicationContext<Context>()
         assertEquals("Roadmap", ctx.getString(R.string.roadmap_tab_stations))
         assertEquals("Tasks", ctx.getString(R.string.nav_tasks))
-        assertEquals("Cyber Roadmap", ctx.getString(R.string.roadmap_title))
+        assertEquals("Roadmap", ctx.getString(R.string.roadmap_title))
         assertEquals("Elite Missions", ctx.getString(R.string.roadmap_tab_elite_missions))
         assertEquals("Soon", ctx.getString(R.string.elite_missions_soon))
 

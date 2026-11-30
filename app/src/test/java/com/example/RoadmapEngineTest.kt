@@ -402,15 +402,54 @@ class RoadmapEngineTest {
         assertEquals(10, RoadmapManager.monthlyTasks.value.size)
     }
 
+    private fun ensureUnlockedMultiStepTask(
+        period: com.example.data.roadmap.TaskPeriod,
+        currentList: List<com.example.data.roadmap.TaskItem>,
+        pool: List<com.example.data.roadmap.TaskItem>,
+        prefsKey: String
+    ): com.example.data.roadmap.TaskItem {
+        currentList.firstOrNull { !it.isLocked() && it.targetCount >= 2 }?.let { return it }
+        val chosen = pool.first { it.targetCount >= 2 && it.id !in RoadmapManager.completedTaskIds.value }
+        val updated = listOf(chosen.copy(unlockAtMillis = 0L, progressStartedAtMillis = 0L)) +
+            currentList.filter { it.id != chosen.id }.take((currentList.size - 1).coerceAtLeast(0))
+        val arr = org.json.JSONArray()
+        updated.forEach { item ->
+            arr.put(org.json.JSONObject().apply {
+                put("id", item.id)
+                put("period", item.period.name)
+                put("title", item.title)
+                put("description", item.description)
+                put("titleEn", item.titleEn)
+                put("descriptionEn", item.descriptionEn)
+                put("xpBounty", item.xpBounty)
+                put("targetCount", item.targetCount)
+                put("currentCount", item.currentCount)
+                put("status", item.status.name)
+                put("requiredSkipKey", item.requiredSkipKey.name)
+                put("actionTag", item.actionTag)
+                put("difficultyTier", item.difficultyTier)
+                put("unlockAtMillis", item.unlockAtMillis)
+                put("progressStartedAtMillis", item.progressStartedAtMillis)
+            })
+        }
+        val prefs = app.getSharedPreferences("strikepulse_roadmap_prefs", Application.MODE_PRIVATE)
+        prefs.edit().putString(prefsKey, arr.toString()).commit()
+        RoadmapManager.resetForTesting(app)
+        return when (period) {
+            com.example.data.roadmap.TaskPeriod.DAILY -> RoadmapManager.dailyTasks.value
+            com.example.data.roadmap.TaskPeriod.WEEKLY -> RoadmapManager.weeklyTasks.value
+            else -> RoadmapManager.monthlyTasks.value
+        }.first { !it.isLocked() && it.targetCount >= 2 }
+    }
+
     @Test
     fun testDailyTaskRequiresCompletionWithin24HoursOrProgressResetsToZero() {
-        val multiStepDaily = RoadmapManager.dailyTasks.value
-            .firstOrNull { !it.isLocked() && it.targetCount >= 2 }
-            ?: run {
-                // Ensure a multi-step Daily task is active
-                RoadmapManager.completeTask(app, RoadmapManager.dailyTasks.value.first().id)
-                RoadmapManager.dailyTasks.value.first { !it.isLocked() && it.targetCount >= 2 }
-            }
+        val multiStepDaily = ensureUnlockedMultiStepTask(
+            com.example.data.roadmap.TaskPeriod.DAILY,
+            RoadmapManager.dailyTasks.value,
+            TaskPools.ALL_DAILY_TASKS,
+            "key_daily_tasks_json"
+        )
 
         val triggerAction = if (multiStepDaily.actionTag == "BALANCE") "DEFLAME" else multiStepDaily.actionTag
         val t0 = System.currentTimeMillis()
@@ -457,12 +496,12 @@ class RoadmapEngineTest {
 
     @Test
     fun testWeeklyTaskRequiresCompletionWithinOneWeekOrProgressResetsToZero() {
-        val multiStepWeekly = RoadmapManager.weeklyTasks.value
-            .firstOrNull { !it.isLocked() && it.targetCount >= 2 }
-            ?: run {
-                RoadmapManager.completeTask(app, RoadmapManager.weeklyTasks.value.first().id)
-                RoadmapManager.weeklyTasks.value.first { !it.isLocked() && it.targetCount >= 2 }
-            }
+        val multiStepWeekly = ensureUnlockedMultiStepTask(
+            com.example.data.roadmap.TaskPeriod.WEEKLY,
+            RoadmapManager.weeklyTasks.value,
+            TaskPools.ALL_WEEKLY_TASKS,
+            "key_weekly_tasks_json"
+        )
 
         val triggerAction = if (multiStepWeekly.actionTag == "BALANCE") "DEFLAME" else multiStepWeekly.actionTag
         val t0 = System.currentTimeMillis()
@@ -509,12 +548,12 @@ class RoadmapEngineTest {
 
     @Test
     fun testMonthlyTaskRequiresCompletionWithinOneMonthOrProgressResetsToZero() {
-        val multiStepMonthly = RoadmapManager.monthlyTasks.value
-            .firstOrNull { !it.isLocked() && it.targetCount >= 2 }
-            ?: run {
-                RoadmapManager.completeTask(app, RoadmapManager.monthlyTasks.value.first().id)
-                RoadmapManager.monthlyTasks.value.first { !it.isLocked() && it.targetCount >= 2 }
-            }
+        val multiStepMonthly = ensureUnlockedMultiStepTask(
+            com.example.data.roadmap.TaskPeriod.MONTHLY,
+            RoadmapManager.monthlyTasks.value,
+            TaskPools.ALL_MONTHLY_TASKS,
+            "key_monthly_tasks_json"
+        )
 
         val triggerAction = if (multiStepMonthly.actionTag == "BALANCE") "DEFLAME" else multiStepMonthly.actionTag
         val t0 = System.currentTimeMillis()
@@ -557,6 +596,40 @@ class RoadmapEngineTest {
         val achieved = RoadmapManager.monthlyTasks.value.first { it.id == multiStepMonthly.id }
         assertEquals(multiStepMonthly.targetCount, achieved.currentCount)
         assertEquals(TaskStatus.READY_TO_CLAIM, achieved.status)
+    }
+
+    @Test
+    fun testEternalTasksHaveNoTimeLimitAndNeverExpireAcrossYears() {
+        val multiStepEternal = RoadmapManager.yearlyTasks.value.first { it.actionTag == "STRIKE" && it.targetCount >= 2 }
+        assertEquals(com.example.data.roadmap.TaskPeriod.EVERLASTING, multiStepEternal.period)
+        assertEquals(0L, multiStepEternal.unlockAtMillis)
+        assertEquals(0L, multiStepEternal.progressStartedAtMillis)
+
+        val t0 = System.currentTimeMillis()
+        RoadmapManager.onActionOccurred(app, "STRIKE", nowMillis = t0)
+        val afterFirst = RoadmapManager.yearlyTasks.value.first { it.id == multiStepEternal.id }
+        assertEquals(1, afterFirst.currentCount)
+        assertEquals(TaskStatus.PENDING, afterFirst.status)
+        assertEquals("Eternal tasks must not attach any deadline timestamp", 0L, afterFirst.progressStartedAtMillis)
+
+        // Simulate 5 years passing and D/W/M rollovers -> Eternal progress NEVER expires or resets
+        val fiveYearsLater = t0 + (5L * 365L * 24L * 60L * 60L * 1000L)
+        RoadmapManager.refreshCyclesIfNeeded(app, nowMillis = fiveYearsLater)
+        RoadmapManager.resetForTesting(app)
+
+        val reloadedAfterYears = RoadmapManager.yearlyTasks.value.first { it.id == multiStepEternal.id }
+        assertEquals("Eternal progress must remain intact after years", 1, reloadedAfterYears.currentCount)
+        assertEquals(TaskStatus.PENDING, reloadedAfterYears.status)
+        assertEquals(0L, reloadedAfterYears.unlockAtMillis)
+        assertEquals(0L, reloadedAfterYears.progressStartedAtMillis)
+
+        // Completing remaining steps 5 years later completes it normally
+        repeat(multiStepEternal.targetCount - 1) { step ->
+            RoadmapManager.onActionOccurred(app, "STRIKE", nowMillis = fiveYearsLater + (step + 1) * 1_000L)
+        }
+        val readyEternal = RoadmapManager.yearlyTasks.value.first { it.id == multiStepEternal.id }
+        assertEquals(multiStepEternal.targetCount, readyEternal.currentCount)
+        assertEquals(TaskStatus.READY_TO_CLAIM, readyEternal.status)
     }
 
     @Test

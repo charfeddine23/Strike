@@ -763,6 +763,7 @@ fun LiquidGlassApp(
                     currentLang = currentLang,
                     isAppDarkTheme = isDarkTheme,
                     mapController = heatmapMapController,
+                    isCurtainFullyOpen = !isTransitioning && curtainProgress <= 0.01f,
                     onEnterApp = { animateCurtainTo(1f) },
                     onNavigateToPersonProfile = { personId ->
                         viewModel.resetFilters()

@@ -42,6 +42,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuBook
+import androidx.compose.material.icons.filled.AllInclusive
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.CheckCircle
@@ -567,10 +568,10 @@ fun TasksScreen(
                                                     color = amberAccent
                                                 )
                                                 Text(
-                                                    text = if (isAr) {
-                                                        "عند جمع المكافأة تُنقل المهمة مباشرةً إلى دفتر المهام المنجزة • دون مفاتيح تجاوز"
-                                                    } else {
-                                                        "Collecting a completed goal transfers it directly to the Completed Tasks Ledger"
+                                                    text = when {
+                                                        isAr -> "مفتوحة بلا وقت محدد • عند جمع المكافأة تُنقل المهمة مباشرةً إلى دفتر المهام المنجزة • دون مفاتيح تجاوز"
+                                                        isFr -> "Sans limite de temps • La récompense transfère la tâche directement au Registre"
+                                                        else -> "No time limit • Collecting a completed goal transfers it directly to the Completed Tasks Ledger"
                                                     },
                                                     fontSize = 10.sp,
                                                     color = descColor
@@ -580,7 +581,11 @@ fun TasksScreen(
                                             Box(
                                                 modifier = Modifier
                                                     .clip(RoundedCornerShape(8.dp))
-                                                    .background(amberAccent.copy(alpha = if (isDarkTheme) 0.2f else 0.14f))
+                                                    .background(
+                                                        amberAccent.copy(
+                                                            alpha = if (isDarkTheme) 0.2f else 0.14f
+                                                        ).compositeOver(if (isDarkTheme) Color(0xFF0D1628) else Color(0xFFFFFFFF))
+                                                    )
                                                     .border(1.dp, amberAccent, RoundedCornerShape(8.dp))
                                                     .clickable {
                                                         HapticHelper.triggerActionHaptic(context, isHapticEnabled)
@@ -749,10 +754,10 @@ private fun TasksHubPillTabButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val baseSurface = if (isDarkTheme) Color(0xBC0D1628) else Color(0xCEFFFFFF)
+    val baseSurface = if (isDarkTheme) Color(0xFF0D1628) else Color(0xFFFFFFFF)
     val unselectedBg = baseSurface
     val selectedBg = accentColor.copy(alpha = if (isDarkTheme) 0.24f else 0.16f).compositeOver(baseSurface)
-    val unselectedBorder = if (isDarkTheme) Color(0x44FFFFFF) else Color(0xCCFFFFFF)
+    val unselectedBorder = if (isDarkTheme) Color(0xFF334155) else Color(0xFFCBD5E1)
     val unselectedText = if (isDarkTheme) Color(0xFFE2E8F0) else DayTextSecondary
 
     val bgColor by animateColorAsState(
@@ -761,7 +766,7 @@ private fun TasksHubPillTabButton(
         label = "tasks_pill_bg"
     )
     val borderColor by animateColorAsState(
-        targetValue = if (selected) accentColor.copy(alpha = 0.88f) else unselectedBorder,
+        targetValue = if (selected) accentColor else unselectedBorder,
         animationSpec = tween(150),
         label = "tasks_pill_border"
     )
@@ -1645,6 +1650,36 @@ fun TaskItemCard(
                         }
                     }
                 }
+                else -> {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(amberAccent.copy(alpha = if (isDarkTheme) 0.10f else 0.08f))
+                            .padding(horizontal = 10.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.AllInclusive,
+                            contentDescription = null,
+                            tint = amberAccent,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Text(
+                            text = when {
+                                isAr -> "أبدية • تقدم مفتوح بلا وقت محدد"
+                                isFr -> "Éternelle • Ouverte sans limite de temps"
+                                else -> "Eternal • Open-ended, no time limit"
+                            },
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = amberAccent,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
             }
         }
     }
@@ -1660,7 +1695,7 @@ fun PeriodFilterChip(
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
-    val baseSurface = if (isDarkTheme) Color(0xBC0D1628) else Color(0xD0FFFFFF)
+    val baseSurface = if (isDarkTheme) Color(0xFF0D1628) else Color(0xFFFFFFFF)
     val bgColor = if (isSelected) {
         accentColor.copy(alpha = if (isDarkTheme) 0.24f else 0.16f).compositeOver(baseSurface)
     } else {
@@ -1668,8 +1703,8 @@ fun PeriodFilterChip(
     }
     val borderColor = when {
         isSelected -> accentColor
-        isDarkTheme -> Color(0x3EFFFFFF)
-        else -> Color(0xCCFFFFFF)
+        isDarkTheme -> Color(0xFF334155)
+        else -> Color(0xFFCBD5E1)
     }
     val textColor = when {
         isSelected -> accentColor
@@ -1715,7 +1750,7 @@ fun FilterChipTiny(
     onClick: () -> Unit
 ) {
     val amberAccent = if (isDarkTheme) NeonAmber else DayOrange
-    val baseSurface = if (isDarkTheme) Color(0xF20D1628) else Color(0xF2FFFFFF)
+    val baseSurface = if (isDarkTheme) Color(0xFF0D1628) else Color(0xFFFFFFFF)
     val bgColor = if (selected) {
         amberAccent.copy(alpha = if (isDarkTheme) 0.24f else 0.16f).compositeOver(baseSurface)
     } else {
@@ -1723,8 +1758,8 @@ fun FilterChipTiny(
     }
     val borderColor = when {
         selected -> amberAccent
-        isDarkTheme -> Color(0x3EFFFFFF)
-        else -> Color(0xCCFFFFFF)
+        isDarkTheme -> Color(0xFF334155)
+        else -> Color(0xFFCBD5E1)
     }
     val textColor = when {
         selected -> amberAccent

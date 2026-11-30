@@ -171,6 +171,69 @@ class HeatmapMapController(context: Context) {
     private var cachedMapView: MapView? = null
     private var isStarted = false
     private var isResumed = false
+    private var lastCameraSyncStyleIdentity: Int = 0
+    private val pendingRefreshRunnables = mutableListOf<Runnable>()
+
+    fun currentMapView(): MapView? = cachedMapView
+
+    private fun clearPendingRepaints(view: MapView? = cachedMapView) {
+        if (view != null && pendingRefreshRunnables.isNotEmpty()) {
+            pendingRefreshRunnables.forEach { view.removeCallbacks(it) }
+        }
+        pendingRefreshRunnables.clear()
+    }
+
+    private fun scheduleHotspotRenderSettle(
+        map: MapLibreMap,
+        view: MapView,
+        forceCameraRefresh: Boolean
+    ) {
+        clearPendingRepaints(view)
+        if (forceCameraRefresh) {
+            MapStyleHelper.refreshCameraProjectionAfterStyleReady(map, view)
+        } else {
+            MapStyleHelper.forceMapRepaint(map, view)
+        }
+        val firstPass = Runnable {
+            if (cachedMapView === view && mapLibreMap === map) {
+                MapStyleHelper.refreshCameraProjectionAfterStyleReady(map, view)
+            }
+        }
+        val secondPass = Runnable {
+            if (cachedMapView === view && mapLibreMap === map) {
+                MapStyleHelper.forceMapRepaint(map, view)
+            }
+        }
+        pendingRefreshRunnables.add(firstPass)
+        pendingRefreshRunnables.add(secondPass)
+        view.postDelayed(firstPass, 110L)
+        view.postDelayed(secondPass, 280L)
+    }
+
+    fun requestImmediateHotspotSync(forceCameraRefresh: Boolean = true) {
+        val map = mapLibreMap ?: return
+        val view = cachedMapView
+        map.getStyle { style ->
+            loadedStyle = style
+            MapStyleHelper.applyGoogleGradeStyling(
+                style = style,
+                theme = mapVisualTheme,
+                show3dBuildings = show3dBuildings,
+                displayMode = displayMode,
+                individuals = latestIndividuals,
+                userLat = userLat,
+                userLng = userLng,
+                strikeEvents = latestStrikeEvents
+            )
+            if (view != null) {
+                scheduleHotspotRenderSettle(map, view, forceCameraRefresh)
+            } else if (forceCameraRefresh) {
+                MapStyleHelper.refreshCameraProjectionAfterStyleReady(map, null)
+            } else {
+                MapStyleHelper.forceMapRepaint(map, null)
+            }
+        }
+    }
 
     fun getOrCreateMapView(): MapView {
         cachedMapView?.let { existing ->
@@ -190,6 +253,7 @@ class HeatmapMapController(context: Context) {
                         userLng = userLng,
                         strikeEvents = latestStrikeEvents
                     )
+                    scheduleHotspotRenderSettle(map, existing, forceCameraRefresh = true)
                 }
             }
             return existing
@@ -234,12 +298,31 @@ class HeatmapMapController(context: Context) {
                         userLng = userLng,
                         strikeEvents = latestStrikeEvents
                     )
+                    val styleIdentity = System.identityHashCode(style)
+                    if (styleIdentity != lastCameraSyncStyleIdentity) {
+                        lastCameraSyncStyleIdentity = styleIdentity
+                        scheduleHotspotRenderSettle(map, this@apply, forceCameraRefresh = true)
+                    } else {
+                        MapStyleHelper.forceMapRepaint(map, this@apply)
+                    }
                 }
 
                 this@apply.addOnDidFinishLoadingStyleListener {
                     map.getStyle { style ->
                         applyCurrentStyle(style)
                     }
+                }
+                this@apply.addOnSourceChangedListener { sourceId ->
+                    if (
+                        sourceId == MapStyleHelper.FIRST_STRIKE_SOURCE_ID ||
+                        sourceId == MapStyleHelper.ROUTINE_STRIKE_SOURCE_ID ||
+                        sourceId == MapStyleHelper.ROUTINE_HOTSPOT_CLUSTER_SOURCE_ID
+                    ) {
+                        MapStyleHelper.refreshCameraProjectionAfterStyleReady(map, this@apply)
+                    }
+                }
+                this@apply.addOnDidFinishLoadingMapListener {
+                    MapStyleHelper.forceMapRepaint(map, this@apply)
                 }
 
                 map.setStyle(Style.Builder().fromUri(MapStyleHelper.OPEN_FREE_MAP_LIBERTY_STYLE_URI)) { style ->
@@ -368,23 +451,27 @@ class HeatmapMapController(context: Context) {
             isResumed = true
             view.onResume()
         }
-        mapLibreMap?.getStyle { style ->
-            loadedStyle = style
-            MapStyleHelper.applyGoogleGradeStyling(
-                style = style,
-                theme = mapVisualTheme,
-                show3dBuildings = show3dBuildings,
-                displayMode = displayMode,
-                individuals = latestIndividuals,
-                userLat = userLat,
-                userLng = userLng,
-                strikeEvents = latestStrikeEvents
-            )
+        mapLibreMap?.let { map ->
+            map.getStyle { style ->
+                loadedStyle = style
+                MapStyleHelper.applyGoogleGradeStyling(
+                    style = style,
+                    theme = mapVisualTheme,
+                    show3dBuildings = show3dBuildings,
+                    displayMode = displayMode,
+                    individuals = latestIndividuals,
+                    userLat = userLat,
+                    userLng = userLng,
+                    strikeEvents = latestStrikeEvents
+                )
+                scheduleHotspotRenderSettle(map, view, forceCameraRefresh = true)
+            }
         }
     }
 
     fun onPause() {
         val view = cachedMapView ?: return
+        clearPendingRepaints(view)
         if (isResumed) {
             isResumed = false
             view.onPause()
@@ -402,6 +489,7 @@ class HeatmapMapController(context: Context) {
 
     fun destroy() {
         val view = cachedMapView ?: return
+        clearPendingRepaints(view)
         onStop()
         view.onDestroy()
         cachedMapView = null
@@ -420,6 +508,7 @@ fun FirstStrikeHeatmapScreen(
     onCurtainDragDelta: ((Float) -> Unit)? = null,
     onCurtainDragEnd: ((Float) -> Unit)? = null,
     mapController: HeatmapMapController? = null,
+    isCurtainFullyOpen: Boolean = true,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -560,6 +649,7 @@ fun FirstStrikeHeatmapScreen(
         userLng
     ) {
         val map = mapLibreRef
+        val mapView = activeController.currentMapView()
         if (map != null) {
             map.getStyle { style ->
                 activeController.loadedStyle = style
@@ -573,6 +663,11 @@ fun FirstStrikeHeatmapScreen(
                     userLng = userLng,
                     strikeEvents = allStrikeEvents
                 )
+                if (MapStyleHelper.hasRenderableHotspots(allIndividuals, allStrikeEvents)) {
+                    MapStyleHelper.refreshCameraProjectionAfterStyleReady(map, mapView)
+                } else {
+                    MapStyleHelper.forceMapRepaint(map, mapView)
+                }
             }
         } else if (loadedStyleRef != null) {
             MapStyleHelper.applyGoogleGradeStyling(
@@ -588,10 +683,17 @@ fun FirstStrikeHeatmapScreen(
         }
     }
 
+    // Flush TextureView & HeatmapLayer FBO immediately once the Home->Heatmap curtain settles
+    LaunchedEffect(isCurtainFullyOpen, mapLibreRef, loadedStyleRef) {
+        if (isCurtainFullyOpen && mapLibreRef != null && loadedStyleRef != null) {
+            activeController.requestImmediateHotspotSync(forceCameraRefresh = true)
+        }
+    }
+
     // Keep map layers crisp and completely stationary across all zoom levels (animations disabled)
 
     // Center the camera on the hottest region once on initial launch (preserved across page switches)
-    LaunchedEffect(mapLibreRef, hottestRegion) {
+    LaunchedEffect(mapLibreRef, loadedStyleRef, hottestRegion) {
         val map = mapLibreRef ?: return@LaunchedEffect
         val target = hottestRegion ?: return@LaunchedEffect
         if (!activeController.hasAutoFramed) {
@@ -630,6 +732,9 @@ fun FirstStrikeHeatmapScreen(
                 factory = {
                     (mapView.parent as? ViewGroup)?.removeView(mapView)
                     mapView
+                },
+                update = { view ->
+                    view.postInvalidateOnAnimation()
                 },
                 modifier = Modifier.fillMaxSize()
             )

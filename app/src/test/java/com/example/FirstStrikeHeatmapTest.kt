@@ -1549,4 +1549,67 @@ class FirstStrikeHeatmapTest {
         assertEquals(3, rawRoutineJson.getJSONArray("features").length())
         assertEquals(2, clusterJson.getJSONArray("features").length())
     }
+
+    @Test
+    fun openingHeatmapFromHomeButton_displaysHotspotsImmediatelyWithoutZoomGesture() {
+        val ctx = ApplicationProvider.getApplicationContext<Context>()
+        val db = AppDatabase.getDatabase(ctx)
+        val repo = IndividualRepository(db.individualDao(), db.strikeEventDao())
+
+        val personId = runBlocking(Dispatchers.IO) {
+            repo.save(
+                Individual(
+                    fullName = "نسيم الميدان",
+                    type = "TS",
+                    length = 23.0,
+                    width = 10.0,
+                    size = 230.0,
+                    sScore = 82.0,
+                    fScore = 80.0,
+                    cScore = 84.0,
+                    boost = 246.0,
+                    strikeCount = 5,
+                    firstStrikeLat = 36.7538,
+                    firstStrikeLng = 3.0588,
+                    firstStrikePlaceName = "Algiers Center"
+                )
+            )
+        }
+        runBlocking(Dispatchers.IO) {
+            db.strikeEventDao().insertEvent(
+                StrikeEvent(
+                    individualId = personId,
+                    individualName = "نسيم الميدان",
+                    year = 2026,
+                    date = "2026-11-28",
+                    time = "18:00",
+                    count = 2,
+                    strikeType = "Routine",
+                    performanceValue = 246.0,
+                    notes = "Routine zone",
+                    lat = 36.7550,
+                    lng = 3.0600,
+                    placeName = "Algiers East",
+                    isFirstStrike = false,
+                    timestamp = 1_795_888_800_000L
+                )
+            )
+        }
+
+        val allInds = runBlocking(Dispatchers.IO) { db.individualDao().getAllIndividualsList() }
+        val allEvents = runBlocking(Dispatchers.IO) { db.strikeEventDao().getAllStrikeEventsList() }
+        assertTrue(MapStyleHelper.hasRenderableHotspots(allInds, allEvents))
+        // Safe null-guard checks on immediate render helpers
+        MapStyleHelper.forceMapRepaint(null, null)
+        MapStyleHelper.refreshCameraProjectionAfterStyleReady(null, null)
+
+        // Open Heatmap directly from Home card with zero zoom gestures
+        openHeatmapFromHome()
+        composeRule.waitUntil(timeoutMillis = 5_000L) {
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+            composeRule.onAllNodesWithTag("heatmap_hotspot_marker_hotspot_0_$personId")
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("heatmap_hotspot_marker_hotspot_0_$personId").assertIsDisplayed()
+    }
 }

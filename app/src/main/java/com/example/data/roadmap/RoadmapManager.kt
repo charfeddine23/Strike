@@ -872,11 +872,17 @@ object RoadmapManager {
         fun advanceList(list: List<TaskItem>): Pair<List<TaskItem>, Boolean> {
             var changed = false
             val updated = list.map { item ->
-                var effectiveItem = if (item.unlockAtMillis in 1L..now) {
-                    changed = true
-                    item.copy(unlockAtMillis = 0L)
-                } else {
-                    item
+                val isEternal = item.period == TaskPeriod.YEARLY || item.period == TaskPeriod.EVERLASTING
+                var effectiveItem = when {
+                    isEternal && (item.unlockAtMillis != 0L || item.progressStartedAtMillis != 0L) -> {
+                        changed = true
+                        item.copy(unlockAtMillis = 0L, progressStartedAtMillis = 0L)
+                    }
+                    !isEternal && item.unlockAtMillis in 1L..now -> {
+                        changed = true
+                        item.copy(unlockAtMillis = 0L)
+                    }
+                    else -> item
                 }
 
                 // Daily Tasks Rule: target MUST be reached within 24 hours; otherwise prior partial progress is voided
@@ -1233,8 +1239,9 @@ object RoadmapManager {
                 TaskStatus.COMPLETED, TaskStatus.SKIPPED, TaskStatus.READY_TO_CLAIM -> targetCount
                 TaskStatus.PENDING -> rawCurrent.coerceIn(0, (targetCount - 1).coerceAtLeast(0))
             }
-            val unlockAtMillis = obj.optLong("unlockAtMillis", 0L).coerceAtLeast(0L)
-            val progressStartedAtMillis = obj.optLong("progressStartedAtMillis", 0L).coerceAtLeast(0L)
+            val isEternal = period == TaskPeriod.YEARLY || period == TaskPeriod.EVERLASTING
+            val unlockAtMillis = if (isEternal) 0L else obj.optLong("unlockAtMillis", 0L).coerceAtLeast(0L)
+            val progressStartedAtMillis = if (isEternal) 0L else obj.optLong("progressStartedAtMillis", 0L).coerceAtLeast(0L)
 
             list.add(
                 TaskItem(
@@ -1302,14 +1309,14 @@ object RoadmapManager {
         TaskPeriod.DAILY -> "يومي"
         TaskPeriod.WEEKLY -> "أسبوعي"
         TaskPeriod.MONTHLY -> "شهري"
-        TaskPeriod.YEARLY, TaskPeriod.EVERLASTING -> "سنوي"
+        TaskPeriod.YEARLY, TaskPeriod.EVERLASTING -> "أبدي"
     }
 
     private fun periodLabelEn(period: TaskPeriod): String = when (period) {
         TaskPeriod.DAILY -> "Daily"
         TaskPeriod.WEEKLY -> "Weekly"
         TaskPeriod.MONTHLY -> "Monthly"
-        TaskPeriod.YEARLY, TaskPeriod.EVERLASTING -> "Annual"
+        TaskPeriod.YEARLY, TaskPeriod.EVERLASTING -> "Eternal"
     }
 
     private fun keyLabelAr(type: SkipKeyType): String = when (type) {

@@ -659,10 +659,10 @@ private fun RoadmapPillTabButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val baseSurface = if (isDarkTheme) Color(0xBC0D1628) else Color(0xCEFFFFFF)
+    val baseSurface = if (isDarkTheme) Color(0xFF0D1628) else Color(0xFFFFFFFF)
     val unselectedBg = baseSurface
     val selectedBg = accentColor.copy(alpha = if (isDarkTheme) 0.24f else 0.16f).compositeOver(baseSurface)
-    val unselectedBorder = if (isDarkTheme) Color(0x44FFFFFF) else Color(0xCCFFFFFF)
+    val unselectedBorder = if (isDarkTheme) Color(0xFF334155) else Color(0xFFCBD5E1)
     val unselectedText = if (isDarkTheme) Color(0xFFE2E8F0) else DayTextSecondary
 
     val bgColor by animateColorAsState(
@@ -671,7 +671,7 @@ private fun RoadmapPillTabButton(
         label = "pill_bg"
     )
     val borderColor by animateColorAsState(
-        targetValue = if (selected) accentColor.copy(alpha = 0.88f) else unselectedBorder,
+        targetValue = if (selected) accentColor else unselectedBorder,
         animationSpec = tween(150),
         label = "pill_border"
     )
@@ -725,9 +725,9 @@ private fun RoadmapMergedTabButton(
     modifier: Modifier = Modifier
 ) {
     val biomeAccent = biomePrimaryAccent(biomeState, isDarkTheme)
-    val baseSurface = if (isDarkTheme) Color(0xBC0D1628) else Color(0xCEFFFFFF)
+    val baseSurface = if (isDarkTheme) Color(0xFF0D1628) else Color(0xFFFFFFFF)
     val selectedBg = accentColor.copy(alpha = if (isDarkTheme) 0.24f else 0.16f).compositeOver(baseSurface)
-    val unselectedBorder = if (isDarkTheme) Color(0x44FFFFFF) else Color(0xCCFFFFFF)
+    val unselectedBorder = if (isDarkTheme) Color(0xFF334155) else Color(0xFFCBD5E1)
     val unselectedText = if (isDarkTheme) Color(0xFFE2E8F0) else DayTextSecondary
 
     val bgColor by animateColorAsState(
@@ -736,7 +736,7 @@ private fun RoadmapMergedTabButton(
         label = "merged_pill_bg"
     )
     val borderColor by animateColorAsState(
-        targetValue = if (selected) biomeAccent.copy(alpha = 0.88f) else unselectedBorder,
+        targetValue = if (selected) biomeAccent else unselectedBorder,
         animationSpec = tween(150),
         label = "merged_pill_border"
     )
@@ -792,7 +792,11 @@ private fun RoadmapMergedTabButton(
                 .fillMaxWidth()
                 .weight(1f)
                 .clip(RoundedCornerShape(8.dp))
-                .background(biomeAccent.copy(alpha = if (isDarkTheme) (if (expanded) 0.24f else 0.14f) else (if (expanded) 0.16f else 0.09f)))
+                .background(
+                    biomeAccent.copy(
+                        alpha = if (isDarkTheme) (if (expanded) 0.26f else 0.16f) else (if (expanded) 0.18f else 0.11f)
+                    ).compositeOver(bgColor)
+                )
                 .clickable(onClick = onToggleBiomeMenu)
                 .padding(horizontal = 6.dp)
                 .semantics(mergeDescendants = true) {

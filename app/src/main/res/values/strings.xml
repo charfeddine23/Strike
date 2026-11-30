@@ -190,7 +190,7 @@
     <string name="deviations_inspect_tiers">Inspect 50 Biological Tiers</string>
     <string name="deviations_dna_rotate_hint">Drag DNA to rotate • Spring physics active</string>
     <string name="roadmap_nav_title">Roadmap</string>
-    <string name="roadmap_title">Cyber Roadmap</string>
+    <string name="roadmap_title">Roadmap</string>
     <string name="roadmap_tab_stations">Roadmap</string>
     <string name="roadmap_tab_elite_missions">Elite Missions</string>
     <string name="elite_missions_soon">Soon</string>
