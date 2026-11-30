@@ -116,6 +116,7 @@ object MapStyleHelper {
     const val ROUTINE_HEAT_GREEN_LAYER_ID = "obsidian-routine-heat-vec-green"
     const val ROUTINE_HEAT_YELLOW_LAYER_ID = "obsidian-routine-heat-vec-yellow"
     const val ROUTINE_HEAT_RED_LAYER_ID = "obsidian-routine-heat-vec-red"
+    const val ROUTINE_HEAT_VECTOR_CORE_LAYER_ID = "obsidian-routine-heat-vector-core"
     const val ROUTINE_LIVE_PULSE_RING_LAYER_ID = "obsidian-routine-strike-pulse-ring"
     const val ROUTINE_HALO_LAYER_ID = "obsidian-routine-strike-halo-outer"
     const val ROUTINE_INNER_HALO_LAYER_ID = "obsidian-routine-strike-halo-inner"
@@ -176,6 +177,9 @@ object MapStyleHelper {
 
     private val cachedHeatSprites = arrayOfNulls<Bitmap>(5)
     private val lastAppliedGeoJsonByStyle = WeakHashMap<Style, MutableMap<String, String>>()
+    private val pendingNudgeRestores = WeakHashMap<MapView, Runnable>()
+    private val baseZoomBeforeNudge = WeakHashMap<MapLibreMap, Double>()
+    private val cameraAnimatingMaps = WeakHashMap<MapLibreMap, Boolean>()
 
     internal fun shouldUpdateGeoJsonSource(style: Style, sourceId: String, geoJson: String): Boolean {
         synchronized(lastAppliedGeoJsonByStyle) {
@@ -193,6 +197,11 @@ object MapStyleHelper {
         }
     }
 
+    fun isProgrammaticCameraAnimating(mapLibreMap: MapLibreMap?): Boolean {
+        if (mapLibreMap == null) return false
+        return synchronized(cameraAnimatingMaps) { cameraAnimatingMaps[mapLibreMap] == true }
+    }
+
     fun hasRenderableHotspots(
         individuals: List<Individual>,
         strikeEvents: List<StrikeEvent> = emptyList()
@@ -207,44 +216,87 @@ object MapStyleHelper {
         } catch (_: Throwable) {
             // Best-effort guard if native map is mid-lifecycle transition
         }
+        mapView?.invalidate()
         mapView?.postInvalidateOnAnimation()
     }
 
     /**
-     * Performs an imperceptible sub-thousandth zoom settle + immediate restore so MapLibre's
-     * native Transform, HeatmapLayer FBO, and SymbolLayer placement re-evaluate all loaded
-     * GeoJSON hotspot tiles immediately on entry without waiting for a user pinch-zoom gesture.
+     * Executes a genuine cross-frame projection nudge (rendered across separate GL frames via postDelayed)
+     * so MapLibre's Transform, HeatmapLayer FBO, and SymbolLayer placement re-evaluate all loaded
+     * GeoJSON hotspot tiles immediately on entry without waiting for a user pinch-zoom gesture,
+     * while strictly respecting any in-flight programmatic animateCamera flight.
      */
     fun refreshCameraProjectionAfterStyleReady(
         mapLibreMap: MapLibreMap?,
         mapView: MapView? = null
     ) {
         val map = mapLibreMap ?: return
+        forceMapRepaint(map, mapView)
+        if (isProgrammaticCameraAnimating(map)) return
+
         try {
             val current = map.cameraPosition
             val target = current.target ?: DEFAULT_CENTER
-            val zoom = current.zoom.takeIf { it.isFinite() && it >= 1.4 } ?: DEFAULT_ZOOM
-            val epsilonZoom = if (zoom + 0.002 <= 21.0) zoom + 0.002 else zoom - 0.002
+            val currentZoom = current.zoom.takeIf { it.isFinite() && it >= 1.4 } ?: DEFAULT_ZOOM
+            val anchorZoom = synchronized(baseZoomBeforeNudge) {
+                baseZoomBeforeNudge[map] ?: currentZoom.also { baseZoomBeforeNudge[map] = it }
+            }
+            val nudgeZoom = if (anchorZoom + 0.012 <= 21.0) anchorZoom + 0.012 else anchorZoom - 0.012
+
             map.moveCamera(
                 CameraUpdateFactory.newCameraPosition(
                     CameraPosition.Builder(current)
                         .target(target)
-                        .zoom(epsilonZoom)
+                        .zoom(nudgeZoom)
                         .build()
                 )
             )
-            map.moveCamera(
-                CameraUpdateFactory.newCameraPosition(
-                    CameraPosition.Builder(current)
-                        .target(target)
-                        .zoom(zoom)
-                        .build()
+            forceMapRepaint(map, mapView)
+
+            if (mapView != null) {
+                val restoreRunnable = Runnable {
+                    val savedZoom = synchronized(baseZoomBeforeNudge) {
+                        baseZoomBeforeNudge.remove(map) ?: anchorZoom
+                    }
+                    if (!isProgrammaticCameraAnimating(map)) {
+                        try {
+                            val latest = map.cameraPosition
+                            val latestZoom = latest.zoom
+                            // Only snap back if user hasn't started panning/zooming far away
+                            if (abs(latestZoom - nudgeZoom) <= 0.05) {
+                                map.moveCamera(
+                                    CameraUpdateFactory.newCameraPosition(
+                                        CameraPosition.Builder(latest)
+                                            .target(latest.target ?: target)
+                                            .zoom(savedZoom)
+                                            .build()
+                                    )
+                                )
+                            }
+                        } catch (_: Throwable) {
+                        }
+                    }
+                    forceMapRepaint(map, mapView)
+                }
+                pendingNudgeRestores[mapView]?.let { mapView.removeCallbacks(it) }
+                pendingNudgeRestores[mapView] = restoreRunnable
+                mapView.postDelayed(restoreRunnable, 55L)
+            } else {
+                synchronized(baseZoomBeforeNudge) { baseZoomBeforeNudge.remove(map) }
+                map.moveCamera(
+                    CameraUpdateFactory.newCameraPosition(
+                        CameraPosition.Builder(current)
+                            .target(target)
+                            .zoom(anchorZoom)
+                            .build()
+                    )
                 )
-            )
+                forceMapRepaint(map, null)
+            }
         } catch (_: Throwable) {
-            // Fall through to repaint
+            synchronized(baseZoomBeforeNudge) { baseZoomBeforeNudge.remove(map) }
+            forceMapRepaint(map, mapView)
         }
-        forceMapRepaint(map, mapView)
     }
 
     private data class HeatSpriteSpec(
@@ -254,18 +306,19 @@ object MapStyleHelper {
         val scaleRelativeToBlue: Float
     )
 
+    // Carefully proportioned concentric thermal emission ratios so every spectral hue
+    // (Royal Blue -> Sky Cyan -> Emerald -> Solar Gold/Tangerine -> Crimson Core) radiates cleanly
     private val HEAT_SPRITE_BANDS = listOf(
         HeatSpriteSpec(0, HEAT_SPRITE_BLUE_ID, ROUTINE_HEAT_OUTER_BLUE_LAYER_ID, 1.00f),
-        HeatSpriteSpec(1, HEAT_SPRITE_CYAN_ID, ROUTINE_HEAT_CYAN_LAYER_ID, 0.80f),
-        HeatSpriteSpec(2, HEAT_SPRITE_GREEN_ID, ROUTINE_HEAT_GREEN_LAYER_ID, 0.62f),
-        HeatSpriteSpec(3, HEAT_SPRITE_YELLOW_ID, ROUTINE_HEAT_YELLOW_LAYER_ID, 0.47f),
-        HeatSpriteSpec(4, HEAT_SPRITE_RED_ID, ROUTINE_HEAT_RED_LAYER_ID, 0.39f)
+        HeatSpriteSpec(1, HEAT_SPRITE_CYAN_ID, ROUTINE_HEAT_CYAN_LAYER_ID, 0.76f),
+        HeatSpriteSpec(2, HEAT_SPRITE_GREEN_ID, ROUTINE_HEAT_GREEN_LAYER_ID, 0.56f),
+        HeatSpriteSpec(3, HEAT_SPRITE_YELLOW_ID, ROUTINE_HEAT_YELLOW_LAYER_ID, 0.39f),
+        HeatSpriteSpec(4, HEAT_SPRITE_RED_ID, ROUTINE_HEAT_RED_LAYER_ID, 0.23f)
     )
 
     /**
-     * Generates a 4x-supersampled (768x768 @ DENSITY_XXXHIGH) triangular-dithered radial spectral
-     * sprite for ultra-crisp native-resolution GPU rendering when zoomed in closely (zoom 12.0..22.0).
-     * Preserves the exact Snap-Map color ramp while eliminating pixelation and banding rings.
+     * Generates a 4x-supersampled (768x768 @ DENSITY_XXXHIGH) C2-continuous Gaussian spectral
+     * sprite with sub-quantum dithering and zero hard plateau seams or noise speckles.
      */
     internal fun createHeatBandBitmap(bandIndex: Int, sizePx: Int = HEAT_SPRITE_SIZE_PX): Bitmap {
         val safeSize = sizePx.coerceIn(64, 1024)
@@ -282,10 +335,10 @@ object MapStyleHelper {
         val lutB = FloatArray(lutSize + 1)
         val lutA = FloatArray(lutSize + 1)
 
-        fun smoothQuinticDrop(r: Double, plateauEnd: Double): Double {
-            if (r <= plateauEnd) return 1.0
+        fun smoothEdgeWindow(r: Double, fadeStart: Double): Double {
+            if (r <= fadeStart) return 1.0
             if (r >= 1.0) return 0.0
-            val t = (r - plateauEnd) / (1.0 - plateauEnd)
+            val t = (r - fadeStart) / (1.0 - fadeStart)
             val quintic = t * t * t * (t * (t * 6.0 - 15.0) + 10.0)
             return 1.0 - quintic
         }
@@ -294,45 +347,49 @@ object MapStyleHelper {
             val r = i.toDouble() / lutSize.toDouble()
             when (bandIndex) {
                 0 -> {
-                    // Outer translucent Royal Blue Gaussian mist (#4080FF)
-                    val envelope = exp(-2.55 * r * r) * smoothQuinticDrop(r, 0.44)
-                    lutR[i] = 64f
-                    lutG[i] = 128f
-                    lutB[i] = 255f
-                    lutA[i] = (0.40 * envelope).toFloat()
+                    // Wide luminous Sapphire-Royal Blue atmospheric thermal mist (#2563EB -> #3B82F6)
+                    val envelope = exp(-3.15 * r * r) * smoothEdgeWindow(r, 0.68)
+                    val mix = r.toFloat()
+                    lutR[i] = 59f - 22f * mix
+                    lutG[i] = 130f - 31f * mix
+                    lutB[i] = 246f - 11f * mix
+                    lutA[i] = (0.36 * envelope).toFloat()
                 }
                 1 -> {
-                    // Crystalline Sky Cyan aura (#38DEF0)
-                    val envelope = smoothQuinticDrop(r, 0.30)
-                    lutR[i] = 56f
-                    lutG[i] = 222f
-                    lutB[i] = 240f
-                    lutA[i] = (0.52 * envelope).toFloat()
+                    // Crystalline Aqua-Cyan corona (#22D3EE -> #38BDF8)
+                    val envelope = exp(-2.85 * r * r) * smoothEdgeWindow(r, 0.68)
+                    val mix = r.toFloat()
+                    lutR[i] = 34f + 22f * mix
+                    lutG[i] = 211f - 22f * mix
+                    lutB[i] = 238f + 10f * mix
+                    lutA[i] = (0.44 * envelope).toFloat()
                 }
                 2 -> {
-                    // Crisp Emerald-Lime band (#42F252)
-                    val envelope = smoothQuinticDrop(r, 0.42)
-                    lutR[i] = 66f
-                    lutG[i] = 242f
-                    lutB[i] = 82f
-                    lutA[i] = (0.66 * envelope).toFloat()
+                    // Radiant Emerald-Lime thermal halo (#4ADE80 -> #22C55E)
+                    val envelope = exp(-2.85 * r * r) * smoothEdgeWindow(r, 0.68)
+                    val mix = r.toFloat()
+                    lutR[i] = 110f - 76f * mix
+                    lutG[i] = 238f - 41f * mix
+                    lutB[i] = 100f - 6f * mix
+                    lutA[i] = (0.56 * envelope).toFloat()
                 }
                 3 -> {
-                    // Warm Ember Orange (#FF8C1E) -> Luminous Gold (#FFE426) rim
-                    val envelope = smoothQuinticDrop(r, 0.52)
-                    val rimMix = ((r - 0.50) / 0.44).coerceIn(0.0, 1.0).toFloat()
-                    lutR[i] = 255f
-                    lutG[i] = 140f + (228f - 140f) * rimMix
-                    lutB[i] = 30f + (38f - 30f) * rimMix
-                    lutA[i] = (0.76 * envelope).toFloat()
+                    // Solar Gold center blending smoothly into Tangerine-Amber rim (#FDE047 -> #FB923C)
+                    val envelope = exp(-2.75 * r * r) * smoothEdgeWindow(r, 0.70)
+                    val mix = (r / 0.85).coerceIn(0.0, 1.0).toFloat()
+                    lutR[i] = 253f - 2f * mix
+                    lutG[i] = 224f - 78f * mix
+                    lutB[i] = 71f - 11f * mix
+                    lutA[i] = (0.70 * envelope).toFloat()
                 }
                 else -> {
-                    // High-contrast Coral-Red core plateau (#EF3E38)
-                    val envelope = smoothQuinticDrop(r, 0.64)
-                    lutR[i] = 239f
-                    lutG[i] = 62f
-                    lutB[i] = 56f
-                    lutA[i] = (0.80 * envelope).toFloat()
+                    // Vivid Coral-Crimson core (#FF5A4E -> #EF4444) with C2 Gaussian falloff
+                    val envelope = exp(-3.00 * r * r) * smoothEdgeWindow(r, 0.72)
+                    val mix = (r / 0.85).coerceIn(0.0, 1.0).toFloat()
+                    lutR[i] = 255f - 16f * mix
+                    lutG[i] = 90f - 22f * mix
+                    lutB[i] = 78f - 10f * mix
+                    lutA[i] = (0.84 * envelope).toFloat()
                 }
             }
         }
@@ -356,14 +413,18 @@ object MapStyleHelper {
                 val alphaF = lutA[idx0] + (lutA[idx1] - lutA[idx0]) * frac
                 if (alphaF <= 0.0005f) continue
 
-                // Two-tap Triangular-PDF (TPDF) hash dither eliminates 8-bit concentric banding with minimal noise
-                val h1 = ((x * 374761393) xor (y * 668265263)) * 1274126177
-                val h2 = ((x * 224682251) xor (y * 326648991)) * 668265263
-                val u1 = ((h1 ushr 24) and 0xFF) / 255.0f
-                val u2 = ((h2 ushr 24) and 0xFF) / 255.0f
-                val dither = (u1 - u2) * 1.15f
+                val rawAlpha = alphaF * 255.0f
+                val dither = if (rawAlpha >= 4.0f) {
+                    val h1 = ((x * 374761393) xor (y * 668265263)) * 1274126177
+                    val h2 = ((x * 224682251) xor (y * 326648991)) * 668265263
+                    val u1 = ((h1 ushr 24) and 0xFF) / 255.0f
+                    val u2 = ((h2 ushr 24) and 0xFF) / 255.0f
+                    (u1 - u2) * 0.35f
+                } else {
+                    0.0f
+                }
 
-                val a = (alphaF * 255.0f + dither).roundToInt().coerceIn(0, 255)
+                val a = (rawAlpha + dither).roundToInt().coerceIn(0, 255)
                 if (a == 0) continue
 
                 val rC = (lutR[idx0] + (lutR[idx1] - lutR[idx0]) * frac).roundToInt().coerceIn(0, 255)
@@ -775,9 +836,9 @@ object MapStyleHelper {
             kotlin.math.hypot(dLat, dLng)
         }
         val recommendedZoom = when {
-            maxSpreadDeg <= 0.015 -> 13.0
-            maxSpreadDeg <= 0.045 -> 12.2
-            else -> 11.4
+            maxSpreadDeg <= 0.015 -> 13.2
+            maxSpreadDeg <= 0.045 -> 12.4
+            else -> 11.8
         }
 
         val namedLeader = bestCluster
@@ -856,12 +917,26 @@ object MapStyleHelper {
         lat: Double,
         lng: Double,
         zoom: Double = 14.5,
-        durationMs: Int = 800
+        durationMs: Int = 800,
+        callback: MapLibreMap.CancelableCallback? = null
     ) {
         if (!lat.isFinite() || !lng.isFinite()) return
+        synchronized(cameraAnimatingMaps) { cameraAnimatingMaps[mapLibreMap] = true }
+        synchronized(baseZoomBeforeNudge) { baseZoomBeforeNudge.remove(mapLibreMap) }
         mapLibreMap.animateCamera(
             CameraUpdateFactory.newLatLngZoom(LatLng(lat, lng), zoom),
-            durationMs
+            durationMs,
+            object : MapLibreMap.CancelableCallback {
+                override fun onCancel() {
+                    synchronized(cameraAnimatingMaps) { cameraAnimatingMaps[mapLibreMap] = false }
+                    callback?.onCancel()
+                }
+
+                override fun onFinish() {
+                    synchronized(cameraAnimatingMaps) { cameraAnimatingMaps[mapLibreMap] = false }
+                    callback?.onFinish()
+                }
+            }
         )
     }
 
@@ -1246,8 +1321,8 @@ object MapStyleHelper {
         strikeEvents: List<StrikeEvent>
     ) {
         val highResHeatOptions = GeoJsonOptions()
-            .withMaxZoom(14)
-            .withBuffer(512)
+            .withMaxZoom(16)
+            .withBuffer(256)
             .withTolerance(0.0f)
 
         val geoJson = buildRoutineStrikeGeoJson(individuals, strikeEvents)
@@ -1257,7 +1332,6 @@ object MapStyleHelper {
                 existingSource.setGeoJson(geoJson)
             }
         } else {
-            // maxZoom=14 + buffer=512 allows MapLibre to overzoom cleanly up to z22 without clipping large heat sprites at tiny deep-zoom tile edges
             recordGeoJsonSourceApplied(style, ROUTINE_STRIKE_SOURCE_ID, geoJson)
             style.addSource(GeoJsonSource(ROUTINE_STRIKE_SOURCE_ID, geoJson, highResHeatOptions))
         }
@@ -1279,52 +1353,54 @@ object MapStyleHelper {
             )
         }
 
-        // Macro -> City (zoom 0..14.4): organic FBO heatmap blends multi-district clusters cleanly.
-        // Street -> Building (zoom 12.0..22.0): ultra-crisp 768x768 DENSITY_XXXHIGH spectral sprites
-        // reach full opacity at zoom 12.9 BEFORE heatmap fades cleanly from zoom 13.4 -> 14.4,
-        // eliminating crossfade dips or disappearing hotspots at any zoom level.
+        // Macro -> Regional (zoom 0..11.8): smooth, controlled HeatmapLayer FBO blends distant hubs
+        // without over-saturation or FBO blockiness, fading cleanly out 10.6 -> 11.6.
+        // City -> Building (zoom 10.4..22.0): C2-continuous 768x768 DENSITY_XXXHIGH Gaussian sprites
+        // + infinite-DPI GPU vector core fade in cleanly 10.5 -> 11.6 for razor-sharp visual clarity.
         val showHeatmap = displayMode != HeatmapDisplayMode.CLUSTER_PINS
         val heatVisibility = if (showHeatmap) Property.VISIBLE else Property.NONE
         val heatOpacityExpr = buildStaticRoutineHeatmapOpacityExpression(displayMode)
         val heatIntensityExpr = Expression.interpolate(
             Expression.linear(),
             Expression.zoom(),
-            Expression.stop(0, 0.92f),
-            Expression.stop(5, 1.26f),
-            Expression.stop(9, 1.72f),
-            Expression.stop(13.5, 2.38f)
+            Expression.stop(0, 0.78f),
+            Expression.stop(5, 1.02f),
+            Expression.stop(8, 1.24f),
+            Expression.stop(11.5, 1.42f)
         )
         val heatRadiusExpr = Expression.interpolate(
             Expression.linear(),
             Expression.zoom(),
-            Expression.stop(0, 18f),
-            Expression.stop(5, 26f),
-            Expression.stop(9, 38f),
-            Expression.stop(13.5, 52f)
+            Expression.stop(0, 14f),
+            Expression.stop(5, 20f),
+            Expression.stop(8, 28f),
+            Expression.stop(11.5, 36f)
         )
-        // High-precision 12-stop anti-aliased thermal ramp matching Snap-Map thermal islands
+        // 14-stop silky perceptual thermal ramp eliminating FBO quantization steps
         val heatColorExpr = Expression.interpolate(
             Expression.linear(),
             Expression.heatmapDensity(),
             Expression.stop(0.00, Expression.rgba(0, 0, 0, 0.0f)),
-            Expression.stop(0.05, Expression.rgba(64, 128, 255, 0.14f)),
-            Expression.stop(0.12, Expression.rgba(65, 130, 255, 0.46f)),
-            Expression.stop(0.20, Expression.rgba(58, 198, 245, 0.62f)),
-            Expression.stop(0.28, Expression.rgba(56, 226, 220, 0.72f)),
-            Expression.stop(0.36, Expression.rgba(66, 242, 86, 0.79f)),
-            Expression.stop(0.45, Expression.rgba(154, 252, 48, 0.82f)),
-            Expression.stop(0.52, Expression.rgba(252, 226, 34, 0.85f)),
-            Expression.stop(0.59, Expression.rgba(255, 146, 30, 0.87f)),
-            Expression.stop(0.66, Expression.rgba(244, 60, 52, 0.89f)),
-            Expression.stop(0.82, Expression.rgba(239, 50, 46, 0.90f)),
-            Expression.stop(1.00, Expression.rgba(232, 42, 40, 0.92f))
+            Expression.stop(0.06, Expression.rgba(37, 99, 235, 0.14f)),
+            Expression.stop(0.14, Expression.rgba(59, 130, 246, 0.36f)),
+            Expression.stop(0.22, Expression.rgba(56, 189, 248, 0.50f)),
+            Expression.stop(0.30, Expression.rgba(34, 211, 238, 0.62f)),
+            Expression.stop(0.38, Expression.rgba(52, 211, 153, 0.70f)),
+            Expression.stop(0.46, Expression.rgba(74, 222, 128, 0.76f)),
+            Expression.stop(0.54, Expression.rgba(163, 230, 53, 0.80f)),
+            Expression.stop(0.62, Expression.rgba(250, 204, 21, 0.84f)),
+            Expression.stop(0.70, Expression.rgba(251, 146, 60, 0.87f)),
+            Expression.stop(0.78, Expression.rgba(249, 115, 22, 0.89f)),
+            Expression.stop(0.86, Expression.rgba(239, 68, 68, 0.91f)),
+            Expression.stop(0.94, Expression.rgba(244, 63, 94, 0.92f)),
+            Expression.stop(1.00, Expression.rgba(255, 90, 78, 0.94f))
         )
 
         val firstBaseLabel = style.layers.firstOrNull { it is SymbolLayer && !it.id.startsWith("obsidian-") }
         val existingHeat = style.getLayerAs<HeatmapLayer>(ROUTINE_HEATMAP_LAYER_ID)
         if (existingHeat == null) {
             val routineHeatmapLayer = HeatmapLayer(ROUTINE_HEATMAP_LAYER_ID, ROUTINE_STRIKE_SOURCE_ID).apply {
-                maxZoom = 14.4f
+                maxZoom = 12.0f
                 setProperties(
                     PropertyFactory.heatmapWeight(Expression.get("weight")),
                     PropertyFactory.heatmapIntensity(heatIntensityExpr),
@@ -1340,8 +1416,8 @@ object MapStyleHelper {
                 style.addLayer(routineHeatmapLayer)
             }
         } else {
-            if (existingHeat.maxZoom != 14.4f) {
-                existingHeat.maxZoom = 14.4f
+            if (existingHeat.maxZoom != 12.0f) {
+                existingHeat.maxZoom = 12.0f
             }
             existingHeat.setProperties(
                 PropertyFactory.heatmapIntensity(heatIntensityExpr),
@@ -1352,23 +1428,22 @@ object MapStyleHelper {
             )
         }
 
-        // Full-Native-Resolution 768x768 DENSITY_XXXHIGH Supersampled GPU Sprite Layers (zoom 11.8..22.0)
-        // Ordered bottom-to-top per band (Blue -> Cyan -> Green -> Yellow-Orange -> Coral-Red)
-        // directly beneath base map labels so adjacent hot spots coalesce seamlessly without blur/pixelation.
+        // Full-Native-Resolution 768x768 DENSITY_XXXHIGH C2 Gaussian Spectral Sprite Layers (zoom 10.4..22.0)
+        // Ordered bottom-to-top per band cleanly beneath street labels for luminous gradient precision.
         val hdSpriteOpacityExpr = when (displayMode) {
             HeatmapDisplayMode.HEATMAP_GLOW -> Expression.interpolate(
                 Expression.linear(),
                 Expression.zoom(),
-                Expression.stop(11.8, 0.0f),
-                Expression.stop(12.8, 0.92f),
-                Expression.stop(22.0, 0.92f)
+                Expression.stop(10.5, 0.0f),
+                Expression.stop(11.6, 0.94f),
+                Expression.stop(22.0, 0.94f)
             )
             HeatmapDisplayMode.HYBRID -> Expression.interpolate(
                 Expression.linear(),
                 Expression.zoom(),
-                Expression.stop(11.8, 0.0f),
-                Expression.stop(12.8, 0.88f),
-                Expression.stop(22.0, 0.88f)
+                Expression.stop(10.5, 0.0f),
+                Expression.stop(11.6, 0.90f),
+                Expression.stop(22.0, 0.90f)
             )
             HeatmapDisplayMode.CLUSTER_PINS -> Expression.literal(0.0f)
         }
@@ -1386,7 +1461,7 @@ object MapStyleHelper {
             val existingBand = style.getLayerAs<SymbolLayer>(spec.layerId)
             if (existingBand == null) {
                 val bandLayer = SymbolLayer(spec.layerId, ROUTINE_STRIKE_SOURCE_ID).apply {
-                    minZoom = 11.8f
+                    minZoom = 10.4f
                     setProperties(
                         PropertyFactory.iconImage(spec.imageId),
                         PropertyFactory.iconSize(iconSizeExpr),
@@ -1405,8 +1480,8 @@ object MapStyleHelper {
                     style.addLayer(bandLayer)
                 }
             } else {
-                if (existingBand.minZoom != 11.8f) {
-                    existingBand.minZoom = 11.8f
+                if (existingBand.minZoom != 10.4f) {
+                    existingBand.minZoom = 10.4f
                 }
                 existingBand.setProperties(
                     PropertyFactory.iconImage(spec.imageId),
@@ -1420,6 +1495,61 @@ object MapStyleHelper {
                     PropertyFactory.visibility(heatVisibility)
                 )
             }
+        }
+
+        // Infinite-DPI GPU-fragment-shader inner luminous singularity inside hotspot core
+        val vectorCoreOpacityExpr = when (displayMode) {
+            HeatmapDisplayMode.HEATMAP_GLOW -> Expression.interpolate(
+                Expression.linear(),
+                Expression.zoom(),
+                Expression.stop(10.8, 0.0f),
+                Expression.stop(11.8, 0.44f),
+                Expression.stop(22.0, 0.48f)
+            )
+            HeatmapDisplayMode.HYBRID -> Expression.interpolate(
+                Expression.linear(),
+                Expression.zoom(),
+                Expression.stop(10.8, 0.0f),
+                Expression.stop(11.8, 0.40f),
+                Expression.stop(22.0, 0.44f)
+            )
+            HeatmapDisplayMode.CLUSTER_PINS -> Expression.literal(0.0f)
+        }
+        val existingVectorCore = style.getLayerAs<CircleLayer>(ROUTINE_HEAT_VECTOR_CORE_LAYER_ID)
+        if (existingVectorCore == null) {
+            val vectorCoreLayer = CircleLayer(ROUTINE_HEAT_VECTOR_CORE_LAYER_ID, ROUTINE_STRIKE_SOURCE_ID).apply {
+                minZoom = 10.8f
+                setProperties(
+                    PropertyFactory.circleRadius(
+                        Expression.interpolate(
+                            Expression.linear(),
+                            Expression.zoom(),
+                            Expression.stop(11.0, 4.5f),
+                            Expression.stop(14.0, 6.5f),
+                            Expression.stop(18.0, 9.5f),
+                            Expression.stop(22.0, 12.5f)
+                        )
+                    ),
+                    PropertyFactory.circleColor(AndroidColor.parseColor("#FF5E52")),
+                    PropertyFactory.circleBlur(0.75f),
+                    PropertyFactory.circleOpacity(vectorCoreOpacityExpr),
+                    PropertyFactory.circlePitchAlignment(Property.CIRCLE_PITCH_ALIGNMENT_MAP),
+                    PropertyFactory.visibility(heatVisibility)
+                )
+            }
+            if (firstBaseLabel != null) {
+                style.addLayerBelow(vectorCoreLayer, firstBaseLabel.id)
+            } else {
+                style.addLayer(vectorCoreLayer)
+            }
+        } else {
+            if (existingVectorCore.minZoom != 10.8f) {
+                existingVectorCore.minZoom = 10.8f
+            }
+            existingVectorCore.setProperties(
+                PropertyFactory.circleOpacity(vectorCoreOpacityExpr),
+                PropertyFactory.visibility(heatVisibility)
+            )
         }
 
         // Single serene centroid pulse ring per hotspot cluster — strictly active only when zoomed in (>= 12.0)
@@ -1796,15 +1926,15 @@ object MapStyleHelper {
                 Expression.linear(),
                 Expression.zoom(),
                 Expression.stop(0.0, 0.90f),
-                Expression.stop(12.6, 0.90f),
-                Expression.stop(14.0, 0.0f)
+                Expression.stop(10.6, 0.90f),
+                Expression.stop(11.6, 0.0f)
             )
             HeatmapDisplayMode.HYBRID -> Expression.interpolate(
                 Expression.linear(),
                 Expression.zoom(),
                 Expression.stop(0.0, 0.87f),
-                Expression.stop(12.6, 0.87f),
-                Expression.stop(14.0, 0.0f)
+                Expression.stop(10.6, 0.87f),
+                Expression.stop(11.6, 0.0f)
             )
             HeatmapDisplayMode.CLUSTER_PINS -> Expression.literal(0f)
         }
@@ -1846,18 +1976,18 @@ object MapStyleHelper {
         val weightMultiplierExpr = Expression.interpolate(
             Expression.linear(),
             Expression.coalesce(Expression.get("weight"), Expression.literal(1.0)),
-            Expression.stop(0.8, 0.92f),
-            Expression.stop(1.5, 1.04f),
-            Expression.stop(3.0, 1.20f),
-            Expression.stop(4.0, 1.30f)
+            Expression.stop(0.8, 0.90f),
+            Expression.stop(1.5, 1.00f),
+            Expression.stop(3.0, 1.12f),
+            Expression.stop(4.0, 1.20f)
         )
         return Expression.interpolate(
             Expression.linear(),
             Expression.zoom(),
-            Expression.stop(12.0, Expression.product(Expression.literal(0.58f * scaleRelativeToBlue * pulseMultiplier), weightMultiplierExpr)),
-            Expression.stop(14.2, Expression.product(Expression.literal(0.78f * scaleRelativeToBlue * pulseMultiplier), weightMultiplierExpr)),
-            Expression.stop(17.5, Expression.product(Expression.literal(1.10f * scaleRelativeToBlue * pulseMultiplier), weightMultiplierExpr)),
-            Expression.stop(22.0, Expression.product(Expression.literal(1.44f * scaleRelativeToBlue * pulseMultiplier), weightMultiplierExpr))
+            Expression.stop(10.5, Expression.product(Expression.literal(0.50f * scaleRelativeToBlue * pulseMultiplier), weightMultiplierExpr)),
+            Expression.stop(13.0, Expression.product(Expression.literal(0.68f * scaleRelativeToBlue * pulseMultiplier), weightMultiplierExpr)),
+            Expression.stop(16.5, Expression.product(Expression.literal(0.92f * scaleRelativeToBlue * pulseMultiplier), weightMultiplierExpr)),
+            Expression.stop(22.0, Expression.product(Expression.literal(1.14f * scaleRelativeToBlue * pulseMultiplier), weightMultiplierExpr))
         )
     }
 }

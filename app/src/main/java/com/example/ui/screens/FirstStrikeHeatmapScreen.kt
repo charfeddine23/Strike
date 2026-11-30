@@ -183,31 +183,39 @@ class HeatmapMapController(context: Context) {
         pendingRefreshRunnables.clear()
     }
 
-    private fun scheduleHotspotRenderSettle(
+    fun scheduleHotspotRenderSettle(
         map: MapLibreMap,
         view: MapView,
         forceCameraRefresh: Boolean
     ) {
         clearPendingRepaints(view)
-        if (forceCameraRefresh) {
+        if (forceCameraRefresh && !MapStyleHelper.isProgrammaticCameraAnimating(map)) {
             MapStyleHelper.refreshCameraProjectionAfterStyleReady(map, view)
         } else {
             MapStyleHelper.forceMapRepaint(map, view)
         }
         val firstPass = Runnable {
             if (cachedMapView === view && mapLibreMap === map) {
-                MapStyleHelper.refreshCameraProjectionAfterStyleReady(map, view)
+                if (!MapStyleHelper.isProgrammaticCameraAnimating(map)) {
+                    MapStyleHelper.refreshCameraProjectionAfterStyleReady(map, view)
+                } else {
+                    MapStyleHelper.forceMapRepaint(map, view)
+                }
             }
         }
         val secondPass = Runnable {
             if (cachedMapView === view && mapLibreMap === map) {
-                MapStyleHelper.forceMapRepaint(map, view)
+                if (!MapStyleHelper.isProgrammaticCameraAnimating(map)) {
+                    MapStyleHelper.refreshCameraProjectionAfterStyleReady(map, view)
+                } else {
+                    MapStyleHelper.forceMapRepaint(map, view)
+                }
             }
         }
         pendingRefreshRunnables.add(firstPass)
         pendingRefreshRunnables.add(secondPass)
-        view.postDelayed(firstPass, 110L)
-        view.postDelayed(secondPass, 280L)
+        view.postDelayed(firstPass, 140L)
+        view.postDelayed(secondPass, 460L)
     }
 
     fun requestImmediateHotspotSync(forceCameraRefresh: Boolean = true) {
@@ -238,22 +246,24 @@ class HeatmapMapController(context: Context) {
     fun getOrCreateMapView(): MapView {
         cachedMapView?.let { existing ->
             (existing.parent as? ViewGroup)?.removeView(existing)
-            existing.getMapAsync { map ->
-                mapLibreMap = map
-                currentCameraZoom = map.cameraPosition.zoom
-                map.getStyle { style ->
-                    loadedStyle = style
-                    MapStyleHelper.applyGoogleGradeStyling(
-                        style = style,
-                        theme = mapVisualTheme,
-                        show3dBuildings = show3dBuildings,
-                        displayMode = displayMode,
-                        individuals = latestIndividuals,
-                        userLat = userLat,
-                        userLng = userLng,
-                        strikeEvents = latestStrikeEvents
-                    )
-                    scheduleHotspotRenderSettle(map, existing, forceCameraRefresh = true)
+            existing.post {
+                existing.getMapAsync { map ->
+                    mapLibreMap = map
+                    currentCameraZoom = map.cameraPosition.zoom
+                    map.getStyle { style ->
+                        loadedStyle = style
+                        MapStyleHelper.applyGoogleGradeStyling(
+                            style = style,
+                            theme = mapVisualTheme,
+                            show3dBuildings = show3dBuildings,
+                            displayMode = displayMode,
+                            individuals = latestIndividuals,
+                            userLat = userLat,
+                            userLng = userLng,
+                            strikeEvents = latestStrikeEvents
+                        )
+                        scheduleHotspotRenderSettle(map, existing, forceCameraRefresh = true)
+                    }
                 }
             }
             return existing
@@ -318,11 +328,16 @@ class HeatmapMapController(context: Context) {
                         sourceId == MapStyleHelper.ROUTINE_STRIKE_SOURCE_ID ||
                         sourceId == MapStyleHelper.ROUTINE_HOTSPOT_CLUSTER_SOURCE_ID
                     ) {
-                        MapStyleHelper.refreshCameraProjectionAfterStyleReady(map, this@apply)
+                        if (cachedMapView === this@apply && mapLibreMap === map) {
+                            scheduleHotspotRenderSettle(map, this@apply, forceCameraRefresh = true)
+                        }
                     }
                 }
                 this@apply.addOnDidFinishLoadingMapListener {
-                    MapStyleHelper.forceMapRepaint(map, this@apply)
+                    if (cachedMapView === this@apply && mapLibreMap === map) {
+                        val hasData = MapStyleHelper.hasRenderableHotspots(latestIndividuals, latestStrikeEvents)
+                        scheduleHotspotRenderSettle(map, this@apply, forceCameraRefresh = hasData)
+                    }
                 }
 
                 map.setStyle(Style.Builder().fromUri(MapStyleHelper.OPEN_FREE_MAP_LIBERTY_STYLE_URI)) { style ->
@@ -349,6 +364,7 @@ class HeatmapMapController(context: Context) {
                         MapStyleHelper.ROUTINE_INNER_HALO_LAYER_ID,
                         MapStyleHelper.ROUTINE_HALO_LAYER_ID,
                         MapStyleHelper.ROUTINE_SYMBOL_LAYER_ID,
+                        MapStyleHelper.ROUTINE_HEAT_VECTOR_CORE_LAYER_ID,
                         MapStyleHelper.ROUTINE_HEAT_RED_LAYER_ID,
                         MapStyleHelper.ROUTINE_HEAT_YELLOW_LAYER_ID,
                         MapStyleHelper.ROUTINE_HEAT_GREEN_LAYER_ID,
@@ -663,10 +679,16 @@ fun FirstStrikeHeatmapScreen(
                     userLng = userLng,
                     strikeEvents = allStrikeEvents
                 )
-                if (MapStyleHelper.hasRenderableHotspots(allIndividuals, allStrikeEvents)) {
-                    MapStyleHelper.refreshCameraProjectionAfterStyleReady(map, mapView)
+                if (mapView != null) {
+                    activeController.scheduleHotspotRenderSettle(
+                        map = map,
+                        view = mapView,
+                        forceCameraRefresh = MapStyleHelper.hasRenderableHotspots(allIndividuals, allStrikeEvents)
+                    )
+                } else if (MapStyleHelper.hasRenderableHotspots(allIndividuals, allStrikeEvents)) {
+                    MapStyleHelper.refreshCameraProjectionAfterStyleReady(map, null)
                 } else {
-                    MapStyleHelper.forceMapRepaint(map, mapView)
+                    MapStyleHelper.forceMapRepaint(map, null)
                 }
             }
         } else if (loadedStyleRef != null) {
@@ -703,7 +725,22 @@ fun FirstStrikeHeatmapScreen(
                 lat = target.lat,
                 lng = target.lng,
                 zoom = target.recommendedZoom,
-                durationMs = 800
+                durationMs = 650,
+                callback = object : MapLibreMap.CancelableCallback {
+                    override fun onCancel() = Unit
+                    override fun onFinish() {
+                        val view = activeController.currentMapView()
+                        if (view != null) {
+                            activeController.scheduleHotspotRenderSettle(
+                                map = map,
+                                view = view,
+                                forceCameraRefresh = true
+                            )
+                        } else {
+                            MapStyleHelper.refreshCameraProjectionAfterStyleReady(map, null)
+                        }
+                    }
+                }
             )
         }
     }
@@ -802,13 +839,13 @@ fun FirstStrikeHeatmapScreen(
                             val outerRadius = 78.dp.toPx()
                             drawCircle(
                                 brush = Brush.radialGradient(
-                                    0.00f to Color(0xFFEF3E38).copy(alpha = 0.80f),
-                                    0.42f to Color(0xFFF43A34).copy(alpha = 0.78f),
-                                    0.50f to Color(0xFFFF8A1E).copy(alpha = 0.76f),
-                                    0.56f to Color(0xFFFBE922).copy(alpha = 0.74f),
-                                    0.68f to Color(0xFF42F252).copy(alpha = 0.68f),
-                                    0.82f to Color(0xFF38DEF0).copy(alpha = 0.50f),
-                                    0.92f to Color(0xFF4080FF).copy(alpha = 0.28f),
+                                    0.00f to Color(0xFFFF5A4E).copy(alpha = 0.86f),
+                                    0.18f to Color(0xFFEF4444).copy(alpha = 0.82f),
+                                    0.32f to Color(0xFFFB923C).copy(alpha = 0.76f),
+                                    0.44f to Color(0xFFFDE047).copy(alpha = 0.72f),
+                                    0.58f to Color(0xFF4ADE80).copy(alpha = 0.62f),
+                                    0.74f to Color(0xFF22D3EE).copy(alpha = 0.46f),
+                                    0.88f to Color(0xFF3B82F6).copy(alpha = 0.24f),
                                     1.00f to Color.Transparent,
                                     center = Offset(cx, cy),
                                     radius = outerRadius
