@@ -144,6 +144,7 @@ import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.InventoryScreen
 import com.example.ui.screens.RoadmapScreen
 import com.example.ui.screens.StrikeScreen
+import com.example.ui.screens.StrikerDetailScreen
 import com.example.ui.screens.TasksScreen
 import com.example.ui.theme.AppThemeMode
 import com.example.ui.theme.CosmicDarkSurface
@@ -171,6 +172,7 @@ import java.util.Locale
 enum class AppScreen {
     HOME,
     DASHBOARD,
+    STRIKER_DETAIL,
     INVENTORY,
     STRIKE,
     COMPARISON,
@@ -336,6 +338,8 @@ fun LiquidGlassApp(
         }
     }
     var currentScreen by remember { mutableStateOf(AppScreen.HOME) }
+    var selectedStrikerDetailId by remember { mutableStateOf<Long?>(null) }
+    var strikerDetailReturnScreen by remember { mutableStateOf(AppScreen.DASHBOARD) }
     var roadmapMainTab by remember { mutableIntStateOf(0) }
     var tasksHubTab by remember { mutableIntStateOf(0) }
     var showSettingsDialog by remember { mutableStateOf(false) }
@@ -347,6 +351,7 @@ fun LiquidGlassApp(
     val appUpdateState by viewModel.appUpdateState.collectAsStateWithLifecycle()
     val allIndividuals by viewModel.allIndividuals.collectAsStateWithLifecycle()
     val isDataEntryOpen by viewModel.isDataEntryOpen.collectAsStateWithLifecycle()
+    val focusedIndividualId by viewModel.focusedIndividualId.collectAsStateWithLifecycle()
     val lifecycleOwner = LocalLifecycleOwner.current
 
     // Automatically check for updates once on entry (task cycles were just synced in ViewModel.init)
@@ -357,10 +362,19 @@ fun LiquidGlassApp(
     LaunchedEffect(pendingNotificationIndividualId) {
         val targetId = pendingNotificationIndividualId ?: return@LaunchedEffect
         viewModel.resetFilters()
-        viewModel.focusIndividualProfile(targetId)
-        currentScreen = AppScreen.DASHBOARD
+        selectedStrikerDetailId = targetId
+        strikerDetailReturnScreen = AppScreen.DASHBOARD
+        currentScreen = AppScreen.STRIKER_DETAIL
         animateCurtainTo(1f)
         onConsumeNotificationIndividualId()
+    }
+
+    LaunchedEffect(focusedIndividualId) {
+        val targetId = focusedIndividualId ?: return@LaunchedEffect
+        selectedStrikerDetailId = targetId
+        strikerDetailReturnScreen = AppScreen.DASHBOARD
+        currentScreen = AppScreen.STRIKER_DETAIL
+        viewModel.clearFocusedIndividualProfile()
     }
 
     // Refresh task cycles & check updates on subsequent resumes when returning from background
@@ -443,11 +457,14 @@ fun LiquidGlassApp(
         }
     }
 
-    // Hardware/gesture BackHandler: return from Heatmap to HOME, or from secondary screens to HOME
+    // Hardware/gesture BackHandler: return from Heatmap to HOME, from StrikerDetail back to origin, or from secondary screens to HOME
     BackHandler(enabled = showHeatmapEntry) {
         animateCurtainTo(1f)
     }
-    BackHandler(enabled = !showHeatmapEntry && currentScreen != AppScreen.HOME) {
+    BackHandler(enabled = !showHeatmapEntry && currentScreen == AppScreen.STRIKER_DETAIL) {
+        currentScreen = strikerDetailReturnScreen
+    }
+    BackHandler(enabled = !showHeatmapEntry && currentScreen != AppScreen.HOME && currentScreen != AppScreen.STRIKER_DETAIL) {
         currentScreen = AppScreen.HOME
     }
 
@@ -531,16 +548,18 @@ fun LiquidGlassApp(
                 )
             },
             bottomBar = {
-                LiquidGlassBottomBar(
-                    currentScreen = currentScreen,
-                    isDarkTheme = isDarkTheme,
-                    onScreenSelected = { screen ->
-                        if (screen != AppScreen.DASHBOARD) {
-                            showRecordsDashboardDialog = false
+                if (currentScreen != AppScreen.STRIKER_DETAIL) {
+                    LiquidGlassBottomBar(
+                        currentScreen = currentScreen,
+                        isDarkTheme = isDarkTheme,
+                        onScreenSelected = { screen ->
+                            if (screen != AppScreen.DASHBOARD) {
+                                showRecordsDashboardDialog = false
+                            }
+                            currentScreen = screen
                         }
-                        currentScreen = screen
-                    }
-                )
+                    )
+                }
             },
             snackbarHost = {
                 SnackbarHost(
@@ -611,11 +630,31 @@ fun LiquidGlassApp(
                             viewModel.selectPersonA(id)
                             currentScreen = AppScreen.COMPARISON
                         },
+                        onOpenStrikerDetail = { personId ->
+                            selectedStrikerDetailId = personId
+                            strikerDetailReturnScreen = AppScreen.DASHBOARD
+                            currentScreen = AppScreen.STRIKER_DETAIL
+                        },
                         hostDataEntryExternally = true,
                         isDarkTheme = isDarkTheme,
                         isDashboardOpen = showRecordsDashboardDialog,
                         onOpenDashboard = { showRecordsDashboardDialog = !showRecordsDashboardDialog },
                         onNavigateBack = { currentScreen = AppScreen.HOME }
+                    )
+
+                    AppScreen.STRIKER_DETAIL -> StrikerDetailScreen(
+                        individualId = selectedStrikerDetailId ?: 0L,
+                        viewModel = viewModel,
+                        onNavigateBack = { currentScreen = strikerDetailReturnScreen },
+                        onNavigateToStrike = { id ->
+                            viewModel.selectStrikeIndividual(id)
+                            currentScreen = AppScreen.STRIKE
+                        },
+                        onNavigateToCompare = { id ->
+                            viewModel.selectPersonA(id)
+                            currentScreen = AppScreen.COMPARISON
+                        },
+                        isDarkTheme = isDarkTheme
                     )
 
                     AppScreen.INVENTORY -> InventoryScreen(
@@ -767,8 +806,9 @@ fun LiquidGlassApp(
                     onEnterApp = { animateCurtainTo(1f) },
                     onNavigateToPersonProfile = { personId ->
                         viewModel.resetFilters()
-                        viewModel.focusIndividualProfile(personId)
-                        currentScreen = AppScreen.DASHBOARD
+                        selectedStrikerDetailId = personId
+                        strikerDetailReturnScreen = AppScreen.DASHBOARD
+                        currentScreen = AppScreen.STRIKER_DETAIL
                         animateCurtainTo(1f)
                     },
                     onCurtainDragDelta = { deltaRootY ->
@@ -896,6 +936,7 @@ fun LiquidGlassTopBar(
     val title = when (currentScreen) {
         AppScreen.HOME -> stringResource(R.string.nav_home)
         AppScreen.DASHBOARD -> stringResource(R.string.nav_dashboard)
+        AppScreen.STRIKER_DETAIL -> stringResource(R.string.striker_profile_title)
         AppScreen.INVENTORY -> stringResource(R.string.nav_inventory)
         AppScreen.STRIKE -> stringResource(R.string.nav_strike)
         AppScreen.COMPARISON -> stringResource(R.string.nav_compare)

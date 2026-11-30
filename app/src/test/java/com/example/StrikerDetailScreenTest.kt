@@ -1,0 +1,250 @@
+package com.example
+
+import android.content.Context
+import android.os.Looper
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextReplacement
+import androidx.test.core.app.ApplicationProvider
+import com.example.data.flame.FlameManager
+import com.example.data.local.AppDatabase
+import com.example.data.model.Individual
+import com.example.data.model.StrikeEvent
+import com.example.data.profile.ProfileManager
+import com.example.data.repository.IndividualRepository
+import com.example.data.roadmap.RoadmapManager
+import com.example.data.roadmap.XpCalculationEngine
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.RuleChain
+import org.junit.rules.TestWatcher
+import org.junit.runner.Description
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], qualifiers = "w412dp-h915dp-xxhdpi")
+class StrikerDetailScreenTest {
+
+    private val composeRule = createAndroidComposeRule<MainActivity>()
+
+    @get:Rule
+    val ruleChain: RuleChain = RuleChain.outerRule(object : TestWatcher() {
+        override fun starting(description: Description) = resetAllState()
+        override fun finished(description: Description) = resetAllState()
+
+        private fun resetAllState() {
+            val ctx = ApplicationProvider.getApplicationContext<Context>()
+            ctx.getSharedPreferences("strikepulse_security_prefs", Context.MODE_PRIVATE).edit().clear().commit()
+            ctx.getSharedPreferences("strikepulse_flame_prefs", Context.MODE_PRIVATE).edit().clear().commit()
+            ctx.getSharedPreferences("strikepulse_roadmap_prefs", Context.MODE_PRIVATE).edit().clear().commit()
+            ctx.getSharedPreferences("strikepulse_profile_prefs", Context.MODE_PRIVATE).edit().clear().commit()
+            ctx.getSharedPreferences("strikepulse_xp_engine_prefs", Context.MODE_PRIVATE).edit().clear().commit()
+            FlameManager.resetForTesting(ctx)
+            ProfileManager.resetForTesting(ctx)
+            XpCalculationEngine.resetForTesting(ctx)
+            RoadmapManager.resetForTesting(ctx)
+            runBlocking(Dispatchers.IO) {
+                AppDatabase.getDatabase(ctx).clearAllTables()
+            }
+        }
+    }).around(composeRule)
+
+    @Test
+    fun clickingStrikerCard_opensDedicatedDetailPage_displaysAllDataAndNavigatesBackCleanly() {
+        val ctx = ApplicationProvider.getApplicationContext<Context>()
+        val db = AppDatabase.getDatabase(ctx)
+        val repo = IndividualRepository(db.individualDao(), db.strikeEventDao())
+
+        val personId = runBlocking(Dispatchers.IO) {
+            val id = repo.save(
+                Individual(
+                    fullName = "أيوب الزياتي",
+                    phoneNumber = "0555987654",
+                    type = "TS",
+                    length = 24.0,
+                    width = 11.5,
+                    size = 276.0,
+                    sScore = 85.0,
+                    fScore = 88.0,
+                    cScore = 90.0,
+                    boost = 265.76,
+                    strikeCount = 1,
+                    firstStrikeLat = 36.7538,
+                    firstStrikeLng = 3.0588,
+                    firstStrikePlaceName = "Algiers Center"
+                )
+            )
+            repo.recordHistoricalStrikes(id, listOf(2024 to 4), lang = "ar")
+            id
+        }
+        runBlocking(Dispatchers.IO) {
+            db.strikeEventDao().insertEvent(
+                StrikeEvent(
+                    individualId = personId,
+                    individualName = "أيوب الزياتي",
+                    year = 2026,
+                    date = "2026-10-15",
+                    time = "18:45",
+                    count = 1,
+                    strikeType = "Routine",
+                    performanceValue = 265.76,
+                    notes = "Tactical field note",
+                    lat = 36.7610,
+                    lng = 3.0510,
+                    placeName = "El Biar Park",
+                    isFirstStrike = false,
+                    timestamp = 1_792_090_000_000L
+                )
+            )
+        }
+
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("home_records_btn").performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000L) {
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+            composeRule.onAllNodesWithTag("record_card_$personId").fetchSemanticsNodes().isNotEmpty()
+        }
+
+        // Click directly on the striker card to enter dedicated detail page
+        composeRule.onNodeWithTag("record_card_$personId").performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000L) {
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+            composeRule.onAllNodesWithTag("striker_detail_screen").fetchSemanticsNodes().isNotEmpty()
+        }
+
+        composeRule.onNodeWithTag("striker_detail_screen").assertIsDisplayed()
+        assertEquals(0, composeRule.onAllNodesWithTag("search_input").fetchSemanticsNodes().size)
+        assertEquals(0, composeRule.onAllNodesWithTag("bottom_bar_outer_container").fetchSemanticsNodes().size)
+
+        // Hero telemetry, specs, yearly strikes, strike log notes & locations are all visible
+        composeRule.onNodeWithTag("striker_detail_hero_card").assertIsDisplayed()
+        composeRule.onNodeWithText("0555987654", substring = true).assertIsDisplayed()
+
+        composeRule.onNodeWithTag("person_specs_panel_$personId").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("person_yearly_strikes_panel_$personId").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("person_multi_strike_panel_$personId").performScrollTo().assertIsDisplayed()
+        composeRule.onNode(
+            hasTestTag("person_multi_strike_panel_$personId") and
+                hasAnyDescendant(hasText("Tactical field note", substring = true)),
+            useUnmergedTree = true
+        ).assertIsDisplayed()
+
+        composeRule.onNodeWithTag("person_first_strike_location_panel_$personId").performScrollTo().assertIsDisplayed()
+        composeRule.onNode(
+            hasTestTag("person_first_strike_location_panel_$personId") and
+                hasAnyDescendant(hasText("Algiers Center", substring = true)),
+            useUnmergedTree = true
+        ).assertIsDisplayed()
+
+        // Section filter tabs cleanly isolate sections
+        composeRule.onNodeWithTag("detail_section_tab_locations").performScrollTo().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("person_first_strike_location_panel_$personId").assertIsDisplayed()
+        assertEquals(0, composeRule.onAllNodesWithTag("person_specs_panel_$personId").fetchSemanticsNodes().size)
+
+        composeRule.onNodeWithTag("detail_section_tab_all").performScrollTo().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("person_specs_panel_$personId").performScrollTo().assertIsDisplayed()
+
+        // Back button cleanly returns to Records list
+        composeRule.onNodeWithTag("striker_detail_back_btn").performScrollTo().performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000L) {
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+            composeRule.onAllNodesWithTag("search_input").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("record_card_$personId").assertIsDisplayed()
+    }
+
+    @Test
+    fun strikerDetailPage_canEditInfoAndDeleteIndividualStrikeEvent() {
+        val ctx = ApplicationProvider.getApplicationContext<Context>()
+        val db = AppDatabase.getDatabase(ctx)
+        val repo = IndividualRepository(db.individualDao(), db.strikeEventDao())
+
+        val personId = runBlocking(Dispatchers.IO) {
+            repo.save(
+                Individual(
+                    fullName = "منير القسنطيني",
+                    type = "M",
+                    length = 20.0,
+                    width = 10.0,
+                    size = 200.0,
+                    sScore = 70.0,
+                    fScore = 72.0,
+                    cScore = 74.0,
+                    boost = 218.0,
+                    strikeCount = 2
+                )
+            )
+        }
+        val eventId = runBlocking(Dispatchers.IO) {
+            db.strikeEventDao().insertEvent(
+                StrikeEvent(
+                    individualId = personId,
+                    individualName = "منير القسنطيني",
+                    year = 2026,
+                    date = "2026-11-20",
+                    time = "21:00",
+                    count = 2,
+                    strikeType = "Manual",
+                    performanceValue = 218.0,
+                    timestamp = 1_795_200_000_000L
+                )
+            )
+        }
+
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("home_records_btn").performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000L) {
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+            composeRule.onAllNodesWithTag("record_card_$personId").fetchSemanticsNodes().isNotEmpty()
+        }
+
+        composeRule.onNodeWithTag("record_card_$personId").performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000L) {
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+            composeRule.onAllNodesWithTag("striker_detail_screen").fetchSemanticsNodes().isNotEmpty()
+        }
+
+        // Edit specs/info via section Edit button
+        composeRule.onNodeWithTag("striker_detail_edit_specs_btn").performScrollTo().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("data_entry_overlay").assertIsDisplayed()
+        composeRule.onNodeWithTag("input_fullname").performScrollTo().performTextReplacement("منير المحدث")
+        composeRule.onNodeWithTag("save_record_btn").performScrollTo().performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000L) {
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+            composeRule.onAllNodesWithTag("data_entry_overlay").fetchSemanticsNodes().isEmpty()
+        }
+        composeRule.waitUntil(timeoutMillis = 5_000L) {
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+            composeRule.onAllNodesWithText("منير المحدث").fetchSemanticsNodes().isNotEmpty()
+        }
+
+        // Delete strike event directly from StrikerDetailScreen timeline
+        composeRule.onNodeWithTag("btn_delete_strike_event_$eventId").performScrollTo().performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000L) {
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+            val updated = runBlocking(Dispatchers.IO) { db.individualDao().getIndividualById(personId) }
+            updated?.strikeCount == 0
+        }
+        val remainingEvents = runBlocking(Dispatchers.IO) { db.strikeEventDao().getEventsForIndividualList(personId) }
+        assertTrue("Deleted strike event must be removed", remainingEvents.none { it.id == eventId })
+    }
+}

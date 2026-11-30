@@ -1428,7 +1428,9 @@ class FirstStrikeHeatmapTest {
             Shadows.shadowOf(Looper.getMainLooper()).idle()
             composeRule.onAllNodesWithTag("person_first_strike_location_panel_$personId").fetchSemanticsNodes().isNotEmpty()
         }
-        composeRule.onNodeWithTag("person_first_strike_location_panel_$personId").assertIsDisplayed()
+        composeRule.onNodeWithTag("person_first_strike_location_panel_$personId")
+            .performScrollTo()
+            .assertIsDisplayed()
     }
 
     @Test

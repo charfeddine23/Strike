@@ -204,4 +204,6 @@
     <string name="collapse_card">Réduire les détails</string>
     <string name="screenshot_protection_title">Bloquer les captures (Non-Screenshot)</string>
     <string name="screenshot_protection_desc">Empêcher les captures et l\'enregistrement d\'écran dans l\'application</string>
+    <string name="striker_profile_title">Dossier Striker</string>
+    <string name="open_profile">Ouvrir le profil</string>
 </resources>

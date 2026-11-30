@@ -204,4 +204,6 @@
     <string name="collapse_card">Collapse details</string>
     <string name="screenshot_protection_title">Block Screenshots (Non-Screenshot)</string>
     <string name="screenshot_protection_desc">Prevent screenshots and screen recording inside the app</string>
+    <string name="striker_profile_title">Striker Dossier</string>
+    <string name="open_profile">Open profile</string>
 </resources>
