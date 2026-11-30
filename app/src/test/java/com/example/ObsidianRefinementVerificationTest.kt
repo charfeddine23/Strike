@@ -108,6 +108,8 @@ class ObsidianRefinementVerificationTest {
         // Expand person record card & open Historical Strikes by Year editor
         composeRule.onNodeWithTag("record_expand_btn_$personId").performClick()
         composeRule.waitForIdle()
+        composeRule.onNodeWithTag("detail_section_tab_strikes").performClick()
+        composeRule.waitForIdle()
         composeRule.onNodeWithTag("person_yearly_strikes_panel_$personId").assertIsDisplayed()
         composeRule.onNodeWithTag("btn_edit_person_yearly_strikes_$personId").performClick()
         composeRule.waitForIdle()
@@ -432,6 +434,8 @@ class ObsidianRefinementVerificationTest {
         }
         composeRule.onNodeWithTag("record_expand_btn_$personId").performClick()
         composeRule.waitForIdle()
+        composeRule.onNodeWithTag("detail_section_tab_strikes").performClick()
+        composeRule.waitForIdle()
         composeRule.onNodeWithTag("person_yearly_strikes_panel_$personId").assertIsDisplayed()
         composeRule.onNodeWithTag("record_edit_btn_$personId").performClick()
         composeRule.waitForIdle()
@@ -484,6 +488,8 @@ class ObsidianRefinementVerificationTest {
         }
 
         composeRule.onNodeWithTag("record_expand_btn_$personId").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("detail_section_tab_strikes").performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("btn_edit_person_yearly_strikes_$personId").performClick()
         composeRule.waitForIdle()

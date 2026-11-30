@@ -1,6 +1,7 @@
 package com.example.ui.screens
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -15,12 +16,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -42,8 +42,10 @@ import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.Notes
 import androidx.compose.material.icons.filled.PersonOff
 import androidx.compose.material.icons.filled.Phone
+import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Straighten
+import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.Whatshot
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
@@ -53,25 +55,39 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
 import com.example.data.model.Individual
@@ -81,11 +97,15 @@ import com.example.ui.components.DynamicAnimatedProfileCard
 import com.example.ui.components.GlassTypeBadge
 import com.example.ui.components.LiquidGlassCard
 import com.example.ui.components.LiquidGlassInnerPanel
-import com.example.ui.components.PersonFirstStrikeLocationDialogHost
 import com.example.ui.components.PersonHistoricalStrikesEditorDialog
 import com.example.ui.components.PersonMultiStrikeDialog
 import com.example.ui.components.StrikeEventLocationDialogHost
 import com.example.ui.components.StrikerStatusBadge
+import com.example.ui.map.HeatmapDisplayMode
+import com.example.ui.map.MapStyleHelper
+import com.example.ui.map.MapVisualTheme
+import com.example.ui.map.MappedStrikePoint
+import com.example.ui.map.isRobolectricRuntime
 import com.example.ui.theme.DayCyan
 import com.example.ui.theme.DayEmerald
 import com.example.ui.theme.DayOrange
@@ -103,12 +123,16 @@ import com.example.ui.theme.NeonViolet
 import com.example.ui.theme.PlusJakartaSans
 import com.example.ui.viewmodel.IndividualViewModel
 import com.example.util.HapticHelper
+import org.maplibre.android.camera.CameraPosition
+import org.maplibre.android.geometry.LatLng
+import org.maplibre.android.maps.MapLibreMap
+import org.maplibre.android.maps.Style
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlin.math.roundToInt
 
-private enum class DetailSectionTab {
-    ALL,
+enum class StrikerDetailTab {
     SPECS,
     STRIKES,
     LOCATIONS
@@ -130,6 +154,7 @@ fun StrikerDetailScreen(
     onNavigateToStrike: (Long) -> Unit,
     onNavigateToCompare: (Long) -> Unit,
     modifier: Modifier = Modifier,
+    initialTab: StrikerDetailTab = StrikerDetailTab.SPECS,
     isDarkTheme: Boolean = LocalAppDarkTheme.current
 ) {
     BackHandler {
@@ -181,13 +206,11 @@ fun StrikerDetailScreen(
         }
     }
 
-    var selectedSection by remember(individualId) { mutableStateOf(DetailSectionTab.ALL) }
+    var selectedSection by remember(individualId, initialTab) { mutableStateOf(initialTab) }
     var selectedTimelineFilter by remember(individualId) { mutableStateOf(StrikeTimelineFilter.ALL) }
-    var showAllTimelineEvents by remember(individualId) { mutableStateOf(false) }
 
     var showDeleteConfirmDialog by remember { mutableStateOf(false) }
     var showHistoricalEditDialog by remember { mutableStateOf(false) }
-    var showFirstLocationDialog by remember { mutableStateOf(false) }
     var showMultiStrikeDialog by remember { mutableStateOf(false) }
     var strikeEventForLocationEdit by remember { mutableStateOf<StrikeEvent?>(null) }
 
@@ -567,76 +590,108 @@ fun StrikerDetailScreen(
                 }
             }
 
-            // 3. Clean Section Focus Chips
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.fillMaxWidth()
+            // 3. Single-Row Segmented Dossier Switcher (Specs | Strikes | Locations)
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(if (isDarkTheme) Color(0x280B1324) else Color(0xE8F1F5F9))
+                    .border(
+                        1.dp,
+                        if (isDarkTheme) Color(0x33FFFFFF) else Color(0x3094A3B8),
+                        RoundedCornerShape(16.dp)
+                    )
+                    .padding(5.dp)
             ) {
                 val sectionTabs = listOf(
-                    DetailSectionTab.ALL to when {
-                        isAr -> "الكل"
-                        isFr -> "Tout"
-                        else -> "All Details"
-                    },
-                    DetailSectionTab.SPECS to when {
-                        isAr -> "المعلومات والمقاييس"
-                        isFr -> "Specs & Scores"
-                        else -> "Specs & Ratings"
-                    },
-                    DetailSectionTab.STRIKES to when {
-                        isAr -> "الضربات والسجل"
-                        isFr -> "Strikes & Logs"
-                        else -> "Strikes & History"
-                    },
-                    DetailSectionTab.LOCATIONS to when {
-                        isAr -> "المواقع"
-                        isFr -> "Lieux"
-                        else -> "Locations"
-                    }
+                    Triple(
+                        StrikerDetailTab.SPECS,
+                        Icons.Default.Straighten,
+                        when {
+                            isAr -> "المعلومات"
+                            isFr -> "Infos"
+                            else -> "Specs"
+                        }
+                    ),
+                    Triple(
+                        StrikerDetailTab.STRIKES,
+                        Icons.Default.Whatshot,
+                        when {
+                            isAr -> "الضربات"
+                            isFr -> "Strikes"
+                            else -> "Strikes"
+                        }
+                    ),
+                    Triple(
+                        StrikerDetailTab.LOCATIONS,
+                        Icons.Default.LocationOn,
+                        when {
+                            isAr -> "المواقع"
+                            isFr -> "Lieux"
+                            else -> "Locations"
+                        }
+                    )
                 )
-                sectionTabs.forEach { (tab, label) ->
+                sectionTabs.forEach { (tab, tabIcon, label) ->
                     val isSelected = selectedSection == tab
                     val tabColor = when (tab) {
-                        DetailSectionTab.ALL -> accentCyan
-                        DetailSectionTab.SPECS -> accentEmerald
-                        DetailSectionTab.STRIKES -> accentAmber
-                        DetailSectionTab.LOCATIONS -> accentViolet
+                        StrikerDetailTab.SPECS -> accentEmerald
+                        StrikerDetailTab.STRIKES -> accentAmber
+                        StrikerDetailTab.LOCATIONS -> accentViolet
                     }
                     Box(
                         modifier = Modifier
+                            .weight(1f)
                             .testTag("detail_section_tab_${tab.name.lowercase()}")
                             .minimumInteractiveComponentSize()
                             .clip(RoundedCornerShape(12.dp))
                             .background(
-                                if (isSelected) tabColor.copy(alpha = if (isDarkTheme) 0.24f else 0.16f)
-                                else if (isDarkTheme) Color(0x181E293B) else Color(0xD8FFFFFF)
+                                if (isSelected) {
+                                    tabColor.copy(alpha = if (isDarkTheme) 0.24f else 0.16f)
+                                } else {
+                                    Color.Transparent
+                                }
                             )
                             .border(
-                                if (isSelected) 1.4.dp else 1.dp,
-                                if (isSelected) tabColor else tabColor.copy(alpha = 0.25f),
+                                if (isSelected) 1.3.dp else 0.dp,
+                                if (isSelected) tabColor.copy(alpha = 0.75f) else Color.Transparent,
                                 RoundedCornerShape(12.dp)
                             )
                             .clickable {
                                 HapticHelper.triggerActionHaptic(context, isHapticFeedbackEnabled)
                                 selectedSection = tab
                             }
-                            .padding(horizontal = 14.dp, vertical = 9.dp),
+                            .padding(horizontal = 8.dp, vertical = 10.dp),
                         contentAlignment = Alignment.Center
                     ) {
-                        Text(
-                            text = label,
-                            fontSize = 12.sp,
-                            fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.SemiBold,
-                            fontFamily = PlusJakartaSans,
-                            color = if (isSelected) tabColor else MaterialTheme.colorScheme.onSurface
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            Icon(
+                                imageVector = tabIcon,
+                                contentDescription = null,
+                                tint = if (isSelected) tabColor else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(15.dp)
+                            )
+                            Text(
+                                text = label,
+                                fontSize = 12.sp,
+                                fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.SemiBold,
+                                fontFamily = PlusJakartaSans,
+                                color = if (isSelected) tabColor else MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     }
                 }
             }
 
             // 4. SECTION 1: Physical Metrics, Dimensions & S/F/C Tactical Scores
-            if (selectedSection == DetailSectionTab.ALL || selectedSection == DetailSectionTab.SPECS) {
+            if (selectedSection == StrikerDetailTab.SPECS) {
                 LiquidGlassCard(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -773,8 +828,18 @@ fun StrikerDetailScreen(
             }
 
             // 5. SECTION 2: Strikes, Yearly Historical Strikes & Strike Event Log
-            if (selectedSection == DetailSectionTab.ALL || selectedSection == DetailSectionTab.STRIKES) {
-                // 5A. Historical Strikes by Year
+            if (selectedSection == StrikerDetailTab.STRIKES) {
+                // 5A. Historical Strikes by Year (Executive Audit Ledger)
+                val peakHistEntry = remember(personHistoricalByYear) {
+                    personHistoricalByYear.maxByOrNull { it.second }
+                }
+                val maxHistCount = (peakHistEntry?.second ?: 1).coerceAtLeast(1)
+                val histSharePct = remember(historicalStrikesCount, individual.strikeCount) {
+                    if (individual.strikeCount > 0) {
+                        ((historicalStrikesCount * 100f) / individual.strikeCount).roundToInt().coerceIn(0, 100)
+                    } else 0
+                }
+
                 LiquidGlassCard(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -784,7 +849,7 @@ fun StrikerDetailScreen(
                 ) {
                     Column(
                         modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         SectionHeaderRow(
                             icon = Icons.Default.History,
@@ -795,9 +860,12 @@ fun StrikerDetailScreen(
                             },
                             accent = accentCyan,
                             actionLabel = when {
-                                isAr -> "تعديل"
-                                isFr -> "Modifier"
-                                else -> "Edit"
+                                personHistoricalByYear.isEmpty() && isAr -> "إضافة سنة"
+                                personHistoricalByYear.isEmpty() && isFr -> "Ajouter"
+                                personHistoricalByYear.isEmpty() -> "Add Year"
+                                isAr -> "إدارة"
+                                isFr -> "Gérer"
+                                else -> "Manage"
                             },
                             actionTestTag = "btn_edit_person_yearly_strikes_${individual.id}",
                             isDarkTheme = isDarkTheme,
@@ -808,44 +876,151 @@ fun StrikerDetailScreen(
                         )
 
                         if (personHistoricalByYear.isEmpty()) {
-                            Text(
-                                text = when {
-                                    isAr -> "لا توجد ضربات تاريخية مسجلة حسب السنة بعد"
-                                    isFr -> "Aucun strike historique enregistré par année"
-                                    else -> "No historical yearly strikes logged yet"
-                                },
-                                fontSize = 12.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        } else {
-                            FlowRow(
+                            LiquidGlassInnerPanel(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                darkTheme = isDarkTheme
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(40.dp)
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .background(accentCyan.copy(alpha = 0.14f))
+                                            .border(1.dp, accentCyan.copy(alpha = 0.35f), RoundedCornerShape(12.dp)),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.CalendarToday,
+                                            contentDescription = null,
+                                            tint = accentCyan,
+                                            modifier = Modifier.size(19.dp)
+                                        )
+                                    }
+                                    Column(
+                                        modifier = Modifier.weight(1f),
+                                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                                    ) {
+                                        Text(
+                                            text = when {
+                                                isAr -> "لا توجد سنوات تاريخية مسجلة"
+                                                isFr -> "Aucune année historique enregistrée"
+                                                else -> "No historical years logged"
+                                            },
+                                            fontSize = 12.5.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            fontFamily = PlusJakartaSans,
+                                            color = MaterialTheme.colorScheme.onSurface
+                                        )
+                                        Text(
+                                            text = when {
+                                                isAr -> "أضف سنوات سابقة لمراجعة التوزيع السنوي وحساب النقاط التاريخية"
+                                                isFr -> "Ajoutez des années antérieures pour suivre la répartition annuelle"
+                                                else -> "Log prior years to review annual distribution and edit totals cleanly"
+                                            },
+                                            fontSize = 11.sp,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            lineHeight = 15.sp
+                                        )
+                                    }
+                                }
+                            }
+                        } else {
+                            // 3-Column Analytics Summary Strip
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                HistoricalStatMiniTile(
+                                    label = when {
+                                        isAr -> "السنوات"
+                                        isFr -> "Années"
+                                        else -> "Years"
+                                    },
+                                    value = "${personHistoricalByYear.size}",
+                                    subValue = "${personHistoricalByYear.last().first}–${personHistoricalByYear.first().first}",
+                                    accent = accentViolet,
+                                    isDarkTheme = isDarkTheme,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                HistoricalStatMiniTile(
+                                    label = when {
+                                        isAr -> "الإجمالي التاريخي"
+                                        isFr -> "Total hist."
+                                        else -> "Historical"
+                                    },
+                                    value = "$historicalStrikesCount",
+                                    subValue = "$histSharePct%",
+                                    accent = accentCyan,
+                                    isDarkTheme = isDarkTheme,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                HistoricalStatMiniTile(
+                                    label = when {
+                                        isAr -> "سنة الذروة"
+                                        isFr -> "Pic annuel"
+                                        else -> "Peak Year"
+                                    },
+                                    value = "${peakHistEntry?.first ?: "—"}",
+                                    subValue = peakHistEntry?.let { "${it.second}×" } ?: "",
+                                    accent = accentAmber,
+                                    isDarkTheme = isDarkTheme,
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+
+                            // Chronological Year-by-Year Breakdown Rows with Inline +/- Controls
+                            Column(
+                                modifier = Modifier.fillMaxWidth(),
                                 verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 personHistoricalByYear.forEach { (yr, cnt) ->
-                                    Row(
-                                        modifier = Modifier
-                                            .clip(RoundedCornerShape(10.dp))
-                                            .background(accentEmerald.copy(alpha = if (isDarkTheme) 0.16f else 0.12f))
-                                            .border(1.dp, accentEmerald.copy(alpha = 0.45f), RoundedCornerShape(10.dp))
-                                            .padding(horizontal = 10.dp, vertical = 6.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(5.dp)
-                                    ) {
-                                        Text(
-                                            text = "$yr:",
-                                            fontSize = 12.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = accentCyan
-                                        )
-                                        Text(
-                                            text = "$cnt",
-                                            fontSize = 12.5.sp,
-                                            fontWeight = FontWeight.Black,
-                                            color = accentEmerald
-                                        )
-                                    }
+                                    val isPeak = peakHistEntry?.first == yr && personHistoricalByYear.size > 1
+                                    val sharePct = if (historicalStrikesCount > 0) {
+                                        ((cnt * 100f) / historicalStrikesCount).roundToInt().coerceIn(0, 100)
+                                    } else 0
+                                    val yearPoints = ((cnt * individual.boost) * 10.0).roundToInt() / 10.0
+                                    HistoricalYearLedgerRow(
+                                        year = yr,
+                                        count = cnt,
+                                        maxCount = maxHistCount,
+                                        sharePct = sharePct,
+                                        pointsContribution = yearPoints,
+                                        isPeakYear = isPeak,
+                                        individualId = individual.id,
+                                        isDarkTheme = isDarkTheme,
+                                        isAr = isAr,
+                                        isFr = isFr,
+                                        accentCyan = accentCyan,
+                                        accentEmerald = accentEmerald,
+                                        accentAmber = accentAmber,
+                                        accentRose = accentRose,
+                                        onIncrement = {
+                                            HapticHelper.triggerActionHaptic(context, isHapticFeedbackEnabled)
+                                            val updated = personHistoricalByYear.map { (y, c) ->
+                                                if (y == yr) y to (c + 1) else y to c
+                                            }
+                                            viewModel.saveHistoricalStrikesForPerson(individual.id, updated)
+                                        },
+                                        onDecrement = {
+                                            HapticHelper.triggerActionHaptic(context, isHapticFeedbackEnabled)
+                                            val updated = personHistoricalByYear.mapNotNull { (y, c) ->
+                                                if (y == yr) {
+                                                    if (c > 1) y to (c - 1) else null
+                                                } else {
+                                                    y to c
+                                                }
+                                            }
+                                            viewModel.saveHistoricalStrikesForPerson(individual.id, updated)
+                                        },
+                                        onOpenEditor = {
+                                            HapticHelper.triggerActionHaptic(context, isHapticFeedbackEnabled)
+                                            showHistoricalEditDialog = true
+                                        }
+                                    )
                                 }
                             }
                         }
@@ -1034,11 +1209,7 @@ fun StrikerDetailScreen(
                                 }
                             }
                         }
-                        val visibleEvents = if (showAllTimelineEvents || selectedSection == DetailSectionTab.STRIKES) {
-                            filteredEvents
-                        } else {
-                            filteredEvents.take(8)
-                        }
+                        val visibleEvents = filteredEvents
 
                         if (filteredEvents.isEmpty()) {
                             Text(
@@ -1070,31 +1241,13 @@ fun StrikerDetailScreen(
                                     )
                                 }
                             }
-                            if (filteredEvents.size > 8 && selectedSection != DetailSectionTab.STRIKES) {
-                                TextButton(
-                                    onClick = { showAllTimelineEvents = !showAllTimelineEvents },
-                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
-                                    modifier = Modifier.height(34.dp)
-                                ) {
-                                    Text(
-                                        text = if (showAllTimelineEvents) {
-                                            if (isAr) "عرض أقل" else "Show less"
-                                        } else {
-                                            if (isAr) "عرض كل السجل (${filteredEvents.size})" else "Show all (${filteredEvents.size})"
-                                        },
-                                        fontSize = 11.5.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = accentCyan
-                                    )
-                                }
-                            }
                         }
                     }
                 }
             }
 
-            // 6. SECTION 3: Geospatial Footprint & Mapped Locations
-            if (selectedSection == DetailSectionTab.ALL || selectedSection == DetailSectionTab.LOCATIONS) {
+            // 6. SECTION 3: Geospatial Footprint & Mapped Locations (Strictly Read-Only Map & Inspection)
+            if (selectedSection == StrikerDetailTab.LOCATIONS) {
                 val firstEventFallback = remember(pinnedLocationEvents) {
                     pinnedLocationEvents.firstOrNull { it.isFirstStrike }
                 }
@@ -1106,6 +1259,9 @@ fun StrikerDetailScreen(
                 } else {
                     firstEventFallback?.placeName.orEmpty()
                 }
+                val allMappedPoints = remember(individual, personStrikeEvents) {
+                    MapStyleHelper.collectAllMappedPoints(listOf(individual), personStrikeEvents)
+                }
                 val pinnedPlaceLabels = remember(pinnedLocationEvents) {
                     pinnedLocationEvents.map { ev ->
                         ev.placeName.ifBlank {
@@ -1113,6 +1269,10 @@ fun StrikerDetailScreen(
                         }
                     }.distinct()
                 }
+                var focusedLocationKey by remember(individual.id, allMappedPoints) {
+                    mutableStateOf(allMappedPoints.firstOrNull()?.key)
+                }
+                var readonlyMapRef by remember { mutableStateOf<MapLibreMap?>(null) }
 
                 LiquidGlassCard(
                     modifier = Modifier
@@ -1123,39 +1283,132 @@ fun StrikerDetailScreen(
                 ) {
                     Column(
                         modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        SectionHeaderRow(
-                            icon = Icons.Default.LocationOn,
-                            title = when {
-                                isAr -> "مواقع الشخص والخريطة"
-                                isFr -> "Localisations sur la carte"
-                                else -> "Geospatial Locations"
-                            },
-                            accent = if (hasFirstLoc) accentAmber else accentCyan,
-                            actionLabel = when {
-                                hasFirstLoc && isAr -> "تعديل"
-                                hasFirstLoc && isFr -> "Modifier"
-                                hasFirstLoc -> "Edit"
-                                isAr -> "تحديد"
-                                isFr -> "Épingler"
-                                else -> "Pin"
-                            },
-                            actionTestTag = "btn_edit_person_location_${individual.id}",
-                            isDarkTheme = isDarkTheme,
-                            onActionClick = {
-                                HapticHelper.triggerActionHaptic(context, isHapticFeedbackEnabled)
-                                showFirstLocationDialog = true
+                        // Read-Only Header (NO Edit button allowed on Geospatial Locations)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(32.dp)
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background((if (hasFirstLoc) accentAmber else accentCyan).copy(alpha = 0.16f))
+                                        .border(
+                                            1.dp,
+                                            (if (hasFirstLoc) accentAmber else accentCyan).copy(alpha = 0.45f),
+                                            RoundedCornerShape(10.dp)
+                                        ),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.LocationOn,
+                                        contentDescription = null,
+                                        tint = if (hasFirstLoc) accentAmber else accentCyan,
+                                        modifier = Modifier.size(17.dp)
+                                    )
+                                }
+                                Text(
+                                    text = when {
+                                        isAr -> "مواقع الشخص والخريطة"
+                                        isFr -> "Localisations sur la carte"
+                                        else -> "Geospatial Locations"
+                                    },
+                                    fontSize = 13.5.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontFamily = PlusJakartaSans,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
                             }
-                        )
 
-                        // Primary First-Strike Pin Card
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(accentViolet.copy(alpha = if (isDarkTheme) 0.18f else 0.12f))
+                                    .border(1.dp, accentViolet.copy(alpha = 0.45f), RoundedCornerShape(10.dp))
+                                    .padding(horizontal = 9.dp, vertical = 5.dp)
+                                    .testTag("badge_geospatial_view_only_${individual.id}")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Visibility,
+                                    contentDescription = null,
+                                    tint = accentViolet,
+                                    modifier = Modifier.size(13.dp)
+                                )
+                                Text(
+                                    text = when {
+                                        isAr -> "للعرض فقط"
+                                        isFr -> "Lecture seule"
+                                        else -> "View Only"
+                                    },
+                                    fontSize = 10.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = accentViolet
+                                )
+                            }
+                        }
+
+                        // Embedded Read-Only Live Map Preview
+                        if (allMappedPoints.isNotEmpty()) {
+                            ReadOnlyPersonLocationsMap(
+                                individualId = individual.id,
+                                points = allMappedPoints,
+                                focusedPointKey = focusedLocationKey,
+                                isDarkTheme = isDarkTheme,
+                                isAr = isAr,
+                                isFr = isFr,
+                                accentCyan = accentCyan,
+                                accentViolet = accentViolet,
+                                routineMagenta = routineMagenta,
+                                onMapReady = { map -> readonlyMapRef = map },
+                                onSelectPoint = { pt ->
+                                    focusedLocationKey = pt.key
+                                    readonlyMapRef?.let { map ->
+                                        MapStyleHelper.animateCameraTo(
+                                            map,
+                                            pt.lat,
+                                            pt.lng,
+                                            zoom = 15.0,
+                                            durationMs = 520
+                                        )
+                                    }
+                                }
+                            )
+                        }
+
+                        // Primary First-Strike Pin Summary (Read-Only)
                         LiquidGlassInnerPanel(
                             modifier = Modifier.fillMaxWidth(),
                             darkTheme = isDarkTheme
                         ) {
                             Row(
-                                modifier = Modifier.fillMaxWidth(),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable(enabled = hasFirstLoc && primaryLat != null && primaryLng != null) {
+                                        if (primaryLat != null && primaryLng != null) {
+                                            focusedLocationKey = "ind_${individual.id}"
+                                            readonlyMapRef?.let { map ->
+                                                MapStyleHelper.animateCameraTo(
+                                                    map,
+                                                    primaryLat,
+                                                    primaryLng,
+                                                    zoom = 15.0,
+                                                    durationMs = 520
+                                                )
+                                            }
+                                        }
+                                    },
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
@@ -1200,9 +1453,9 @@ fun StrikerDetailScreen(
                                                 }
                                             }
                                             else -> when {
-                                                isAr -> "لم يتم تحديد موقع بعد — اضغط «تحديد» لوضعه على الخريطة"
-                                                isFr -> "Aucun lieu épinglé pour le moment"
-                                                else -> "No primary location pinned yet"
+                                                isAr -> "لا توجد مواقع مسجلة — يمكن إضافة المواقع من تبويب الضربات"
+                                                isFr -> "Aucun lieu enregistré — ajoutez-en depuis l'onglet Strikes"
+                                                else -> "No locations pinned yet — log locations from the Strikes tab"
                                             }
                                         },
                                         fontSize = 12.5.sp,
@@ -1220,13 +1473,13 @@ fun StrikerDetailScreen(
                             }
                         }
 
-                        // List of All Pinned Event Locations for quick jump/edit
+                        // Read-Only List of All Pinned Event Locations (tap focuses map camera only — NO edit allowed)
                         if (pinnedLocationEvents.isNotEmpty()) {
                             Text(
                                 text = when {
-                                    isAr -> "جميع نقاط السترايك المثبتة (${pinnedLocationEvents.size})"
-                                    isFr -> "Tous les points enregistrés (${pinnedLocationEvents.size})"
-                                    else -> "All Pinned Strike Points (${pinnedLocationEvents.size})"
+                                    isAr -> "جميع نقاط السترايك المسجلة (${pinnedLocationEvents.size}) • اضغط للتركيز على الخريطة"
+                                    isFr -> "Points enregistrés (${pinnedLocationEvents.size}) • Appuyez pour centrer"
+                                    else -> "Registered Strike Points (${pinnedLocationEvents.size}) • Tap to focus map"
                                 },
                                 fontSize = 11.5.sp,
                                 fontWeight = FontWeight.Bold,
@@ -1234,15 +1487,40 @@ fun StrikerDetailScreen(
                             )
                             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 pinnedLocationEvents.forEach { ev ->
+                                    val evKey = "ev_${ev.id}"
+                                    val isFocused = focusedLocationKey == evKey
                                     val pinColor = if (ev.isFirstStrike) NeonAmber else routineMagenta
                                     val coordsLabel = String.format(Locale.US, "%.4f, %.4f", ev.lat, ev.lng)
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
+                                            .testTag("readonly_location_item_${ev.id}")
                                             .clip(RoundedCornerShape(12.dp))
-                                            .background(if (isDarkTheme) Color(0x1C1E293B) else Color(0xFFF1F5F9))
-                                            .border(0.9.dp, pinColor.copy(alpha = 0.38f), RoundedCornerShape(12.dp))
-                                            .clickable { strikeEventForLocationEdit = ev }
+                                            .background(
+                                                if (isFocused) pinColor.copy(alpha = if (isDarkTheme) 0.16f else 0.10f)
+                                                else if (isDarkTheme) Color(0x1C1E293B) else Color(0xFFF1F5F9)
+                                            )
+                                            .border(
+                                                if (isFocused) 1.3.dp else 0.9.dp,
+                                                pinColor.copy(alpha = if (isFocused) 0.78f else 0.38f),
+                                                RoundedCornerShape(12.dp)
+                                            )
+                                            .clickable {
+                                                val lat = ev.lat
+                                                val lng = ev.lng
+                                                if (lat != null && lng != null) {
+                                                    focusedLocationKey = evKey
+                                                    readonlyMapRef?.let { map ->
+                                                        MapStyleHelper.animateCameraTo(
+                                                            map,
+                                                            lat,
+                                                            lng,
+                                                            zoom = 15.0,
+                                                            durationMs = 520
+                                                        )
+                                                    }
+                                                }
+                                            }
                                             .padding(horizontal = 10.dp, vertical = 8.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.SpaceBetween
@@ -1277,9 +1555,9 @@ fun StrikerDetailScreen(
                                             }
                                         }
                                         Icon(
-                                            imageVector = Icons.Default.Edit,
-                                            contentDescription = if (isAr) "تعديل الموقع" else "Edit location",
-                                            tint = accentCyan,
+                                            imageVector = Icons.Default.MyLocation,
+                                            contentDescription = if (isAr) "تركيز على الخريطة" else "Focus on map",
+                                            tint = if (isFocused) pinColor else accentCyan,
                                             modifier = Modifier.size(16.dp)
                                         )
                                     }
@@ -1336,24 +1614,6 @@ fun StrikerDetailScreen(
                     showHistoricalEditDialog = false
                 }
             }
-        )
-    }
-
-    if (showFirstLocationDialog) {
-        PersonFirstStrikeLocationDialogHost(
-            target = individual,
-            personStrikeEvents = personStrikeEvents,
-            currentLang = currentLang,
-            isDarkTheme = isDarkTheme,
-            onConfirm = { lat, lng, place ->
-                viewModel.updatePersonFirstStrikeLocation(individual.id, lat, lng, place)
-                showFirstLocationDialog = false
-            },
-            onClear = {
-                viewModel.updatePersonFirstStrikeLocation(individual.id, null, null, "")
-                showFirstLocationDialog = false
-            },
-            onDismiss = { showFirstLocationDialog = false }
         )
     }
 
@@ -1831,3 +2091,568 @@ private fun StrikeDetailEventRow(
         }
     }
 }
+
+@Composable
+private fun HistoricalStatMiniTile(
+    label: String,
+    value: String,
+    subValue: String,
+    accent: Color,
+    isDarkTheme: Boolean,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(12.dp))
+            .background(accent.copy(alpha = if (isDarkTheme) 0.14f else 0.09f))
+            .border(0.9.dp, accent.copy(alpha = 0.36f), RoundedCornerShape(12.dp))
+            .padding(horizontal = 9.dp, vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(2.dp)
+    ) {
+        Text(
+            text = label,
+            fontSize = 9.5.sp,
+            fontWeight = FontWeight.Bold,
+            fontFamily = PlusJakartaSans,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        Text(
+            text = value,
+            fontSize = 14.5.sp,
+            fontWeight = FontWeight.Black,
+            fontFamily = PlusJakartaSans,
+            color = accent,
+            maxLines = 1
+        )
+        if (subValue.isNotBlank()) {
+            Text(
+                text = subValue,
+                fontSize = 9.5.sp,
+                fontWeight = FontWeight.SemiBold,
+                fontFamily = PlusJakartaSans,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+@Composable
+private fun HistoricalYearLedgerRow(
+    year: Int,
+    count: Int,
+    maxCount: Int,
+    sharePct: Int,
+    pointsContribution: Double,
+    isPeakYear: Boolean,
+    individualId: Long,
+    isDarkTheme: Boolean,
+    isAr: Boolean,
+    isFr: Boolean,
+    accentCyan: Color,
+    accentEmerald: Color,
+    accentAmber: Color,
+    accentRose: Color,
+    onIncrement: () -> Unit,
+    onDecrement: () -> Unit,
+    onOpenEditor: () -> Unit
+) {
+    val barColor = if (isPeakYear) accentAmber else accentCyan
+    val barEndColor = if (isPeakYear) accentRose else accentEmerald
+    val progress = (count.toFloat() / maxCount.toFloat()).coerceIn(0.08f, 1f)
+    val strikesLabel = when {
+        isAr -> if (count <= 10) "ضربات" else "ضربة"
+        isFr -> if (count == 1) "strike" else "strikes"
+        else -> if (count == 1) "strike" else "strikes"
+    }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("hist_year_ledger_row_${individualId}_$year")
+            .clip(RoundedCornerShape(14.dp))
+            .background(if (isDarkTheme) Color(0x201E293B) else Color(0xFFF1F5F9))
+            .border(
+                1.dp,
+                barColor.copy(alpha = if (isPeakYear) 0.55f else 0.34f),
+                RoundedCornerShape(14.dp)
+            )
+            .clickable(onClick = onOpenEditor)
+            .padding(horizontal = 10.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        // Year Pill Box
+        Column(
+            modifier = Modifier
+                .width(58.dp)
+                .clip(RoundedCornerShape(11.dp))
+                .background(barColor.copy(alpha = if (isDarkTheme) 0.20f else 0.14f))
+                .border(1.dp, barColor.copy(alpha = 0.55f), RoundedCornerShape(11.dp))
+                .padding(vertical = 6.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(1.dp)
+        ) {
+            Text(
+                text = "$year",
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Black,
+                fontFamily = PlusJakartaSans,
+                color = barColor
+            )
+            Text(
+                text = "$sharePct%",
+                fontSize = 9.5.sp,
+                fontWeight = FontWeight.Bold,
+                fontFamily = PlusJakartaSans,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+
+        // Center Metrics + Proportional Intensity Bar
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text(
+                        text = "$count",
+                        fontSize = 14.5.sp,
+                        fontWeight = FontWeight.Black,
+                        fontFamily = PlusJakartaSans,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = strikesLabel,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Text(
+                    text = "+$pointsContribution ${if (isAr) "نقطة" else "pts"}",
+                    fontSize = 10.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    fontFamily = PlusJakartaSans,
+                    color = accentEmerald
+                )
+            }
+
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(6.dp)
+                    .clip(CircleShape)
+                    .background(if (isDarkTheme) Color(0x22FFFFFF) else Color(0xFFE2E8F0))
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(progress)
+                        .height(6.dp)
+                        .clip(CircleShape)
+                        .background(Brush.horizontalGradient(listOf(barColor, barEndColor)))
+                )
+            }
+        }
+
+        // Direct Quick-Adjust - / + Stepper Controls
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .testTag("inline_dec_hist_year_${individualId}_$year")
+                    .minimumInteractiveComponentSize()
+                    .clip(CircleShape)
+                    .clickable(onClick = onDecrement),
+                contentAlignment = Alignment.Center
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(accentRose.copy(alpha = if (isDarkTheme) 0.16f else 0.12f))
+                        .border(0.9.dp, accentRose.copy(alpha = 0.45f), RoundedCornerShape(10.dp)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Remove,
+                        contentDescription = if (isAr) "إنقاص ضربة لسنة $year" else "Decrease $year",
+                        tint = accentRose,
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
+            }
+            Box(
+                modifier = Modifier
+                    .testTag("inline_inc_hist_year_${individualId}_$year")
+                    .minimumInteractiveComponentSize()
+                    .clip(CircleShape)
+                    .clickable(onClick = onIncrement),
+                contentAlignment = Alignment.Center
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(accentEmerald.copy(alpha = if (isDarkTheme) 0.18f else 0.13f))
+                        .border(0.9.dp, accentEmerald.copy(alpha = 0.5f), RoundedCornerShape(10.dp)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Add,
+                        contentDescription = if (isAr) "زيادة ضربة لسنة $year" else "Increase $year",
+                        tint = accentEmerald,
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ReadOnlyPersonLocationsMap(
+    individualId: Long,
+    points: List<MappedStrikePoint>,
+    focusedPointKey: String?,
+    isDarkTheme: Boolean,
+    isAr: Boolean,
+    isFr: Boolean,
+    accentCyan: Color,
+    accentViolet: Color,
+    routineMagenta: Color,
+    onMapReady: (MapLibreMap) -> Unit,
+    onSelectPoint: (MappedStrikePoint) -> Unit
+) {
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val mapTheme = if (isDarkTheme) MapVisualTheme.OBSIDIAN_DARK else MapVisualTheme.CLASSIC_LIGHT
+    val latestPoints by rememberUpdatedState(points)
+    var mapLibreRef by remember { mutableStateOf<MapLibreMap?>(null) }
+    var hasAutoFitted by remember(individualId) { mutableStateOf(false) }
+    var projectionTick by remember { mutableIntStateOf(0) }
+    var mapSizePx by remember { mutableStateOf(IntSize.Zero) }
+
+    val panelBg = if (isDarkTheme) Color(0xD80B1324) else Color(0xEEFFFFFF)
+    val textPrimary = if (isDarkTheme) Color(0xFFF8FAFC) else DayTextPrimary
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(255.dp)
+            .onSizeChanged { mapSizePx = it }
+            .clip(RoundedCornerShape(18.dp))
+            .border(1.1.dp, accentCyan.copy(alpha = 0.45f), RoundedCornerShape(18.dp))
+            .clipToBounds()
+            .testTag("geospatial_readonly_map_$individualId")
+    ) {
+        if (!isRobolectricRuntime()) {
+            LaunchedEffect(mapLibreRef, points, mapTheme) {
+                val map = mapLibreRef ?: return@LaunchedEffect
+                map.getStyle { style ->
+                    MapStyleHelper.applyPickerPersonLocations(style, mapTheme, points)
+                    projectionTick++
+                }
+                if (!hasAutoFitted && points.isNotEmpty()) {
+                    hasAutoFitted = true
+                    MapStyleHelper.fitCameraToPoints(
+                        mapLibreMap = map,
+                        points = points,
+                        paddingPx = 90,
+                        singlePointZoom = 14.5,
+                        durationMs = 450
+                    )
+                }
+            }
+
+            val mapView = remember(individualId) {
+                MapStyleHelper.createHighPrecisionMapView(context).apply {
+                    onCreate(null)
+                    getMapAsync { map ->
+                        mapLibreRef = map
+                        onMapReady(map)
+                        MapStyleHelper.configureHighPrecisionMap(map, context)
+                        val anchor = latestPoints.firstOrNull()
+                        if (anchor != null) {
+                            map.cameraPosition = CameraPosition.Builder()
+                                .target(LatLng(anchor.lat, anchor.lng))
+                                .zoom(if (latestPoints.size >= 2) 11.8 else 14.5)
+                                .build()
+                        }
+
+                        val syncStyle: (Style) -> Unit = { style ->
+                            MapStyleHelper.applyGoogleGradeStyling(
+                                style = style,
+                                theme = mapTheme,
+                                show3dBuildings = false,
+                                displayMode = HeatmapDisplayMode.CLUSTER_PINS,
+                                individuals = emptyList()
+                            )
+                            MapStyleHelper.applyPickerPersonLocations(
+                                style = style,
+                                theme = mapTheme,
+                                personLocations = latestPoints
+                            )
+                            projectionTick++
+                        }
+
+                        this@apply.addOnDidFinishLoadingStyleListener {
+                            map.getStyle { style -> syncStyle(style) }
+                        }
+
+                        map.setStyle(Style.Builder().fromUri(MapStyleHelper.OPEN_FREE_MAP_LIBERTY_STYLE_URI)) { style ->
+                            syncStyle(style)
+                            if (!hasAutoFitted && latestPoints.isNotEmpty()) {
+                                this@apply.post {
+                                    hasAutoFitted = true
+                                    MapStyleHelper.fitCameraToPoints(
+                                        mapLibreMap = map,
+                                        points = latestPoints,
+                                        paddingPx = 90,
+                                        singlePointZoom = 14.5,
+                                        durationMs = 450
+                                    )
+                                }
+                            }
+                        }
+
+                        map.addOnMapClickListener { tapPoint ->
+                            val candidate = MapStyleHelper.findNearestStrikePoint(
+                                tapLat = tapPoint.latitude,
+                                tapLng = tapPoint.longitude,
+                                points = latestPoints,
+                                zoomLevel = map.cameraPosition.zoom
+                            )
+                            if (candidate != null) {
+                                onSelectPoint(candidate)
+                                true
+                            } else {
+                                false
+                            }
+                        }
+                        map.addOnCameraMoveListener { projectionTick++ }
+                        map.addOnCameraIdleListener { projectionTick++ }
+                    }
+                }
+            }
+
+            DisposableEffect(lifecycleOwner, mapView) {
+                val observer = LifecycleEventObserver { _, event ->
+                    when (event) {
+                        Lifecycle.Event.ON_START -> mapView.onStart()
+                        Lifecycle.Event.ON_RESUME -> mapView.onResume()
+                        Lifecycle.Event.ON_PAUSE -> mapView.onPause()
+                        Lifecycle.Event.ON_STOP -> mapView.onStop()
+                        else -> Unit
+                    }
+                }
+                if (lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
+                    mapView.onStart()
+                }
+                if (lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+                    mapView.onResume()
+                }
+                lifecycleOwner.lifecycle.addObserver(observer)
+                onDispose {
+                    lifecycleOwner.lifecycle.removeObserver(observer)
+                    mapView.onPause()
+                    mapView.onStop()
+                    mapView.onDestroy()
+                }
+            }
+
+            AndroidView(
+                factory = { mapView },
+                modifier = Modifier.fillMaxSize()
+            )
+
+            // Read-Only Screen-Projected Interactive Dots (Tap ONLY focuses camera, zero edit)
+            val tick = projectionTick
+            val liveMap = mapLibreRef
+            if (liveMap != null && mapSizePx.width > 0 && mapSizePx.height > 0 && tick >= 0) {
+                val density = LocalDensity.current
+                val halfHitPx = with(density) { 24.dp.toPx() }
+                points.forEach { pt ->
+                    val screenPt = try {
+                        liveMap.projection.toScreenLocation(LatLng(pt.lat, pt.lng))
+                    } catch (_: Throwable) {
+                        null
+                    }
+                    if (screenPt != null &&
+                        screenPt.x.isFinite() &&
+                        screenPt.y.isFinite() &&
+                        screenPt.x >= -24f &&
+                        screenPt.x <= mapSizePx.width + 24f &&
+                        screenPt.y >= -24f &&
+                        screenPt.y <= mapSizePx.height + 24f
+                    ) {
+                        val isFocused = focusedPointKey == pt.key
+                        val dotColor = if (pt.isFirstStrike) NeonAmber else routineMagenta
+                        Box(
+                            modifier = Modifier
+                                .offset {
+                                    IntOffset(
+                                        (screenPt.x - halfHitPx).roundToInt(),
+                                        (screenPt.y - halfHitPx).roundToInt()
+                                    )
+                                }
+                                .size(48.dp)
+                                .clip(CircleShape)
+                                .clickable { onSelectPoint(pt) }
+                                .testTag("readonly_map_dot_${pt.key}"),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(if (isFocused) 18.dp else 13.dp)
+                                    .clip(CircleShape)
+                                    .background(dotColor.copy(alpha = if (isFocused) 0.35f else 0.18f))
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .size(if (isFocused) 11.dp else 9.dp)
+                                    .clip(CircleShape)
+                                    .background(dotColor)
+                                    .border(1.4.dp, Color.White, CircleShape)
+                            )
+                        }
+                    }
+                }
+            }
+        } else {
+            // Read-Only Tactical Grid Canvas for Robolectric JVM environment
+            Box(modifier = Modifier.fillMaxSize()) {
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    drawRect(if (isDarkTheme) Color(0xFF0F172A) else Color(0xFFF8F9FA))
+                    val step = 44.dp.toPx()
+                    val gridColor = if (isDarkTheme) Color(0xFF1E293B) else Color(0xFFE2E8F0)
+                    var x = 0f
+                    while (x < size.width) {
+                        drawLine(gridColor, Offset(x, 0f), Offset(x, size.height), strokeWidth = 1f)
+                        x += step
+                    }
+                    var y = 0f
+                    while (y < size.height) {
+                        drawLine(gridColor, Offset(0f, y), Offset(size.width, y), strokeWidth = 1f)
+                        y += step
+                    }
+                }
+                points.forEachIndexed { idx, pt ->
+                    val isFocused = focusedPointKey == pt.key
+                    val dotColor = if (pt.isFirstStrike) NeonAmber else routineMagenta
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopStart)
+                            .padding(
+                                start = (18 + ((idx * 64) % 240)).dp,
+                                top = (44 + ((idx * 38) % 140)).dp
+                            )
+                            .size(48.dp)
+                            .clip(CircleShape)
+                            .clickable { onSelectPoint(pt) }
+                            .testTag("readonly_map_dot_${pt.key}"),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(if (isFocused) 13.dp else 10.dp)
+                                .clip(CircleShape)
+                                .background(dotColor)
+                                .border(1.4.dp, Color.White, CircleShape)
+                        )
+                    }
+                }
+            }
+        }
+
+        // Top Overlay Controls: Fit All Points & Read-Only Indicator
+        if (points.size > 1) {
+            Row(
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .padding(10.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(panelBg)
+                    .border(1.dp, accentCyan.copy(alpha = 0.5f), RoundedCornerShape(50))
+                    .clickable {
+                        mapLibreRef?.let { map ->
+                            MapStyleHelper.fitCameraToPoints(
+                                mapLibreMap = map,
+                                points = points,
+                                paddingPx = 90,
+                                singlePointZoom = 14.5,
+                                durationMs = 500
+                            )
+                        }
+                    }
+                    .padding(horizontal = 10.dp, vertical = 6.dp)
+                    .testTag("geospatial_fit_all_btn"),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(8.dp)
+                        .clip(CircleShape)
+                        .background(NeonAmber)
+                )
+                Text(
+                    text = when {
+                        isAr -> "${points.size} نقاط • عرض الكل"
+                        isFr -> "${points.size} pts • Tout voir"
+                        else -> "${points.size} Pins • Fit All"
+                    },
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = textPrimary,
+                    maxLines = 1
+                )
+            }
+        }
+
+        Row(
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .padding(10.dp)
+                .clip(RoundedCornerShape(50))
+                .background(panelBg)
+                .border(1.dp, accentViolet.copy(alpha = 0.5f), RoundedCornerShape(50))
+                .padding(horizontal = 9.dp, vertical = 5.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Default.Visibility,
+                contentDescription = null,
+                tint = accentViolet,
+                modifier = Modifier.size(12.dp)
+            )
+            Text(
+                text = when {
+                    isAr -> "خريطة عرض فقط"
+                    isFr -> "Carte lecture seule"
+                    else -> "Read-Only Map"
+                },
+                fontSize = 9.5.sp,
+                fontWeight = FontWeight.Bold,
+                color = accentViolet
+            )
+        }
+    }
+}
+
+

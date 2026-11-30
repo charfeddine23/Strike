@@ -1047,6 +1047,8 @@ class FirstStrikeHeatmapTest {
         }
         composeRule.onNodeWithTag("record_expand_btn_$personId").performClick()
         composeRule.waitForIdle()
+        composeRule.onNodeWithTag("detail_section_tab_strikes").performClick()
+        composeRule.waitForIdle()
         composeRule.onNodeWithTag("person_multi_strike_panel_$personId").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("btn_add_multi_strike_$personId").performScrollTo().performClick()
         composeRule.waitForIdle()
@@ -1197,6 +1199,8 @@ class FirstStrikeHeatmapTest {
         composeRule.onNodeWithTag("record_expand_btn_$personId").performClick()
         composeRule.waitForIdle()
 
+        composeRule.onNodeWithTag("detail_section_tab_locations").performClick()
+        composeRule.waitForIdle()
         composeRule.onNodeWithTag("person_first_strike_location_panel_$personId").performScrollTo()
         composeRule.onNode(
             hasTestTag("person_first_strike_location_panel_$personId") and
@@ -1204,6 +1208,8 @@ class FirstStrikeHeatmapTest {
             useUnmergedTree = true
         ).assertIsDisplayed()
 
+        composeRule.onNodeWithTag("detail_section_tab_strikes").performScrollTo().performClick()
+        composeRule.waitForIdle()
         composeRule.onNodeWithTag("person_multi_strike_panel_$personId").performScrollTo()
         composeRule.onNode(
             hasTestTag("person_multi_strike_panel_$personId") and
@@ -1284,7 +1290,9 @@ class FirstStrikeHeatmapTest {
         }
         composeRule.onNodeWithTag("record_expand_btn_$personId").performClick()
         composeRule.waitForIdle()
-        composeRule.onNodeWithTag("btn_edit_person_location_$personId").performScrollTo().performClick()
+        composeRule.onNodeWithTag("record_edit_btn_$personId").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("btn_pick_first_strike_location").performScrollTo().performClick()
         composeRule.waitForIdle()
 
         val dialogBounds = composeRule.onNodeWithTag("first_strike_picker_dialog").assertIsDisplayed().getBoundsInRoot()

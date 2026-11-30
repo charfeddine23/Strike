@@ -148,14 +148,15 @@ fun FirstStrikeLocationPickerDialog(
     val isFr = currentLang == "fr"
 
     val firstSavedFallback = remember(existingPersonLocations) { existingPersonLocations.firstOrNull() }
+    val hasExplicitInitialLocation = initialLat != null && initialLng != null && initialLat.isFinite() && initialLng.isFinite()
     val defaultLat = initialLat?.takeIf { it.isFinite() } ?: firstSavedFallback?.lat ?: 36.7538
     val defaultLng = initialLng?.takeIf { it.isFinite() } ?: firstSavedFallback?.lng ?: 3.0588
     var isFirstStrikeSelected by remember(initialIsFirstStrike) { mutableStateOf(initialIsFirstStrike) }
 
-    var selectedLat by remember { mutableDoubleStateOf(defaultLat) }
-    var selectedLng by remember { mutableDoubleStateOf(defaultLng) }
+    var selectedLat by remember(initialLat, initialLng) { mutableDoubleStateOf(defaultLat) }
+    var selectedLng by remember(initialLat, initialLng) { mutableDoubleStateOf(defaultLng) }
     val latestPersonLocations by rememberUpdatedState(existingPersonLocations)
-    var selectedPlaceName by remember {
+    var selectedPlaceName by remember(initialLat, initialLng, initialPlaceName) {
         mutableStateOf(
             NominatimGeocoder.stripTifinagh(initialPlaceName)
                 .ifBlank { String.format(Locale.US, "%.4f, %.4f", defaultLat, defaultLng) }
@@ -166,8 +167,8 @@ fun FirstStrikeLocationPickerDialog(
     var isSearching by remember { mutableStateOf(false) }
     var isReverseGeocoding by remember { mutableStateOf(false) }
     var isCameraDragging by remember { mutableStateOf(false) }
-    var hasUserMovedCamera by remember { mutableStateOf(false) }
-    var hasAutoFittedBounds by remember { mutableStateOf(false) }
+    var hasUserMovedCamera by remember(initialLat, initialLng) { mutableStateOf(false) }
+    var hasAutoFittedBounds by remember(initialLat, initialLng) { mutableStateOf(hasExplicitInitialLocation) }
     var cameraProjectionTick by remember { mutableIntStateOf(0) }
     var mapFrameSizePx by remember { mutableStateOf(IntSize.Zero) }
     var mapLibreRef by remember { mutableStateOf<MapLibreMap?>(null) }
@@ -258,12 +259,11 @@ fun FirstStrikeLocationPickerDialog(
             .padding(horizontal = 12.dp, vertical = 12.dp),
         contentAlignment = Alignment.Center
     ) {
-        val compactMapHeight = if (imeVisible) {
-            140.dp
-        } else if (existingPersonLocations.isNotEmpty()) {
-            minOf(210.dp, (maxHeight * 0.30f).coerceAtLeast(155.dp))
-        } else {
-            minOf(235.dp, (maxHeight * 0.34f).coerceAtLeast(165.dp))
+        val compactMapHeight = when {
+            imeVisible -> 140.dp
+            allowCategorySelection -> minOf(295.dp, (maxHeight * 0.37f).coerceAtLeast(195.dp))
+            existingPersonLocations.isNotEmpty() -> minOf(235.dp, (maxHeight * 0.32f).coerceAtLeast(165.dp))
+            else -> minOf(250.dp, (maxHeight * 0.34f).coerceAtLeast(175.dp))
         }
 
         Column(
@@ -474,19 +474,24 @@ fun FirstStrikeLocationPickerDialog(
             }
 
             // Sync existing person strike pins whenever data/theme changes on live MapLibre style
-            LaunchedEffect(mapLibreRef, existingPersonLocations, mapTheme) {
+            LaunchedEffect(mapLibreRef, existingPersonLocations, mapTheme, initialLat, initialLng) {
                 val map = mapLibreRef ?: return@LaunchedEffect
                 map.getStyle { style ->
                     MapStyleHelper.applyPickerPersonLocations(style, mapTheme, existingPersonLocations)
                     cameraProjectionTick++
                 }
-                if (!hasAutoFittedBounds && existingPersonLocations.isNotEmpty()) {
+                if (hasExplicitInitialLocation && !hasUserMovedCamera) {
+                    map.cameraPosition = CameraPosition.Builder()
+                        .target(LatLng(defaultLat, defaultLng))
+                        .zoom(15.0)
+                        .build()
+                } else if (!hasAutoFittedBounds && existingPersonLocations.isNotEmpty()) {
                     hasAutoFittedBounds = true
                     MapStyleHelper.fitCameraToPoints(
                         mapLibreMap = map,
                         points = existingPersonLocations,
                         paddingPx = 86,
-                        singlePointZoom = if (initialLat != null && initialLng != null) 13.8 else 13.0,
+                        singlePointZoom = 13.4,
                         durationMs = 420
                     )
                 }
@@ -510,8 +515,9 @@ fun FirstStrikeLocationPickerDialog(
                             getMapAsync { map ->
                                 mapLibreRef = map
                                 MapStyleHelper.configureHighPrecisionMap(map, context)
-                                val hasAnchor = (initialLat != null && initialLng != null) || firstSavedFallback != null
+                                val hasAnchor = hasExplicitInitialLocation || firstSavedFallback != null
                                 val startZoom = when {
+                                    hasExplicitInitialLocation -> 15.0
                                     latestPersonLocations.size >= 2 -> 11.8
                                     hasAnchor -> 13.4
                                     else -> 5.5
@@ -545,7 +551,7 @@ fun FirstStrikeLocationPickerDialog(
 
                                 map.setStyle(Style.Builder().fromUri(MapStyleHelper.OPEN_FREE_MAP_LIBERTY_STYLE_URI)) { style ->
                                     syncPickerStyle(style)
-                                    if (!hasAutoFittedBounds && latestPersonLocations.isNotEmpty()) {
+                                    if (!hasExplicitInitialLocation && !hasAutoFittedBounds && latestPersonLocations.isNotEmpty()) {
                                         this@apply.post {
                                             hasAutoFittedBounds = true
                                             MapStyleHelper.fitCameraToPoints(

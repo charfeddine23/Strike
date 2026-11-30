@@ -3,6 +3,7 @@ package com.example
 import android.content.Context
 import android.os.Looper
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -132,33 +133,83 @@ class StrikerDetailScreenTest {
         assertEquals(0, composeRule.onAllNodesWithTag("search_input").fetchSemanticsNodes().size)
         assertEquals(0, composeRule.onAllNodesWithTag("bottom_bar_outer_container").fetchSemanticsNodes().size)
 
-        // Hero telemetry, specs, yearly strikes, strike log notes & locations are all visible
+        // Hero telemetry and single-row 3-tab switcher (All Details removed, Locations aligned with Specs & Strikes)
         composeRule.onNodeWithTag("striker_detail_hero_card").assertIsDisplayed()
         composeRule.onNodeWithText("0555987654", substring = true).assertIsDisplayed()
+        assertEquals(0, composeRule.onAllNodesWithTag("detail_section_tab_all").fetchSemanticsNodes().size)
 
+        val specsTabBounds = composeRule.onNodeWithTag("detail_section_tab_specs").assertIsDisplayed().getBoundsInRoot()
+        val strikesTabBounds = composeRule.onNodeWithTag("detail_section_tab_strikes").assertIsDisplayed().getBoundsInRoot()
+        val locationsTabBounds = composeRule.onNodeWithTag("detail_section_tab_locations").assertIsDisplayed().getBoundsInRoot()
+        assertTrue(
+            "Locations tab must sit on the same horizontal row as Specs & Strikes",
+            kotlin.math.abs(specsTabBounds.top.value - locationsTabBounds.top.value) <= 6f &&
+                kotlin.math.abs(strikesTabBounds.top.value - locationsTabBounds.top.value) <= 6f
+        )
+
+        // Default opens Specs & Ratings
         composeRule.onNodeWithTag("person_specs_panel_$personId").performScrollTo().assertIsDisplayed()
+        assertEquals(0, composeRule.onAllNodesWithTag("person_multi_strike_panel_$personId").fetchSemanticsNodes().size)
+
+        // Strikes tab shows executive historical yearly ledger & event log notes
+        composeRule.onNodeWithTag("detail_section_tab_strikes").performClick()
+        composeRule.waitForIdle()
         composeRule.onNodeWithTag("person_yearly_strikes_panel_$personId").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("hist_year_ledger_row_${personId}_2024").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("inline_inc_hist_year_${personId}_2024").performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000L) {
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+            val hist = runBlocking(Dispatchers.IO) { repo.getHistoricalStrikesByYear(personId).toMap() }
+            hist[2024] == 5
+        }
         composeRule.onNodeWithTag("person_multi_strike_panel_$personId").performScrollTo().assertIsDisplayed()
         composeRule.onNode(
             hasTestTag("person_multi_strike_panel_$personId") and
                 hasAnyDescendant(hasText("Tactical field note", substring = true)),
             useUnmergedTree = true
         ).assertIsDisplayed()
+        assertEquals(0, composeRule.onAllNodesWithTag("person_specs_panel_$personId").fetchSemanticsNodes().size)
 
+        // Verify Strikes Log location editor opens on exact coordinates with expanded map frame
+        val mappedEvent = runBlocking(Dispatchers.IO) {
+            db.strikeEventDao().getEventsForIndividualList(personId).first { it.placeName == "El Biar Park" }
+        }
+        composeRule.onNodeWithTag("btn_edit_person_strike_loc_${mappedEvent.id}").performScrollTo().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("first_strike_picker_dialog").assertIsDisplayed()
+        val pickerMapBounds = composeRule.onNodeWithTag("picker_map_frame").assertIsDisplayed().getBoundsInRoot()
+        assertTrue(
+            "Strike location editor map frame (${pickerMapBounds.bottom - pickerMapBounds.top}) should be expanded (>= 250.dp)",
+            (pickerMapBounds.bottom - pickerMapBounds.top).value >= 250f
+        )
+        composeRule.onNode(
+            hasTestTag("picker_resolved_place_name") and hasText("El Biar Park", substring = true),
+            useUnmergedTree = true
+        ).assertIsDisplayed()
+        composeRule.onNodeWithText("36.7610, 3.0510", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithTag("picker_close_btn").performClick()
+        composeRule.waitForIdle()
+
+        // Locations tab shows read-only map & mapped places with zero edit buttons
+        composeRule.onNodeWithTag("detail_section_tab_locations").performScrollTo().performClick()
+        composeRule.waitForIdle()
         composeRule.onNodeWithTag("person_first_strike_location_panel_$personId").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("badge_geospatial_view_only_$personId").assertIsDisplayed()
+        composeRule.onNodeWithTag("geospatial_readonly_map_$personId").performScrollTo().assertIsDisplayed()
+        assertEquals(0, composeRule.onAllNodesWithTag("btn_edit_person_location_$personId").fetchSemanticsNodes().size)
         composeRule.onNode(
             hasTestTag("person_first_strike_location_panel_$personId") and
                 hasAnyDescendant(hasText("Algiers Center", substring = true)),
             useUnmergedTree = true
         ).assertIsDisplayed()
-
-        // Section filter tabs cleanly isolate sections
-        composeRule.onNodeWithTag("detail_section_tab_locations").performScrollTo().performClick()
+        // Clicking saved location item on Geospatial Locations only focuses map (must NOT open edit dialog)
+        composeRule.onNodeWithTag("readonly_location_item_${mappedEvent.id}").performScrollTo().performClick()
         composeRule.waitForIdle()
-        composeRule.onNodeWithTag("person_first_strike_location_panel_$personId").assertIsDisplayed()
+        assertEquals(0, composeRule.onAllNodesWithTag("first_strike_picker_dialog").fetchSemanticsNodes().size)
         assertEquals(0, composeRule.onAllNodesWithTag("person_specs_panel_$personId").fetchSemanticsNodes().size)
 
-        composeRule.onNodeWithTag("detail_section_tab_all").performScrollTo().performClick()
+        // Switching back to Specs works cleanly
+        composeRule.onNodeWithTag("detail_section_tab_specs").performScrollTo().performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("person_specs_panel_$personId").performScrollTo().assertIsDisplayed()
 
@@ -237,7 +288,9 @@ class StrikerDetailScreenTest {
             composeRule.onAllNodesWithText("منير المحدث").fetchSemanticsNodes().isNotEmpty()
         }
 
-        // Delete strike event directly from StrikerDetailScreen timeline
+        // Switch to Strikes tab and delete strike event directly from StrikerDetailScreen timeline
+        composeRule.onNodeWithTag("detail_section_tab_strikes").performScrollTo().performClick()
+        composeRule.waitForIdle()
         composeRule.onNodeWithTag("btn_delete_strike_event_$eventId").performScrollTo().performClick()
         composeRule.waitUntil(timeoutMillis = 5_000L) {
             Shadows.shadowOf(Looper.getMainLooper()).idle()

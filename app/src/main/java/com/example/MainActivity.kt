@@ -340,6 +340,7 @@ fun LiquidGlassApp(
     var currentScreen by remember { mutableStateOf(AppScreen.HOME) }
     var selectedStrikerDetailId by remember { mutableStateOf<Long?>(null) }
     var strikerDetailReturnScreen by remember { mutableStateOf(AppScreen.DASHBOARD) }
+    var strikerDetailInitialTab by remember { mutableStateOf(com.example.ui.screens.StrikerDetailTab.SPECS) }
     var roadmapMainTab by remember { mutableIntStateOf(0) }
     var tasksHubTab by remember { mutableIntStateOf(0) }
     var showSettingsDialog by remember { mutableStateOf(false) }
@@ -364,6 +365,7 @@ fun LiquidGlassApp(
         viewModel.resetFilters()
         selectedStrikerDetailId = targetId
         strikerDetailReturnScreen = AppScreen.DASHBOARD
+        strikerDetailInitialTab = com.example.ui.screens.StrikerDetailTab.SPECS
         currentScreen = AppScreen.STRIKER_DETAIL
         animateCurtainTo(1f)
         onConsumeNotificationIndividualId()
@@ -373,6 +375,7 @@ fun LiquidGlassApp(
         val targetId = focusedIndividualId ?: return@LaunchedEffect
         selectedStrikerDetailId = targetId
         strikerDetailReturnScreen = AppScreen.DASHBOARD
+        strikerDetailInitialTab = com.example.ui.screens.StrikerDetailTab.SPECS
         currentScreen = AppScreen.STRIKER_DETAIL
         viewModel.clearFocusedIndividualProfile()
     }
@@ -633,6 +636,7 @@ fun LiquidGlassApp(
                         onOpenStrikerDetail = { personId ->
                             selectedStrikerDetailId = personId
                             strikerDetailReturnScreen = AppScreen.DASHBOARD
+                            strikerDetailInitialTab = com.example.ui.screens.StrikerDetailTab.SPECS
                             currentScreen = AppScreen.STRIKER_DETAIL
                         },
                         hostDataEntryExternally = true,
@@ -654,6 +658,7 @@ fun LiquidGlassApp(
                             viewModel.selectPersonA(id)
                             currentScreen = AppScreen.COMPARISON
                         },
+                        initialTab = strikerDetailInitialTab,
                         isDarkTheme = isDarkTheme
                     )
 
@@ -808,6 +813,7 @@ fun LiquidGlassApp(
                         viewModel.resetFilters()
                         selectedStrikerDetailId = personId
                         strikerDetailReturnScreen = AppScreen.DASHBOARD
+                        strikerDetailInitialTab = com.example.ui.screens.StrikerDetailTab.LOCATIONS
                         currentScreen = AppScreen.STRIKER_DETAIL
                         animateCurtainTo(1f)
                     },
