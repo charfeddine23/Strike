@@ -7,6 +7,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -28,6 +29,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.CompareArrows
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Bolt
@@ -78,6 +80,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -311,7 +314,7 @@ fun StrikerDetailScreen(
         SimpleDateFormat("yyyy-MM-dd • HH:mm", locale).format(Date(individual.updatedAt))
     }
 
-    Box(
+    BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
             .padding(
@@ -321,6 +324,7 @@ fun StrikerDetailScreen(
             .testTag("striker_detail_screen"),
         contentAlignment = Alignment.TopCenter
     ) {
+        val availableViewportHeight = maxHeight
         Column(
             modifier = Modifier
                 .widthIn(max = 680.dp)
@@ -330,9 +334,9 @@ fun StrikerDetailScreen(
                     start = 16.dp,
                     end = 16.dp,
                     top = 4.dp,
-                    bottom = 24.dp
+                    bottom = if (selectedSection == StrikerDetailTab.LOCATIONS) 10.dp else 24.dp
                 ),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+            verticalArrangement = Arrangement.spacedBy(if (selectedSection == StrikerDetailTab.LOCATIONS) 10.dp else 14.dp)
         ) {
             // 1. Top Tactical Action Strip (Back + Edit / Strike / Compare / Delete)
             Row(
@@ -421,166 +425,196 @@ fun StrikerDetailScreen(
                 }
             }
 
-            // 2. Hero Striker Identity & Telemetry Banner
-            DynamicAnimatedProfileCard(
-                status = status,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("striker_detail_hero_card"),
-                shape = RoundedCornerShape(22.dp),
-                darkTheme = isDarkTheme
-            ) {
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+            // 2. Hero Striker Identity & Telemetry Banner (Compacts in Locations tab to keep map + list side-by-side)
+            if (selectedSection == StrikerDetailTab.LOCATIONS) {
+                DynamicAnimatedProfileCard(
+                    status = status,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("striker_detail_hero_card"),
+                    shape = RoundedCornerShape(16.dp),
+                    darkTheme = isDarkTheme
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.Top,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Column(
-                            modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Text(
-                                text = individual.fullName,
-                                style = MaterialTheme.typography.headlineSmall,
-                                fontWeight = FontWeight.Black,
-                                fontFamily = PlusJakartaSans,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            FlowRow(
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                verticalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                StrikerStatusBadge(status = status, darkTheme = isDarkTheme)
-                                GlassTypeBadge(type = individual.type, darkTheme = isDarkTheme)
-                            }
-                        }
-
-                        // Last updated badge
-                        Column(
-                            horizontalAlignment = Alignment.End,
-                            verticalArrangement = Arrangement.spacedBy(2.dp)
-                        ) {
-                            Text(
-                                text = when {
-                                    isAr -> "آخر تحديث"
-                                    isFr -> "Mise à jour"
-                                    else -> "Updated"
-                                },
-                                fontSize = 10.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Text(
-                                text = formattedUpdatedAt,
-                                fontSize = 10.5.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                fontFamily = PlusJakartaSans,
-                                color = accentCyan
-                            )
-                        }
-                    }
-
-                    // Phone Number strip (Copy if present, or quick Edit prompt if empty)
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(if (isDarkTheme) Color(0x201E293B) else Color(0x90F1F5F9))
-                            .border(
-                                1.dp,
-                                accentCyan.copy(alpha = if (individual.phoneNumber.isNotBlank()) 0.38f else 0.2f),
-                                RoundedCornerShape(12.dp)
-                            )
-                            .clickable {
-                                HapticHelper.triggerActionHaptic(context, isHapticFeedbackEnabled)
-                                if (individual.phoneNumber.isNotBlank()) {
-                                    clipboardManager.setText(AnnotatedString(individual.phoneNumber))
-                                } else {
-                                    viewModel.openDataEntryForEdit(individual)
-                                }
-                            }
-                            .padding(horizontal = 12.dp, vertical = 9.dp)
-                            .testTag("striker_detail_phone_row"),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Phone,
-                                contentDescription = stringResource(R.string.phone_number),
-                                tint = if (individual.phoneNumber.isNotBlank()) accentCyan else MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Text(
-                                text = if (individual.phoneNumber.isNotBlank()) {
-                                    individual.phoneNumber
-                                } else when {
-                                    isAr -> "لا يوجد رقم هاتف — اضغط لإضافته"
-                                    isFr -> "Aucun numéro — appuyez pour ajouter"
-                                    else -> "No phone linked — tap to add"
-                                },
-                                fontSize = 12.5.sp,
-                                fontWeight = if (individual.phoneNumber.isNotBlank()) FontWeight.Bold else FontWeight.Medium,
-                                color = if (individual.phoneNumber.isNotBlank()) {
-                                    MaterialTheme.colorScheme.onSurface
-                                } else {
-                                    MaterialTheme.colorScheme.onSurfaceVariant
-                                },
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                        Icon(
-                            imageVector = if (individual.phoneNumber.isNotBlank()) Icons.Default.ContentCopy else Icons.Default.Edit,
-                            contentDescription = null,
-                            tint = accentCyan,
-                            modifier = Modifier.size(15.dp)
-                        )
-                    }
-
-                    // 3-Column Primary KPI Telemetry Strip (BOOST, Strikes, Total Score)
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        HeroKpiTile(
-                            label = if (isAr) "BOOST" else "BOOST",
-                            value = "${individual.boost}",
-                            accent = accentEmerald,
-                            isDarkTheme = isDarkTheme,
+                        Text(
+                            text = individual.fullName,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Black,
+                            fontFamily = PlusJakartaSans,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f)
                         )
-                        HeroKpiTile(
-                            label = when {
-                                isAr -> "الضربات"
-                                isFr -> "Strikes"
-                                else -> "Strikes"
-                            },
-                            value = "${individual.strikeCount}",
-                            accent = accentAmber,
-                            isDarkTheme = isDarkTheme,
+                        StrikerStatusBadge(status = status, darkTheme = isDarkTheme)
+                        GlassTypeBadge(type = individual.type, darkTheme = isDarkTheme)
+                    }
+                }
+            } else {
+                DynamicAnimatedProfileCard(
+                    status = status,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("striker_detail_hero_card"),
+                    shape = RoundedCornerShape(22.dp),
+                    darkTheme = isDarkTheme
+                ) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.Top,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Text(
+                                    text = individual.fullName,
+                                    style = MaterialTheme.typography.headlineSmall,
+                                    fontWeight = FontWeight.Black,
+                                    fontFamily = PlusJakartaSans,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    StrikerStatusBadge(status = status, darkTheme = isDarkTheme)
+                                    GlassTypeBadge(type = individual.type, darkTheme = isDarkTheme)
+                                }
+                            }
+
+                            // Last updated badge
+                            Column(
+                                horizontalAlignment = Alignment.End,
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                Text(
+                                    text = when {
+                                        isAr -> "آخر تحديث"
+                                        isFr -> "Mise à jour"
+                                        else -> "Updated"
+                                    },
+                                    fontSize = 10.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Text(
+                                    text = formattedUpdatedAt,
+                                    fontSize = 10.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontFamily = PlusJakartaSans,
+                                    color = accentCyan
+                                )
+                            }
+                        }
+
+                        // Phone Number strip (Copy if present, or quick Edit prompt if empty)
+                        Row(
                             modifier = Modifier
-                                .weight(1f)
-                                .testTag("record_strike_count_${individual.id}")
-                        )
-                        HeroKpiTile(
-                            label = when {
-                                isAr -> "النتيجة"
-                                isFr -> "Score"
-                                else -> "Total Score"
-                            },
-                            value = "${individual.totalScore}",
-                            accent = NeonSky,
-                            isDarkTheme = isDarkTheme,
-                            modifier = Modifier.weight(1.1f)
-                        )
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(if (isDarkTheme) Color(0x201E293B) else Color(0x90F1F5F9))
+                                .border(
+                                    1.dp,
+                                    accentCyan.copy(alpha = if (individual.phoneNumber.isNotBlank()) 0.38f else 0.2f),
+                                    RoundedCornerShape(12.dp)
+                                )
+                                .clickable {
+                                    HapticHelper.triggerActionHaptic(context, isHapticFeedbackEnabled)
+                                    if (individual.phoneNumber.isNotBlank()) {
+                                        clipboardManager.setText(AnnotatedString(individual.phoneNumber))
+                                    } else {
+                                        viewModel.openDataEntryForEdit(individual)
+                                    }
+                                }
+                                .padding(horizontal = 12.dp, vertical = 9.dp)
+                                .testTag("striker_detail_phone_row"),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Phone,
+                                    contentDescription = stringResource(R.string.phone_number),
+                                    tint = if (individual.phoneNumber.isNotBlank()) accentCyan else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Text(
+                                    text = if (individual.phoneNumber.isNotBlank()) {
+                                        individual.phoneNumber
+                                    } else when {
+                                        isAr -> "لا يوجد رقم هاتف — اضغط لإضافته"
+                                        isFr -> "Aucun numéro — appuyez pour ajouter"
+                                        else -> "No phone linked — tap to add"
+                                    },
+                                    fontSize = 12.5.sp,
+                                    fontWeight = if (individual.phoneNumber.isNotBlank()) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (individual.phoneNumber.isNotBlank()) {
+                                        MaterialTheme.colorScheme.onSurface
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            Icon(
+                                imageVector = if (individual.phoneNumber.isNotBlank()) Icons.Default.ContentCopy else Icons.Default.Edit,
+                                contentDescription = null,
+                                tint = accentCyan,
+                                modifier = Modifier.size(15.dp)
+                            )
+                        }
+
+                        // 3-Column Primary KPI Telemetry Strip (BOOST, Strikes, Total Score)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            HeroKpiTile(
+                                label = if (isAr) "BOOST" else "BOOST",
+                                value = "${individual.boost}",
+                                accent = accentEmerald,
+                                isDarkTheme = isDarkTheme,
+                                modifier = Modifier.weight(1f)
+                            )
+                            HeroKpiTile(
+                                label = when {
+                                    isAr -> "الضربات"
+                                    isFr -> "Strikes"
+                                    else -> "Strikes"
+                                },
+                                value = "${individual.strikeCount}",
+                                accent = accentAmber,
+                                isDarkTheme = isDarkTheme,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("record_strike_count_${individual.id}")
+                            )
+                            HeroKpiTile(
+                                label = when {
+                                    isAr -> "النتيجة"
+                                    isFr -> "Score"
+                                    else -> "Total Score"
+                                },
+                                value = "${individual.totalScore}",
+                                accent = NeonSky,
+                                isDarkTheme = isDarkTheme,
+                                modifier = Modifier.weight(1.1f)
+                            )
+                        }
                     }
                 }
             }
@@ -1188,7 +1222,7 @@ fun StrikerDetailScreen(
                 }
             }
 
-            // 6. SECTION 3: Geospatial Footprint & Mapped Locations (Strictly Read-Only Map & Inspection)
+            // 6. SECTION 3: Geospatial Footprint & Mapped Locations (Fixed-Map Split View)
             if (selectedSection == StrikerDetailTab.LOCATIONS) {
                 val firstEventFallback = remember(pinnedLocationEvents) {
                     pinnedLocationEvents.firstOrNull { it.isFirstStrike }
@@ -1216,18 +1250,51 @@ fun StrikerDetailScreen(
                 }
                 var readonlyMapRef by remember { mutableStateOf<MapLibreMap?>(null) }
 
+                val focusedIdx = remember(allMappedPoints, focusedLocationKey) {
+                    val idx = allMappedPoints.indexOfFirst { it.key == focusedLocationKey }
+                    if (idx >= 0) idx else 0
+                }
+                val focusedPoint = allMappedPoints.getOrNull(focusedIdx)
+                val focusPointAction: (MappedStrikePoint) -> Unit = { pt ->
+                    focusedLocationKey = pt.key
+                    readonlyMapRef?.let { map ->
+                        MapStyleHelper.animateCameraTo(
+                            map,
+                            pt.lat,
+                            pt.lng,
+                            zoom = 15.0,
+                            durationMs = 520
+                        )
+                    }
+                }
+
+                // Split-View Card sizing: keeps the map pinned at top while bottom list scrolls independently
+                val splitCardHeight = (availableViewportHeight - 190.dp).coerceAtLeast(420.dp)
+                val splitMapHeight = (splitCardHeight * 0.42f).coerceIn(195.dp, 245.dp)
+
                 LiquidGlassCard(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .then(
+                            if (allMappedPoints.isNotEmpty()) {
+                                Modifier.height(splitCardHeight)
+                            } else {
+                                Modifier
+                            }
+                        )
                         .testTag("person_first_strike_location_panel_${individual.id}"),
                     shape = RoundedCornerShape(20.dp),
                     darkTheme = isDarkTheme
                 ) {
                     Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                        modifier = if (allMappedPoints.isNotEmpty()) {
+                            Modifier.fillMaxSize()
+                        } else {
+                            Modifier.fillMaxWidth()
+                        },
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        // Read-Only Header (NO Edit button allowed on Geospatial Locations)
+                        // Read-Only Header (Pinned)
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
@@ -1301,12 +1368,13 @@ fun StrikerDetailScreen(
                             }
                         }
 
-                        // Embedded Read-Only Live Map Preview
+                        // Pinned Read-Only Live Map Preview (NEVER scrolls out of view)
                         if (allMappedPoints.isNotEmpty()) {
                             ReadOnlyPersonLocationsMap(
                                 individualId = individual.id,
                                 points = allMappedPoints,
                                 focusedPointKey = focusedLocationKey,
+                                mapHeight = splitMapHeight,
                                 isDarkTheme = isDarkTheme,
                                 isAr = isAr,
                                 isFr = isFr,
@@ -1314,194 +1382,292 @@ fun StrikerDetailScreen(
                                 accentViolet = accentViolet,
                                 routineMagenta = routineMagenta,
                                 onMapReady = { map -> readonlyMapRef = map },
-                                onSelectPoint = { pt ->
-                                    focusedLocationKey = pt.key
-                                    readonlyMapRef?.let { map ->
-                                        MapStyleHelper.animateCameraTo(
-                                            map,
-                                            pt.lat,
-                                            pt.lng,
-                                            zoom = 15.0,
-                                            durationMs = 520
-                                        )
-                                    }
-                                }
+                                onSelectPoint = focusPointAction
                             )
-                        }
 
-                        // Primary First-Strike Pin Summary (Read-Only)
-                        LiquidGlassInnerPanel(
-                            modifier = Modifier.fillMaxWidth(),
-                            darkTheme = isDarkTheme
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable(enabled = hasFirstLoc && primaryLat != null && primaryLng != null) {
-                                        if (primaryLat != null && primaryLng != null) {
-                                            focusedLocationKey = "ind_${individual.id}"
-                                            readonlyMapRef?.let { map ->
-                                                MapStyleHelper.animateCameraTo(
-                                                    map,
-                                                    primaryLat,
-                                                    primaryLng,
-                                                    zoom = 15.0,
-                                                    durationMs = 520
+                            // Active Point Quick-Step Bar (Prev / Next without leaving map)
+                            if (focusedPoint != null) {
+                                val activeColor = if (focusedPoint.isFirstStrike) NeonAmber else routineMagenta
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(activeColor.copy(alpha = if (isDarkTheme) 0.14f else 0.09f))
+                                        .border(1.dp, activeColor.copy(alpha = 0.42f), RoundedCornerShape(12.dp))
+                                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(7.dp),
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(9.dp)
+                                                .clip(CircleShape)
+                                                .background(activeColor)
+                                        )
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = focusedPoint.placeName.ifBlank {
+                                                    String.format(Locale.US, "%.4f, %.4f", focusedPoint.lat, focusedPoint.lng)
+                                                },
+                                                fontSize = 12.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                fontFamily = PlusJakartaSans,
+                                                color = MaterialTheme.colorScheme.onSurface,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            Text(
+                                                text = "${focusedIdx + 1}/${allMappedPoints.size} • ${if (focusedPoint.isFirstStrike) "First Strike" else if (isAr) "روتيني" else "Routine"}",
+                                                fontSize = 10.sp,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                maxLines = 1
+                                            )
+                                        }
+                                    }
+
+                                    if (allMappedPoints.size > 1) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                        ) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(34.dp)
+                                                    .clip(CircleShape)
+                                                    .background(if (isDarkTheme) Color(0x28FFFFFF) else Color(0xFFE2E8F0))
+                                                    .clickable {
+                                                        HapticHelper.triggerActionHaptic(context, isHapticFeedbackEnabled)
+                                                        val prevIdx = (focusedIdx - 1 + allMappedPoints.size) % allMappedPoints.size
+                                                        focusPointAction(allMappedPoints[prevIdx])
+                                                    }
+                                                    .testTag("geospatial_prev_point_btn"),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
+                                                    contentDescription = if (isAr) "السابق" else "Previous",
+                                                    tint = MaterialTheme.colorScheme.onSurface,
+                                                    modifier = Modifier.size(18.dp)
+                                                )
+                                            }
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(34.dp)
+                                                    .clip(CircleShape)
+                                                    .background(if (isDarkTheme) Color(0x28FFFFFF) else Color(0xFFE2E8F0))
+                                                    .clickable {
+                                                        HapticHelper.triggerActionHaptic(context, isHapticFeedbackEnabled)
+                                                        val nextIdx = (focusedIdx + 1) % allMappedPoints.size
+                                                        focusPointAction(allMappedPoints[nextIdx])
+                                                    }
+                                                    .testTag("geospatial_next_point_btn"),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                                    contentDescription = if (isAr) "التالي" else "Next",
+                                                    tint = MaterialTheme.colorScheme.onSurface,
+                                                    modifier = Modifier.size(18.dp)
                                                 )
                                             }
                                         }
-                                    },
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp)
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(36.dp)
-                                        .clip(CircleShape)
-                                        .background(
-                                            (if (hasFirstLoc) accentAmber else accentCyan).copy(alpha = 0.16f)
-                                        ),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.MyLocation,
-                                        contentDescription = null,
-                                        tint = if (hasFirstLoc) accentAmber else accentCyan,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                }
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = when {
-                                            isAr -> "موقع الضربة الأولى (الأساسي)"
-                                            isFr -> "Premier strike (Principal)"
-                                            else -> "Primary First-Strike Location"
-                                        },
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = accentCyan
-                                    )
-                                    Text(
-                                        text = when {
-                                            hasFirstLoc -> {
-                                                val coords = String.format(Locale.US, "%.4f, %.4f", primaryLat, primaryLng)
-                                                primaryPlace.ifBlank { coords }
-                                            }
-                                            pinnedPlaceLabels.isNotEmpty() -> {
-                                                if (isAr) {
-                                                    "مواقع مسجلة (${pinnedLocationEvents.size}): ${pinnedPlaceLabels.joinToString(" • ")}"
-                                                } else {
-                                                    "Pinned strike locations (${pinnedLocationEvents.size}): ${pinnedPlaceLabels.joinToString(" • ")}"
-                                                }
-                                            }
-                                            else -> when {
-                                                isAr -> "لا توجد مواقع مسجلة — يمكن إضافة المواقع من تبويب الضربات"
-                                                isFr -> "Aucun lieu enregistré — ajoutez-en depuis l'onglet Strikes"
-                                                else -> "No locations pinned yet — log locations from the Strikes tab"
-                                            }
-                                        },
-                                        fontSize = 12.5.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = MaterialTheme.colorScheme.onSurface
-                                    )
-                                    if (hasFirstLoc && primaryLat != null && primaryLng != null && primaryPlace.isNotBlank()) {
-                                        Text(
-                                            text = String.format(Locale.US, "%.5f, %.5f", primaryLat, primaryLng),
-                                            fontSize = 10.5.sp,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
                                     }
                                 }
                             }
                         }
 
-                        // Read-Only List of All Pinned Event Locations (tap focuses map camera only — NO edit allowed)
-                        if (pinnedLocationEvents.isNotEmpty()) {
-                            Text(
-                                text = when {
-                                    isAr -> "جميع نقاط السترايك المسجلة (${pinnedLocationEvents.size}) • اضغط للتركيز على الخريطة"
-                                    isFr -> "Points enregistrés (${pinnedLocationEvents.size}) • Appuyez pour centrer"
-                                    else -> "Registered Strike Points (${pinnedLocationEvents.size}) • Tap to focus map"
-                                },
-                                fontSize = 11.5.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                pinnedLocationEvents.forEach { ev ->
-                                    val evKey = "ev_${ev.id}"
-                                    val isFocused = focusedLocationKey == evKey
-                                    val pinColor = if (ev.isFirstStrike) NeonAmber else routineMagenta
-                                    val coordsLabel = String.format(Locale.US, "%.4f, %.4f", ev.lat, ev.lng)
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .testTag("readonly_location_item_${ev.id}")
-                                            .clip(RoundedCornerShape(12.dp))
-                                            .background(
-                                                if (isFocused) pinColor.copy(alpha = if (isDarkTheme) 0.16f else 0.10f)
-                                                else if (isDarkTheme) Color(0x1C1E293B) else Color(0xFFF1F5F9)
-                                            )
-                                            .border(
-                                                if (isFocused) 1.3.dp else 0.9.dp,
-                                                pinColor.copy(alpha = if (isFocused) 0.78f else 0.38f),
-                                                RoundedCornerShape(12.dp)
-                                            )
-                                            .clickable {
-                                                val lat = ev.lat
-                                                val lng = ev.lng
-                                                if (lat != null && lng != null) {
-                                                    focusedLocationKey = evKey
-                                                    readonlyMapRef?.let { map ->
-                                                        MapStyleHelper.animateCameraTo(
-                                                            map,
-                                                            lat,
-                                                            lng,
-                                                            zoom = 15.0,
-                                                            durationMs = 520
-                                                        )
-                                                    }
+                        // Independent Scrollable Bottom List of Locations
+                        Column(
+                            modifier = if (allMappedPoints.isNotEmpty()) {
+                                Modifier
+                                    .fillMaxWidth()
+                                    .weight(1f)
+                                    .verticalScroll(rememberScrollState())
+                                    .testTag("geospatial_locations_scroll_list")
+                            } else {
+                                Modifier.fillMaxWidth()
+                            },
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            // Primary First-Strike Pin Summary (Read-Only)
+                            LiquidGlassInnerPanel(
+                                modifier = Modifier.fillMaxWidth(),
+                                darkTheme = isDarkTheme
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable(enabled = hasFirstLoc && primaryLat != null && primaryLng != null) {
+                                            if (primaryLat != null && primaryLng != null) {
+                                                focusedLocationKey = "ind_${individual.id}"
+                                                readonlyMapRef?.let { map ->
+                                                    MapStyleHelper.animateCameraTo(
+                                                        map,
+                                                        primaryLat,
+                                                        primaryLng,
+                                                        zoom = 15.0,
+                                                        durationMs = 520
+                                                    )
                                                 }
                                             }
-                                            .padding(horizontal = 10.dp, vertical = 8.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.SpaceBetween
+                                        },
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(36.dp)
+                                            .clip(CircleShape)
+                                            .background(
+                                                (if (hasFirstLoc) accentAmber else accentCyan).copy(alpha = 0.16f)
+                                            ),
+                                        contentAlignment = Alignment.Center
                                     ) {
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                            modifier = Modifier.weight(1f)
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Default.LocationOn,
-                                                contentDescription = null,
-                                                tint = pinColor,
-                                                modifier = Modifier.size(16.dp)
-                                            )
-                                            Column(modifier = Modifier.weight(1f)) {
-                                                Text(
-                                                    text = ev.placeName.ifBlank { coordsLabel },
-                                                    fontSize = 12.sp,
-                                                    fontWeight = FontWeight.Bold,
-                                                    color = MaterialTheme.colorScheme.onSurface,
-                                                    maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis
-                                                )
-                                                Text(
-                                                    text = "${if (ev.isFirstStrike) "First Strike" else if (isAr) "روتيني" else "Routine"} • +${ev.count} • ${ev.date} • $coordsLabel",
-                                                    fontSize = 10.sp,
-                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                    maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis
-                                                )
-                                            }
-                                        }
                                         Icon(
                                             imageVector = Icons.Default.MyLocation,
-                                            contentDescription = if (isAr) "تركيز على الخريطة" else "Focus on map",
-                                            tint = if (isFocused) pinColor else accentCyan,
-                                            modifier = Modifier.size(16.dp)
+                                            contentDescription = null,
+                                            tint = if (hasFirstLoc) accentAmber else accentCyan,
+                                            modifier = Modifier.size(18.dp)
                                         )
+                                    }
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = when {
+                                                isAr -> "موقع الضربة الأولى (الأساسي)"
+                                                isFr -> "Premier strike (Principal)"
+                                                else -> "Primary First-Strike Location"
+                                            },
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = accentCyan
+                                        )
+                                        Text(
+                                            text = when {
+                                                hasFirstLoc -> {
+                                                    val coords = String.format(Locale.US, "%.4f, %.4f", primaryLat, primaryLng)
+                                                    primaryPlace.ifBlank { coords }
+                                                }
+                                                pinnedPlaceLabels.isNotEmpty() -> {
+                                                    if (isAr) {
+                                                        "مواقع مسجلة (${pinnedLocationEvents.size}): ${pinnedPlaceLabels.joinToString(" • ")}"
+                                                    } else {
+                                                        "Pinned strike locations (${pinnedLocationEvents.size}): ${pinnedPlaceLabels.joinToString(" • ")}"
+                                                    }
+                                                }
+                                                else -> when {
+                                                    isAr -> "لا توجد مواقع مسجلة — يمكن إضافة المواقع من سجل الضربات"
+                                                    isFr -> "Aucun lieu enregistré — ajoutez-en depuis le journal des strikes"
+                                                    else -> "No locations pinned yet — log locations from Strikes Log"
+                                                }
+                                            },
+                                            fontSize = 12.5.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = MaterialTheme.colorScheme.onSurface
+                                        )
+                                        if (hasFirstLoc && primaryLat != null && primaryLng != null && primaryPlace.isNotBlank()) {
+                                            Text(
+                                                text = String.format(Locale.US, "%.5f, %.5f", primaryLat, primaryLng),
+                                                fontSize = 10.5.sp,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+
+                            // Read-Only List of All Pinned Event Locations (tap focuses pinned map directly above)
+                            if (pinnedLocationEvents.isNotEmpty()) {
+                                Text(
+                                    text = when {
+                                        isAr -> "جميع نقاط السترايك المسجلة (${pinnedLocationEvents.size}) • اضغط للتركيز على الخريطة أعلاه"
+                                        isFr -> "Points enregistrés (${pinnedLocationEvents.size}) • Appuyez pour centrer"
+                                        else -> "Registered Strike Points (${pinnedLocationEvents.size}) • Tap to focus map above"
+                                    },
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    pinnedLocationEvents.forEach { ev ->
+                                        val evKey = "ev_${ev.id}"
+                                        val isFocused = focusedLocationKey == evKey
+                                        val pinColor = if (ev.isFirstStrike) NeonAmber else routineMagenta
+                                        val coordsLabel = String.format(Locale.US, "%.4f, %.4f", ev.lat, ev.lng)
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .testTag("readonly_location_item_${ev.id}")
+                                                .clip(RoundedCornerShape(12.dp))
+                                                .background(
+                                                    if (isFocused) pinColor.copy(alpha = if (isDarkTheme) 0.16f else 0.10f)
+                                                    else if (isDarkTheme) Color(0x1C1E293B) else Color(0xFFF1F5F9)
+                                                )
+                                                .border(
+                                                    if (isFocused) 1.3.dp else 0.9.dp,
+                                                    pinColor.copy(alpha = if (isFocused) 0.78f else 0.38f),
+                                                    RoundedCornerShape(12.dp)
+                                                )
+                                                .clickable {
+                                                    val lat = ev.lat
+                                                    val lng = ev.lng
+                                                    if (lat != null && lng != null) {
+                                                        focusedLocationKey = evKey
+                                                        readonlyMapRef?.let { map ->
+                                                            MapStyleHelper.animateCameraTo(
+                                                                map,
+                                                                lat,
+                                                                lng,
+                                                                zoom = 15.0,
+                                                                durationMs = 520
+                                                            )
+                                                        }
+                                                    }
+                                                }
+                                                .padding(horizontal = 10.dp, vertical = 8.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.SpaceBetween
+                                        ) {
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                                modifier = Modifier.weight(1f)
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Default.LocationOn,
+                                                    contentDescription = null,
+                                                    tint = pinColor,
+                                                    modifier = Modifier.size(16.dp)
+                                                )
+                                                Column(modifier = Modifier.weight(1f)) {
+                                                    Text(
+                                                        text = ev.placeName.ifBlank { coordsLabel },
+                                                        fontSize = 12.sp,
+                                                        fontWeight = FontWeight.Bold,
+                                                        color = MaterialTheme.colorScheme.onSurface,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis
+                                                    )
+                                                    Text(
+                                                        text = "${if (ev.isFirstStrike) "First Strike" else if (isAr) "روتيني" else "Routine"} • +${ev.count} • ${ev.date} • $coordsLabel",
+                                                        fontSize = 10.sp,
+                                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis
+                                                    )
+                                                }
+                                            }
+                                            Icon(
+                                                imageVector = Icons.Default.MyLocation,
+                                                contentDescription = if (isAr) "تركيز على الخريطة" else "Focus on map",
+                                                tint = if (isFocused) pinColor else accentCyan,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -2120,6 +2286,7 @@ private fun ReadOnlyPersonLocationsMap(
     individualId: Long,
     points: List<MappedStrikePoint>,
     focusedPointKey: String?,
+    mapHeight: Dp = 240.dp,
     isDarkTheme: Boolean,
     isAr: Boolean,
     isFr: Boolean,
@@ -2144,7 +2311,7 @@ private fun ReadOnlyPersonLocationsMap(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(255.dp)
+            .height(mapHeight)
             .onSizeChanged { mapSizePx = it }
             .clip(RoundedCornerShape(18.dp))
             .border(1.1.dp, accentCyan.copy(alpha = 0.45f), RoundedCornerShape(18.dp))

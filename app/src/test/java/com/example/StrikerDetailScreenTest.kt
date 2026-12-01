@@ -219,21 +219,30 @@ class StrikerDetailScreenTest {
         }
         composeRule.onNodeWithTag("person_yearly_strikes_panel_$personId").performScrollTo().assertIsDisplayed()
 
-        // Locations tab shows read-only map & mapped places with zero edit buttons
+        // Locations tab shows Fixed-Map Split View: pinned map above independently scrollable locations list
         composeRule.onNodeWithTag("detail_section_tab_locations").performScrollTo().performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("person_first_strike_location_panel_$personId").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("badge_geospatial_view_only_$personId").assertIsDisplayed()
-        composeRule.onNodeWithTag("geospatial_readonly_map_$personId").performScrollTo().assertIsDisplayed()
+        val fixedMapBounds = composeRule.onNodeWithTag("geospatial_readonly_map_$personId").performScrollTo().assertIsDisplayed().getBoundsInRoot()
+        val scrollListBounds = composeRule.onNodeWithTag("geospatial_locations_scroll_list").assertIsDisplayed().getBoundsInRoot()
+        assertTrue(
+            "Fixed map ($fixedMapBounds) must sit above independently scrollable locations list ($scrollListBounds)",
+            fixedMapBounds.bottom < scrollListBounds.top
+        )
         assertEquals(0, composeRule.onAllNodesWithTag("btn_edit_person_location_$personId").fetchSemanticsNodes().size)
         composeRule.onNode(
             hasTestTag("person_first_strike_location_panel_$personId") and
                 hasAnyDescendant(hasText("Algiers Center", substring = true)),
             useUnmergedTree = true
         ).assertIsDisplayed()
-        // Clicking saved location item on Geospatial Locations only focuses map (must NOT open edit dialog)
+        // Prev/Next quick-step buttons cycle between mapped points without scrolling
+        composeRule.onNodeWithTag("geospatial_next_point_btn").assertIsDisplayed().performClick()
+        composeRule.onNodeWithTag("geospatial_prev_point_btn").assertIsDisplayed().performClick()
+        // Clicking saved location item on Geospatial Locations only focuses map (must NOT open edit dialog) and keeps map visible
         composeRule.onNodeWithTag("readonly_location_item_${mappedEvent.id}").performScrollTo().performClick()
         composeRule.waitForIdle()
+        composeRule.onNodeWithTag("geospatial_readonly_map_$personId").assertIsDisplayed()
         assertEquals(0, composeRule.onAllNodesWithTag("first_strike_picker_dialog").fetchSemanticsNodes().size)
         assertEquals(0, composeRule.onAllNodesWithTag("person_specs_panel_$personId").fetchSemanticsNodes().size)
 
