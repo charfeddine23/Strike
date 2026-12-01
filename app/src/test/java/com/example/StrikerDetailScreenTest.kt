@@ -149,7 +149,7 @@ class StrikerDetailScreenTest {
 
         // Default opens Specs & Ratings
         composeRule.onNodeWithTag("person_specs_panel_$personId").performScrollTo().assertIsDisplayed()
-        assertEquals(0, composeRule.onAllNodesWithTag("person_multi_strike_panel_$personId").fetchSemanticsNodes().size)
+        assertEquals(0, composeRule.onAllNodesWithTag("btn_open_strikes_log_$personId").fetchSemanticsNodes().size)
 
         // Strikes tab shows executive historical yearly ledger & confirmation before +/- adjust
         composeRule.onNodeWithTag("detail_section_tab_strikes").performClick()
@@ -174,13 +174,22 @@ class StrikerDetailScreenTest {
         composeRule.onNodeWithTag("btn_cancel_hist_adjust").performClick()
         composeRule.waitForIdle()
         assertEquals(5, runBlocking(Dispatchers.IO) { repo.getHistoricalStrikesByYear(personId).toMap()[2024] })
-        composeRule.onNodeWithTag("person_multi_strike_panel_$personId").performScrollTo().assertIsDisplayed()
-        composeRule.onNode(
-            hasTestTag("person_multi_strike_panel_$personId") and
-                hasAnyDescendant(hasText("Tactical field note", substring = true)),
-            useUnmergedTree = true
-        ).assertIsDisplayed()
+
+        // Strikes Log & Events appears as a button and does NOT contain Add Strikes
+        assertEquals(0, composeRule.onAllNodesWithTag("btn_add_multi_strike_$personId").fetchSemanticsNodes().size)
         assertEquals(0, composeRule.onAllNodesWithTag("person_specs_panel_$personId").fetchSemanticsNodes().size)
+        composeRule.onNodeWithTag("btn_open_strikes_log_$personId").performScrollTo().assertIsDisplayed().performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000L) {
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+            composeRule.onAllNodesWithTag("strikes_log_screen").fetchSemanticsNodes().isNotEmpty()
+        }
+
+        // Dedicated Strikes Log & Events page displays logs, has NO Add Strikes button, and opens location editor
+        composeRule.onNodeWithTag("strikes_log_screen").assertIsDisplayed()
+        assertEquals(0, composeRule.onAllNodesWithTag("btn_add_multi_strike_$personId").fetchSemanticsNodes().size)
+        assertEquals(0, composeRule.onAllNodesWithText("Add Strikes", substring = true).fetchSemanticsNodes().size)
+        assertEquals(0, composeRule.onAllNodesWithText("إضافة سترايكات", substring = true).fetchSemanticsNodes().size)
+        composeRule.onNodeWithText("Tactical field note", substring = true).assertIsDisplayed()
 
         // Verify Strikes Log location editor opens on exact coordinates with expanded map frame
         val mappedEvent = runBlocking(Dispatchers.IO) {
@@ -201,6 +210,14 @@ class StrikerDetailScreenTest {
         composeRule.onNodeWithText("36.7610, 3.0510", substring = true).assertIsDisplayed()
         composeRule.onNodeWithTag("picker_close_btn").performClick()
         composeRule.waitForIdle()
+
+        // Back from Strikes Log returns cleanly to StrikerDetailScreen on Strikes tab
+        composeRule.onNodeWithTag("strikes_log_back_btn").performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000L) {
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+            composeRule.onAllNodesWithTag("striker_detail_screen").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("person_yearly_strikes_panel_$personId").performScrollTo().assertIsDisplayed()
 
         // Locations tab shows read-only map & mapped places with zero edit buttons
         composeRule.onNodeWithTag("detail_section_tab_locations").performScrollTo().performClick()
@@ -300,9 +317,14 @@ class StrikerDetailScreenTest {
             composeRule.onAllNodesWithText("منير المحدث").fetchSemanticsNodes().isNotEmpty()
         }
 
-        // Switch to Strikes tab and delete strike event directly from StrikerDetailScreen timeline
+        // Switch to Strikes tab, open dedicated Strikes Log page, and delete strike event
         composeRule.onNodeWithTag("detail_section_tab_strikes").performScrollTo().performClick()
         composeRule.waitForIdle()
+        composeRule.onNodeWithTag("btn_open_strikes_log_$personId").performScrollTo().performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000L) {
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+            composeRule.onAllNodesWithTag("strikes_log_screen").fetchSemanticsNodes().isNotEmpty()
+        }
         composeRule.onNodeWithTag("btn_delete_strike_event_$eventId").performScrollTo().performClick()
         composeRule.waitUntil(timeoutMillis = 5_000L) {
             Shadows.shadowOf(Looper.getMainLooper()).idle()

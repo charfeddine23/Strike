@@ -145,6 +145,7 @@ import com.example.ui.screens.InventoryScreen
 import com.example.ui.screens.RoadmapScreen
 import com.example.ui.screens.StrikeScreen
 import com.example.ui.screens.StrikerDetailScreen
+import com.example.ui.screens.StrikesLogScreen
 import com.example.ui.screens.TasksScreen
 import com.example.ui.theme.AppThemeMode
 import com.example.ui.theme.CosmicDarkSurface
@@ -173,6 +174,7 @@ enum class AppScreen {
     HOME,
     DASHBOARD,
     STRIKER_DETAIL,
+    STRIKES_LOG,
     INVENTORY,
     STRIKE,
     COMPARISON,
@@ -460,14 +462,17 @@ fun LiquidGlassApp(
         }
     }
 
-    // Hardware/gesture BackHandler: return from Heatmap to HOME, from StrikerDetail back to origin, or from secondary screens to HOME
+    // Hardware/gesture BackHandler: return from Heatmap to HOME, from StrikesLog to StrikerDetail, from StrikerDetail back to origin, or from secondary screens to HOME
     BackHandler(enabled = showHeatmapEntry) {
         animateCurtainTo(1f)
+    }
+    BackHandler(enabled = !showHeatmapEntry && currentScreen == AppScreen.STRIKES_LOG) {
+        currentScreen = AppScreen.STRIKER_DETAIL
     }
     BackHandler(enabled = !showHeatmapEntry && currentScreen == AppScreen.STRIKER_DETAIL) {
         currentScreen = strikerDetailReturnScreen
     }
-    BackHandler(enabled = !showHeatmapEntry && currentScreen != AppScreen.HOME && currentScreen != AppScreen.STRIKER_DETAIL) {
+    BackHandler(enabled = !showHeatmapEntry && currentScreen != AppScreen.HOME && currentScreen != AppScreen.STRIKER_DETAIL && currentScreen != AppScreen.STRIKES_LOG) {
         currentScreen = AppScreen.HOME
     }
 
@@ -551,7 +556,7 @@ fun LiquidGlassApp(
                 )
             },
             bottomBar = {
-                if (currentScreen != AppScreen.STRIKER_DETAIL) {
+                if (currentScreen != AppScreen.STRIKER_DETAIL && currentScreen != AppScreen.STRIKES_LOG) {
                     LiquidGlassBottomBar(
                         currentScreen = currentScreen,
                         isDarkTheme = isDarkTheme,
@@ -659,6 +664,21 @@ fun LiquidGlassApp(
                             currentScreen = AppScreen.COMPARISON
                         },
                         initialTab = strikerDetailInitialTab,
+                        onNavigateToStrikesLog = { id ->
+                            selectedStrikerDetailId = id
+                            strikerDetailInitialTab = com.example.ui.screens.StrikerDetailTab.STRIKES
+                            currentScreen = AppScreen.STRIKES_LOG
+                        },
+                        onTabChanged = { tab ->
+                            strikerDetailInitialTab = tab
+                        },
+                        isDarkTheme = isDarkTheme
+                    )
+
+                    AppScreen.STRIKES_LOG -> StrikesLogScreen(
+                        individualId = selectedStrikerDetailId ?: 0L,
+                        viewModel = viewModel,
+                        onNavigateBack = { currentScreen = AppScreen.STRIKER_DETAIL },
                         isDarkTheme = isDarkTheme
                     )
 
@@ -943,6 +963,11 @@ fun LiquidGlassTopBar(
         AppScreen.HOME -> stringResource(R.string.nav_home)
         AppScreen.DASHBOARD -> stringResource(R.string.nav_dashboard)
         AppScreen.STRIKER_DETAIL -> stringResource(R.string.striker_profile_title)
+        AppScreen.STRIKES_LOG -> when (currentLang) {
+            "ar" -> "سجل السترايكات والتسجيلات"
+            "fr" -> "Journal des strikes"
+            else -> "Strikes Log & Events"
+        }
         AppScreen.INVENTORY -> stringResource(R.string.nav_inventory)
         AppScreen.STRIKE -> stringResource(R.string.nav_strike)
         AppScreen.COMPARISON -> stringResource(R.string.nav_compare)

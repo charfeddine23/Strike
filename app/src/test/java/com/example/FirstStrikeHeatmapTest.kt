@@ -1030,6 +1030,26 @@ class FirstStrikeHeatmapTest {
             )
         }
 
+        val unpinnedEventId = runBlocking(Dispatchers.IO) {
+            db.strikeEventDao().insertEvent(
+                StrikeEvent(
+                    individualId = personId,
+                    individualName = "نسيم الباهي",
+                    year = 2026,
+                    date = "2026-11-28",
+                    time = "19:30",
+                    count = 3,
+                    strikeType = "Routine",
+                    performanceValue = 225.0,
+                    timestamp = 1_795_890_000_000L
+                )
+            )
+            db.individualDao().update(
+                db.individualDao().getIndividualById(personId)!!.copy(strikeCount = 3)
+            )
+            db.strikeEventDao().getEventsForIndividualList(personId).first().id
+        }
+
         // App launches on Home directly; verify top bar icons are not wrapped in a pill container
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("top_bar_outer_container").assertIsDisplayed()
@@ -1040,7 +1060,7 @@ class FirstStrikeHeatmapTest {
         composeRule.onNodeWithTag("home_records_btn").performClick()
         composeRule.waitForIdle()
 
-        // Expand person record card -> open Multi-Strike dialog
+        // Open person profile -> Strikes tab -> Strikes Log & Events page (Add Strikes button removed)
         composeRule.waitUntil(timeoutMillis = 5_000L) {
             Shadows.shadowOf(Looper.getMainLooper()).idle()
             composeRule.onAllNodesWithTag("record_expand_btn_$personId").fetchSemanticsNodes().isNotEmpty()
@@ -1049,28 +1069,25 @@ class FirstStrikeHeatmapTest {
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("detail_section_tab_strikes").performClick()
         composeRule.waitForIdle()
-        composeRule.onNodeWithTag("person_multi_strike_panel_$personId").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithTag("btn_add_multi_strike_$personId").performScrollTo().performClick()
-        composeRule.waitForIdle()
-
-        // Pick Routine Strike category, increment default 2 -> 3, and pin map location
-        composeRule.onNodeWithTag("multi_strike_type_routine").performClick()
-        composeRule.onNodeWithTag("multi_strike_inc_btn").performClick()
-        composeRule.onNodeWithTag("btn_pick_multi_strike_location").performClick()
-        composeRule.waitForIdle()
-        composeRule.onNodeWithTag("first_strike_picker_dialog").assertIsDisplayed()
-        composeRule.onNodeWithTag("picker_confirm_btn").performClick()
+        assertEquals(0, composeRule.onAllNodesWithTag("btn_add_multi_strike_$personId").fetchSemanticsNodes().size)
+        composeRule.onNodeWithTag("btn_open_strikes_log_$personId").performScrollTo().assertIsDisplayed().performClick()
         composeRule.waitUntil(timeoutMillis = 5_000L) {
             Shadows.shadowOf(Looper.getMainLooper()).idle()
-            composeRule.onAllNodesWithTag("first_strike_picker_dialog").fetchSemanticsNodes().isEmpty()
+            composeRule.onAllNodesWithTag("strikes_log_screen").fetchSemanticsNodes().isNotEmpty()
         }
+        assertEquals(0, composeRule.onAllNodesWithTag("btn_add_multi_strike_$personId").fetchSemanticsNodes().size)
 
-        composeRule.onNodeWithTag("btn_confirm_multi_strike").performClick()
+        // Pin location as Routine Strike directly from StrikesLogScreen
+        composeRule.onNodeWithTag("btn_edit_person_strike_loc_$unpinnedEventId").performScrollTo().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("first_strike_picker_dialog").assertIsDisplayed()
+        composeRule.onNodeWithTag("picker_category_routine_strike").performClick()
+        composeRule.onNodeWithTag("picker_confirm_btn").performClick()
         composeRule.waitUntil(timeoutMillis = 5_000L) {
             Shadows.shadowOf(Looper.getMainLooper()).idle()
             val ind = runBlocking(Dispatchers.IO) { db.individualDao().getIndividualById(personId) }
             val currentEvents = runBlocking(Dispatchers.IO) { db.strikeEventDao().getEventsForIndividualList(personId) }
-            ind?.strikeCount == 3 && currentEvents.size >= 3
+            ind?.strikeCount == 3 && currentEvents.any { !it.isFirstStrike && it.hasLocation }
         }
 
         val events = runBlocking(Dispatchers.IO) { db.strikeEventDao().getEventsForIndividualList(personId) }
@@ -1210,9 +1227,14 @@ class FirstStrikeHeatmapTest {
 
         composeRule.onNodeWithTag("detail_section_tab_strikes").performScrollTo().performClick()
         composeRule.waitForIdle()
-        composeRule.onNodeWithTag("person_multi_strike_panel_$personId").performScrollTo()
+        composeRule.onNodeWithTag("btn_open_strikes_log_$personId").performScrollTo().performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000L) {
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+            composeRule.onAllNodesWithTag("strikes_log_screen").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("person_strike_event_row_$oldEventId").performScrollTo()
         composeRule.onNode(
-            hasTestTag("person_multi_strike_panel_$personId") and
+            hasTestTag("person_strike_event_row_$oldEventId") and
                 hasAnyDescendant(hasText("El Biar Summit", substring = true)),
             useUnmergedTree = true
         ).assertIsDisplayed()

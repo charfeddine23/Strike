@@ -28,18 +28,16 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.CompareArrows
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.AddLocationAlt
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.MyLocation
-import androidx.compose.material.icons.filled.Notes
 import androidx.compose.material.icons.filled.PersonOff
 import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material.icons.filled.Remove
@@ -98,8 +96,6 @@ import com.example.ui.components.GlassTypeBadge
 import com.example.ui.components.LiquidGlassCard
 import com.example.ui.components.LiquidGlassInnerPanel
 import com.example.ui.components.PersonHistoricalStrikesEditorDialog
-import com.example.ui.components.PersonMultiStrikeDialog
-import com.example.ui.components.StrikeEventLocationDialogHost
 import com.example.ui.components.StrikerStatusBadge
 import com.example.ui.map.HeatmapDisplayMode
 import com.example.ui.map.MapStyleHelper
@@ -138,13 +134,6 @@ enum class StrikerDetailTab {
     LOCATIONS
 }
 
-private enum class StrikeTimelineFilter {
-    ALL,
-    FIRST,
-    ROUTINE,
-    HISTORICAL
-}
-
 private data class PendingHistoricalAdjust(
     val year: Int,
     val currentCount: Int,
@@ -161,6 +150,8 @@ fun StrikerDetailScreen(
     onNavigateToCompare: (Long) -> Unit,
     modifier: Modifier = Modifier,
     initialTab: StrikerDetailTab = StrikerDetailTab.SPECS,
+    onNavigateToStrikesLog: (Long) -> Unit = {},
+    onTabChanged: (StrikerDetailTab) -> Unit = {},
     isDarkTheme: Boolean = LocalAppDarkTheme.current
 ) {
     BackHandler {
@@ -213,12 +204,9 @@ fun StrikerDetailScreen(
     }
 
     var selectedSection by remember(individualId, initialTab) { mutableStateOf(initialTab) }
-    var selectedTimelineFilter by remember(individualId) { mutableStateOf(StrikeTimelineFilter.ALL) }
 
     var showDeleteConfirmDialog by remember { mutableStateOf(false) }
     var showHistoricalEditDialog by remember { mutableStateOf(false) }
-    var showMultiStrikeDialog by remember { mutableStateOf(false) }
-    var strikeEventForLocationEdit by remember { mutableStateOf<StrikeEvent?>(null) }
     var pendingHistoricalAdjust by remember { mutableStateOf<PendingHistoricalAdjust?>(null) }
 
     if (individual == null) {
@@ -669,6 +657,7 @@ fun StrikerDetailScreen(
                             .clickable {
                                 HapticHelper.triggerActionHaptic(context, isHapticFeedbackEnabled)
                                 selectedSection = tab
+                                onTabChanged(tab)
                             }
                             .padding(horizontal = 8.dp, vertical = 10.dp),
                         contentAlignment = Alignment.Center
@@ -1065,220 +1054,135 @@ fun StrikerDetailScreen(
                     }
                 }
 
-                // 5B. Full Strikes & Activity Log + Multi-Strike Adder
+                // 5B. Strikes Log & Events Navigation Button Card (Opens Dedicated Page)
                 LiquidGlassCard(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .testTag("person_multi_strike_panel_${individual.id}"),
+                        .minimumInteractiveComponentSize()
+                        .clip(RoundedCornerShape(20.dp))
+                        .clickable {
+                            HapticHelper.triggerActionHaptic(context, isHapticFeedbackEnabled)
+                            onNavigateToStrikesLog(individual.id)
+                        }
+                        .testTag("btn_open_strikes_log_${individual.id}"),
                     shape = RoundedCornerShape(20.dp),
                     darkTheme = isDarkTheme
                 ) {
-                    Column(
+                    Row(
                         modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
+                        Box(
+                            modifier = Modifier
+                                .size(44.dp)
+                                .clip(RoundedCornerShape(13.dp))
+                                .background(
+                                    Brush.linearGradient(
+                                        listOf(
+                                            accentAmber.copy(alpha = 0.24f),
+                                            accentCyan.copy(alpha = 0.16f)
+                                        )
+                                    )
+                                )
+                                .border(1.dp, accentAmber.copy(alpha = 0.55f), RoundedCornerShape(13.dp)),
+                            contentAlignment = Alignment.Center
                         ) {
+                            Icon(
+                                imageVector = Icons.Default.Whatshot,
+                                contentDescription = null,
+                                tint = accentAmber,
+                                modifier = Modifier.size(21.dp)
+                            )
+                        }
+
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Text(
+                                text = when {
+                                    isAr -> "سجل السترايكات والتسجيلات"
+                                    isFr -> "Journal des strikes & activités"
+                                    else -> "Strikes Log & Events"
+                                },
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                fontFamily = PlusJakartaSans,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = when {
+                                    isAr -> "أولى: $firstStrikesCount • روتيني: $routineStrikesCount • تاريخي: $historicalStrikesCount"
+                                    isFr -> "Premier: $firstStrikesCount • Routinier: $routineStrikesCount • Hist.: $historicalStrikesCount"
+                                    else -> "First: $firstStrikesCount • Routine: $routineStrikesCount • Historical: $historicalStrikesCount"
+                                },
+                                fontSize = 11.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
                             Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                modifier = Modifier.weight(1f)
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Box(
                                     modifier = Modifier
-                                        .size(34.dp)
-                                        .clip(RoundedCornerShape(10.dp))
-                                        .background(accentAmber.copy(alpha = 0.18f))
-                                        .border(1.dp, accentAmber.copy(alpha = 0.5f), RoundedCornerShape(10.dp)),
-                                    contentAlignment = Alignment.Center
+                                        .clip(RoundedCornerShape(7.dp))
+                                        .background(accentCyan.copy(alpha = if (isDarkTheme) 0.16f else 0.12f))
+                                        .border(0.8.dp, accentCyan.copy(alpha = 0.4f), RoundedCornerShape(7.dp))
+                                        .padding(horizontal = 7.dp, vertical = 2.dp)
                                 ) {
-                                    Icon(
-                                        imageVector = Icons.Default.Whatshot,
-                                        contentDescription = null,
-                                        tint = accentAmber,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                }
-                                Column {
                                     Text(
                                         text = when {
-                                            isAr -> "سجل السترايكات والتسجيلات"
-                                            isFr -> "Journal des strikes & activités"
-                                            else -> "Strikes Log & Events"
+                                            isAr -> "${personStrikeEvents.size} تسجيل"
+                                            isFr -> "${personStrikeEvents.size} événements"
+                                            else -> "${personStrikeEvents.size} events"
                                         },
-                                        fontSize = 13.5.sp,
-                                        fontWeight = FontWeight.ExtraBold,
-                                        fontFamily = PlusJakartaSans,
-                                        color = MaterialTheme.colorScheme.onSurface
-                                    )
-                                    Text(
-                                        text = when {
-                                            isAr -> "أولى: $firstStrikesCount • روتيني: $routineStrikesCount • تاريخي: $historicalStrikesCount"
-                                            isFr -> "Premier: $firstStrikesCount • Routinier: $routineStrikesCount • Hist.: $historicalStrikesCount"
-                                            else -> "First: $firstStrikesCount • Routine: $routineStrikesCount • Historical: $historicalStrikesCount"
-                                        },
-                                        fontSize = 10.5.sp,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = accentCyan
                                     )
                                 }
-                            }
-
-                            Box(
-                                modifier = Modifier
-                                    .minimumInteractiveComponentSize()
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(
-                                        Brush.linearGradient(
-                                            listOf(
-                                                NeonAmber.copy(alpha = 0.24f),
-                                                routineMagenta.copy(alpha = 0.22f)
-                                            )
-                                        )
-                                    )
-                                    .border(1.dp, NeonAmber.copy(alpha = 0.65f), RoundedCornerShape(12.dp))
-                                    .clickable {
-                                        HapticHelper.triggerActionHaptic(context, isHapticFeedbackEnabled)
-                                        showMultiStrikeDialog = true
-                                    }
-                                    .padding(horizontal = 12.dp, vertical = 8.dp)
-                                    .testTag("btn_add_multi_strike_${individual.id}"),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(7.dp))
+                                        .background(accentEmerald.copy(alpha = if (isDarkTheme) 0.16f else 0.12f))
+                                        .border(0.8.dp, accentEmerald.copy(alpha = 0.4f), RoundedCornerShape(7.dp))
+                                        .padding(horizontal = 7.dp, vertical = 2.dp)
                                 ) {
-                                    Icon(
-                                        imageVector = Icons.Default.Add,
-                                        contentDescription = null,
-                                        tint = NeonAmber,
-                                        modifier = Modifier.size(15.dp)
-                                    )
                                     Text(
                                         text = when {
-                                            isAr -> "إضافة سترايكات"
-                                            isFr -> "Ajouter"
-                                            else -> "Add Strikes"
+                                            isAr -> "${pinnedLocationEvents.size} مواقع"
+                                            isFr -> "${pinnedLocationEvents.size} lieux"
+                                            else -> "${pinnedLocationEvents.size} pinned"
                                         },
-                                        fontSize = 11.5.sp,
-                                        fontWeight = FontWeight.ExtraBold,
-                                        color = if (isDarkTheme) Color.White else DayTextPrimary
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = accentEmerald
                                     )
                                 }
                             }
                         }
 
-                        // Filter chips for timeline
-                        if (personStrikeEvents.isNotEmpty()) {
-                            FlowRow(
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                verticalArrangement = Arrangement.spacedBy(6.dp),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                val timelineFilters = listOf(
-                                    StrikeTimelineFilter.ALL to when {
-                                        isAr -> "الكل (${personStrikeEvents.size})"
-                                        isFr -> "Tous (${personStrikeEvents.size})"
-                                        else -> "All (${personStrikeEvents.size})"
-                                    },
-                                    StrikeTimelineFilter.FIRST to "First Strike",
-                                    StrikeTimelineFilter.ROUTINE to when {
-                                        isAr -> "روتيني"
-                                        isFr -> "Routinier"
-                                        else -> "Routine"
-                                    },
-                                    StrikeTimelineFilter.HISTORICAL to when {
-                                        isAr -> "تاريخي"
-                                        isFr -> "Historique"
-                                        else -> "Historical"
-                                    }
-                                )
-                                timelineFilters.forEach { (flt, fltLabel) ->
-                                    val selected = selectedTimelineFilter == flt
-                                    val fltColor = when (flt) {
-                                        StrikeTimelineFilter.ALL -> accentCyan
-                                        StrikeTimelineFilter.FIRST -> NeonAmber
-                                        StrikeTimelineFilter.ROUTINE -> routineMagenta
-                                        StrikeTimelineFilter.HISTORICAL -> accentEmerald
-                                    }
-                                    Box(
-                                        modifier = Modifier
-                                            .clip(RoundedCornerShape(9.dp))
-                                            .background(
-                                                if (selected) fltColor.copy(alpha = 0.2f)
-                                                else if (isDarkTheme) Color(0x16FFFFFF) else Color(0xFFE2E8F0)
-                                            )
-                                            .border(
-                                                0.9.dp,
-                                                if (selected) fltColor else Color.Transparent,
-                                                RoundedCornerShape(9.dp)
-                                            )
-                                            .clickable { selectedTimelineFilter = flt }
-                                            .padding(horizontal = 10.dp, vertical = 5.dp),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Text(
-                                            text = fltLabel,
-                                            fontSize = 10.5.sp,
-                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                            color = if (selected) fltColor else MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
-                                }
-                            }
-                        }
-
-                        val filteredEvents = remember(personStrikeEvents, selectedTimelineFilter) {
-                            when (selectedTimelineFilter) {
-                                StrikeTimelineFilter.ALL -> personStrikeEvents.sortedWith(
-                                    compareByDescending<StrikeEvent> { it.hasLocation }
-                                        .thenByDescending { it.timestamp }
-                                        .thenByDescending { it.id }
-                                )
-                                StrikeTimelineFilter.FIRST -> personStrikeEvents.filter { it.isFirstStrike }
-                                StrikeTimelineFilter.ROUTINE -> personStrikeEvents.filter {
-                                    !it.isFirstStrike && !IndividualRepository.isHistoricalStrikeType(it.strikeType)
-                                }
-                                StrikeTimelineFilter.HISTORICAL -> personStrikeEvents.filter {
-                                    IndividualRepository.isHistoricalStrikeType(it.strikeType)
-                                }
-                            }
-                        }
-                        val visibleEvents = filteredEvents
-
-                        if (filteredEvents.isEmpty()) {
-                            Text(
-                                text = when {
-                                    isAr -> "لا توجد تسجيلات سترايك مطابقة بعد — اضغط «إضافة سترايكات» للبدء."
-                                    isFr -> "Aucun strike enregistré pour ce filtre."
-                                    else -> "No strike events logged yet — tap Add Strikes to begin."
+                        Box(
+                            modifier = Modifier
+                                .size(34.dp)
+                                .clip(CircleShape)
+                                .background(accentCyan.copy(alpha = if (isDarkTheme) 0.18f else 0.12f))
+                                .border(1.dp, accentCyan.copy(alpha = 0.45f), CircleShape),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                contentDescription = when {
+                                    isAr -> "فتح سجل السترايكات"
+                                    isFr -> "Ouvrir le journal"
+                                    else -> "Open Strikes Log"
                                 },
-                                fontSize = 12.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                tint = accentCyan,
+                                modifier = Modifier.size(20.dp)
                             )
-                        } else {
-                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                visibleEvents.forEach { ev ->
-                                    StrikeDetailEventRow(
-                                        event = ev,
-                                        isDarkTheme = isDarkTheme,
-                                        isAr = isAr,
-                                        isFr = isFr,
-                                        accentCyan = accentCyan,
-                                        accentEmerald = accentEmerald,
-                                        accentRose = accentRose,
-                                        routineMagenta = routineMagenta,
-                                        onEditLocation = { strikeEventForLocationEdit = ev },
-                                        onDeleteEvent = {
-                                            HapticHelper.triggerActionHaptic(context, isHapticFeedbackEnabled)
-                                            viewModel.deleteStrikeEvent(ev)
-                                        }
-                                    )
-                                }
-                            }
                         }
                     }
                 }
@@ -1655,59 +1559,6 @@ fun StrikerDetailScreen(
         )
     }
 
-    if (showMultiStrikeDialog) {
-        PersonMultiStrikeDialog(
-            individual = individual,
-            personStrikeEvents = personStrikeEvents,
-            currentLang = currentLang,
-            isDarkTheme = isDarkTheme,
-            isHapticEnabled = isHapticFeedbackEnabled,
-            onDismiss = { showMultiStrikeDialog = false },
-            onConfirmAdd = { count, isFirstStrike, lat, lng, placeName ->
-                viewModel.recordStrikesWithLocation(
-                    id = individual.id,
-                    delta = count,
-                    isFirstStrike = isFirstStrike,
-                    lat = lat,
-                    lng = lng,
-                    placeName = placeName
-                )
-                showMultiStrikeDialog = false
-            }
-        )
-    }
-
-    strikeEventForLocationEdit?.let { targetEvent ->
-        StrikeEventLocationDialogHost(
-            targetEvent = targetEvent,
-            ownerPerson = individual,
-            personStrikeEvents = personStrikeEvents,
-            currentLang = currentLang,
-            isDarkTheme = isDarkTheme,
-            onConfirm = { lat, lng, place, isFirstStrike ->
-                viewModel.updateStrikeEventLocation(
-                    eventId = targetEvent.id,
-                    lat = lat,
-                    lng = lng,
-                    placeName = place,
-                    isFirstStrike = isFirstStrike
-                )
-                strikeEventForLocationEdit = null
-            },
-            onClear = {
-                viewModel.updateStrikeEventLocation(
-                    eventId = targetEvent.id,
-                    lat = null,
-                    lng = null,
-                    placeName = "",
-                    isFirstStrike = targetEvent.isFirstStrike
-                )
-                strikeEventForLocationEdit = null
-            },
-            onDismiss = { strikeEventForLocationEdit = null }
-        )
-    }
-
     pendingHistoricalAdjust?.let { adjust ->
         val nextCount = (adjust.currentCount + adjust.delta).coerceAtLeast(0)
         val isIncrement = adjust.delta > 0
@@ -2046,195 +1897,6 @@ private fun ScoreBarRow(
                                 listOf(accent.copy(alpha = 0.72f), accent)
                             )
                         )
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun StrikeDetailEventRow(
-    event: StrikeEvent,
-    isDarkTheme: Boolean,
-    isAr: Boolean,
-    isFr: Boolean,
-    accentCyan: Color,
-    accentEmerald: Color,
-    accentRose: Color,
-    routineMagenta: Color,
-    onEditLocation: () -> Unit,
-    onDeleteEvent: () -> Unit
-) {
-    val isHistorical = IndividualRepository.isHistoricalStrikeType(event.strikeType)
-    val catColor = when {
-        event.isFirstStrike -> NeonAmber
-        isHistorical -> accentEmerald
-        else -> routineMagenta
-    }
-    val catLabel = when {
-        event.isFirstStrike -> "First Strike"
-        isHistorical -> when {
-            isAr -> "تاريخي"
-            isFr -> "Historique"
-            else -> "Historical"
-        }
-        else -> when {
-            isAr -> "روتيني"
-            isFr -> "Routinier"
-            else -> "Routine"
-        }
-    }
-    val locText = if (event.hasLocation) {
-        event.placeName.ifBlank {
-            String.format(Locale.US, "%.4f, %.4f", event.lat, event.lng)
-        }
-    } else when {
-        isAr -> "تحديد الموقع"
-        isFr -> "Définir lieu"
-        else -> "Set Location"
-    }
-
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(if (isDarkTheme) Color(0x1E1E293B) else Color(0xFFF1F5F9))
-            .border(1.dp, catColor.copy(alpha = 0.38f), RoundedCornerShape(14.dp))
-            .padding(horizontal = 11.dp, vertical = 10.dp)
-            .testTag("person_strike_event_row_${event.id}"),
-        verticalArrangement = Arrangement.spacedBy(7.dp)
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                modifier = Modifier.weight(1f)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(catColor.copy(alpha = 0.2f))
-                        .padding(horizontal = 7.dp, vertical = 2.dp)
-                ) {
-                    Text(
-                        text = catLabel,
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = catColor
-                    )
-                }
-                Text(
-                    text = "+${event.count}",
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Black,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(3.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.CalendarToday,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(11.dp)
-                    )
-                    Text(
-                        text = if (event.time.isNotBlank()) "${event.date} • ${event.time}" else event.date,
-                        fontSize = 10.5.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-            }
-
-            IconButton(
-                onClick = onDeleteEvent,
-                modifier = Modifier
-                    .size(30.dp)
-                    .testTag("btn_delete_strike_event_${event.id}")
-            ) {
-                Icon(
-                    imageVector = Icons.Default.DeleteOutline,
-                    contentDescription = stringResource(R.string.delete),
-                    tint = accentRose.copy(alpha = 0.85f),
-                    modifier = Modifier.size(17.dp)
-                )
-            }
-        }
-
-        if (event.notes.isNotBlank()) {
-            Row(
-                verticalAlignment = Alignment.Top,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Notes,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier
-                        .padding(top = 2.dp)
-                        .size(13.dp)
-                )
-                Text(
-                    text = event.notes,
-                    fontSize = 11.5.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    lineHeight = 16.sp
-                )
-            }
-        }
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Text(
-                text = "BOOST: ${event.performanceValue}",
-                fontSize = 10.5.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(5.dp),
-                modifier = Modifier
-                    .clip(RoundedCornerShape(9.dp))
-                    .background(
-                        if (event.hasLocation) catColor.copy(alpha = 0.14f) else accentCyan.copy(alpha = 0.12f)
-                    )
-                    .border(
-                        0.9.dp,
-                        (if (event.hasLocation) catColor else accentCyan).copy(alpha = 0.45f),
-                        RoundedCornerShape(9.dp)
-                    )
-                    .clickable(onClick = onEditLocation)
-                    .padding(horizontal = 9.dp, vertical = 5.dp)
-                    .testTag("btn_edit_person_strike_loc_${event.id}")
-            ) {
-                Icon(
-                    imageVector = if (event.hasLocation) Icons.Default.LocationOn else Icons.Default.AddLocationAlt,
-                    contentDescription = null,
-                    tint = if (event.hasLocation) catColor else accentCyan,
-                    modifier = Modifier.size(13.dp)
-                )
-                Text(
-                    text = locText,
-                    fontSize = 10.5.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = if (event.hasLocation) MaterialTheme.colorScheme.onSurface else accentCyan,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.widthIn(max = 180.dp)
                 )
             }
         }
