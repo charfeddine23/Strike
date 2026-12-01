@@ -14,6 +14,7 @@ import com.example.data.roadmap.StationState
 import com.example.data.roadmap.TaskPools
 import com.example.data.roadmap.TaskStatus
 import com.example.data.roadmap.XpCalculationEngine
+import com.example.data.roadmap.XpSourceCategory
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -1260,5 +1261,62 @@ class RoadmapEngineTest {
             endDateStr = null
         )
         assertEquals(null, FlameManager.getStreakEndDate(app))
+    }
+
+    @Test
+    fun syncRetroactiveTelemetry_logsPersonNameAndSpecificReason() {
+        val strikeEvents = listOf(
+            StrikeEvent(
+                id = 1,
+                individualId = 42L,
+                individualName = "Media Bourbih",
+                year = 2024,
+                date = "2024-05-10",
+                time = "10:00:00",
+                count = 11,
+                strikeType = "Historical Entry",
+                performanceValue = 150.0
+            )
+        )
+        val individuals = listOf(
+            Individual(
+                id = 42L,
+                fullName = "Media Bourbih",
+                type = "M",
+                length = 25.0,
+                width = 10.0,
+                size = 250.0,
+                sScore = 2.0,
+                fScore = 2.0,
+                cScore = 3.0,
+                boost = 9.5,
+                strikeCount = 11
+            )
+        )
+
+        val breakdown = XpCalculationEngine.syncRetroactiveTelemetry(
+            context = app,
+            trackingStartDate = "1998-01-01",
+            trackingEndDate = "2026-11-30",
+            flameLogs = emptyList(),
+            strikeEvents = strikeEvents,
+            individuals = individuals,
+            includeAllHistoricalStrikes = true,
+            includeAllIndividuals = true,
+            triggerPersonName = "Media Bourbih",
+            triggerReasonAr = "إضافة 11 ضربة تاريخية مع الفرد الجديد",
+            triggerReasonEn = "Added 11 historical strikes with new person"
+        )
+        assertTrue(breakdown.deltaCreditedXp > 0L)
+
+        val latestSyncEntry = RoadmapManager.xpHistory.value.firstOrNull {
+            it.category == XpSourceCategory.RETROACTIVE
+        }
+        assertNotNull(latestSyncEntry)
+        assertTrue(latestSyncEntry!!.concernedParty.contains("Media Bourbih"))
+        assertTrue(latestSyncEntry.concernedPartyEn.contains("Media Bourbih"))
+        assertTrue(latestSyncEntry.detail.contains("Media Bourbih"))
+        assertTrue(latestSyncEntry.detail.contains("إضافة 11 ضربة تاريخية مع الفرد الجديد"))
+        assertTrue(latestSyncEntry.detailEn.contains("Added 11 historical strikes with new person"))
     }
 }

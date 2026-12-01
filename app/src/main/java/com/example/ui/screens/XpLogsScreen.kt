@@ -461,7 +461,7 @@ private fun XpLogDetailCard(
                 fontWeight = FontWeight.Bold,
                 fontFamily = PlusJakartaSans,
                 color = titleColor,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
 
@@ -474,7 +474,7 @@ private fun XpLogDetailCard(
                     },
                     fontSize = 11.sp,
                     color = descColor,
-                    maxLines = 2,
+                    maxLines = 3,
                     overflow = TextOverflow.Ellipsis
                 )
             }

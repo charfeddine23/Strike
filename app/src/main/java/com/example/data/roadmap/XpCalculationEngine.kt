@@ -334,7 +334,10 @@ object XpCalculationEngine {
         context: Context,
         flameLogs: List<FlameLogEntry>,
         strikeEvents: List<StrikeEvent>,
-        individuals: List<Individual>
+        individuals: List<Individual>,
+        triggerPersonName: String? = null,
+        triggerReasonAr: String = "",
+        triggerReasonEn: String = ""
     ): RetroactiveXpBreakdown {
         init(context)
         RoadmapManager.init(context)
@@ -352,26 +355,59 @@ object XpCalculationEngine {
         val delta = targetCredited - prevCredited
 
         if (delta > 0L) {
-            val partsAr = buildList {
+            val statsAr = buildList {
                 if (computed.strikeCount > 0) add("${computed.strikeCount} سترايك")
                 if (computed.deflameCount > 0) add("${computed.deflameCount} Deflame")
                 if (computed.girlCount > 0) add("${computed.girlCount} Girl")
                 if (computed.personCount > 0) add("${computed.personCount} أفراد")
             }.joinToString(" • ").ifBlank { "مزامنة السجلات الفعلية" }
-            val partsEn = buildList {
+            val statsEn = buildList {
                 if (computed.strikeCount > 0) add("${computed.strikeCount} strikes")
                 if (computed.deflameCount > 0) add("${computed.deflameCount} Deflame")
                 if (computed.girlCount > 0) add("${computed.girlCount} Girl")
                 if (computed.personCount > 0) add("${computed.personCount} persons")
             }.joinToString(" • ").ifBlank { "Actual telemetry sync" }
+
+            val cleanPerson = triggerPersonName?.trim()?.takeIf { it.isNotEmpty() }
+            val cleanReasonAr = triggerReasonAr.trim()
+            val cleanReasonEn = triggerReasonEn.trim()
+            val partyAr = if (cleanPerson != null) {
+                "مزامنة التقدم: $cleanPerson"
+            } else {
+                "مزامنة التقدم الفعلي"
+            }
+            val partyEn = if (cleanPerson != null) {
+                "Actual Telemetry Sync: $cleanPerson"
+            } else {
+                "Actual Telemetry Sync"
+            }
+            val detailAr = when {
+                cleanPerson != null && cleanReasonAr.isNotEmpty() ->
+                    "الشخص: $cleanPerson • $cleanReasonAr ($statsAr)"
+                cleanReasonAr.isNotEmpty() ->
+                    "$cleanReasonAr • $statsAr"
+                cleanPerson != null ->
+                    "الشخص: $cleanPerson • $statsAr"
+                else -> statsAr
+            }
+            val detailEn = when {
+                cleanPerson != null && cleanReasonEn.isNotEmpty() ->
+                    "Person: $cleanPerson • $cleanReasonEn ($statsEn)"
+                cleanReasonEn.isNotEmpty() ->
+                    "$cleanReasonEn • $statsEn"
+                cleanPerson != null ->
+                    "Person: $cleanPerson • $statsEn"
+                else -> statsEn
+            }
+
             RoadmapManager.addXp(
                 context = context,
                 amount = delta,
                 category = XpSourceCategory.RETROACTIVE,
-                concernedParty = "مزامنة التقدم الفعلي",
-                concernedPartyEn = "Actual Telemetry Sync",
-                detail = partsAr,
-                detailEn = partsEn
+                concernedParty = partyAr,
+                concernedPartyEn = partyEn,
+                detail = detailAr,
+                detailEn = detailEn
             )
             _creditedTelemetryXp.value = targetCredited
             getPrefs(context).edit()
@@ -499,7 +535,10 @@ object XpCalculationEngine {
         deflameStartDate: String? = trackingStartDate,
         deflameEndDate: String? = trackingEndDate,
         includeAllHistoricalStrikes: Boolean = false,
-        includeAllIndividuals: Boolean = false
+        includeAllIndividuals: Boolean = false,
+        triggerPersonName: String? = null,
+        triggerReasonAr: String = "",
+        triggerReasonEn: String = ""
     ): RetroactiveXpBreakdown {
         init(context)
         RoadmapManager.init(context)
@@ -533,27 +572,58 @@ object XpCalculationEngine {
         val delta = targetCredited - prevCredited
 
         if (delta != 0L) {
-            val partsAr = buildList {
+            val statsAr = buildList {
                 if (computed.strikeCount > 0) add("${computed.strikeCount} سترايك")
                 if (computed.deflameCount > 0) add("${computed.deflameCount} Deflame")
                 if (computed.girlCount > 0) add("${computed.girlCount} Girl")
                 if (computed.personCount > 0) add("${computed.personCount} أفراد")
             }.joinToString(" • ").ifBlank { "فحص السجلات التاريخية" }
-            val partsEn = buildList {
+            val statsEn = buildList {
                 if (computed.strikeCount > 0) add("${computed.strikeCount} strikes")
                 if (computed.deflameCount > 0) add("${computed.deflameCount} Deflame")
                 if (computed.girlCount > 0) add("${computed.girlCount} Girl")
                 if (computed.personCount > 0) add("${computed.personCount} persons")
             }.joinToString(" • ").ifBlank { "Historical log scan" }
             val rangeLabel = if (!trackingEndDate.isNullOrBlank()) "$trackingStartDate → $trackingEndDate" else trackingStartDate
+            val cleanPerson = triggerPersonName?.trim()?.takeIf { it.isNotEmpty() }
+            val cleanReasonAr = triggerReasonAr.trim()
+            val cleanReasonEn = triggerReasonEn.trim()
+            val partyAr = if (cleanPerson != null) {
+                "مزامنة السجل: $cleanPerson ($rangeLabel)"
+            } else {
+                "مزامنة السجل التاريخي ($rangeLabel)"
+            }
+            val partyEn = if (cleanPerson != null) {
+                "Retroactive Sync: $cleanPerson ($rangeLabel)"
+            } else {
+                "Retroactive Sync ($rangeLabel)"
+            }
+            val detailAr = when {
+                cleanPerson != null && cleanReasonAr.isNotEmpty() ->
+                    "الشخص: $cleanPerson • $cleanReasonAr ($statsAr)"
+                cleanReasonAr.isNotEmpty() ->
+                    "$cleanReasonAr • $statsAr"
+                cleanPerson != null ->
+                    "الشخص: $cleanPerson • $statsAr"
+                else -> statsAr
+            }
+            val detailEn = when {
+                cleanPerson != null && cleanReasonEn.isNotEmpty() ->
+                    "Person: $cleanPerson • $cleanReasonEn ($statsEn)"
+                cleanReasonEn.isNotEmpty() ->
+                    "$cleanReasonEn • $statsEn"
+                cleanPerson != null ->
+                    "Person: $cleanPerson • $statsEn"
+                else -> statsEn
+            }
             RoadmapManager.addXp(
                 context = context,
                 amount = delta,
                 category = XpSourceCategory.RETROACTIVE,
-                concernedParty = "مزامنة السجل التاريخي ($rangeLabel)",
-                concernedPartyEn = "Retroactive Sync ($rangeLabel)",
-                detail = partsAr,
-                detailEn = partsEn
+                concernedParty = partyAr,
+                concernedPartyEn = partyEn,
+                detail = detailAr,
+                detailEn = detailEn
             )
         }
 

@@ -414,12 +414,21 @@ class IndividualViewModel(
                 repository.normalizeBatchStrikeEventsToLiteral()
                 val latestStrikeDate = repository.getLatestStrikeDate()
                 FlameManager.evaluateDailyInactivity(application, latestStrikeDate)
-                syncTelemetryWithEngine(recalculateExactIfDated = false)
+                syncTelemetryWithEngine(
+                    recalculateExactIfDated = false,
+                    triggerReasonAr = "مزامنة السجلات عند التشغيل",
+                    triggerReasonEn = "Startup telemetry scan"
+                )
             }
         }
     }
 
-    private suspend fun syncTelemetryWithEngine(recalculateExactIfDated: Boolean = false) {
+    private suspend fun syncTelemetryWithEngine(
+        recalculateExactIfDated: Boolean = false,
+        triggerPersonName: String? = null,
+        triggerReasonAr: String = "",
+        triggerReasonEn: String = ""
+    ) {
         val appCtx = getApplication<Application>()
         val trackingStartDate = FlameManager.getStreakStartDate(appCtx)
         val flameLogsList = FlameManager.flameLogs.value
@@ -443,14 +452,20 @@ class IndividualViewModel(
                 deflameStartDate = cfg.deflameRange?.takeIf { it.isCustom }?.startDate ?: trackingStartDate,
                 deflameEndDate = cfg.deflameRange?.takeIf { it.isCustom }?.endDate ?: endDate,
                 includeAllHistoricalStrikes = (cfg.strikesRange?.isCustom != true),
-                includeAllIndividuals = true
+                includeAllIndividuals = true,
+                triggerPersonName = triggerPersonName,
+                triggerReasonAr = triggerReasonAr,
+                triggerReasonEn = triggerReasonEn
             )
         } else {
             XpCalculationEngine.syncAllTimeTelemetry(
                 context = appCtx,
                 flameLogs = flameLogsList,
                 strikeEvents = strikeEventsList,
-                individuals = individualsList
+                individuals = individualsList,
+                triggerPersonName = triggerPersonName,
+                triggerReasonAr = triggerReasonAr,
+                triggerReasonEn = triggerReasonEn
             )
         }
     }
@@ -606,7 +621,9 @@ class IndividualViewModel(
                     deflameStartDate = result.deflameStartDate,
                     deflameEndDate = result.deflameEndDate,
                     includeAllHistoricalStrikes = (strikesRange?.isCustom != true),
-                    includeAllIndividuals = true
+                    includeAllIndividuals = true,
+                    triggerReasonAr = "إعادة حساب تواريخ ومعدلات الشعلة",
+                    triggerReasonEn = "Flame streak dates & rates recalculation"
                 )
             }
             val formattedScore = if (result.resultingScore % 1.0 == 0.0) "${result.resultingScore.toInt()}" else String.format(Locale.US, "%.1f", result.resultingScore)
@@ -1217,7 +1234,20 @@ class IndividualViewModel(
                         if (addedHistUnits > 0 && XpCalculationEngine.isBaselineResetActive(appCtx)) {
                             XpCalculationEngine.onStrikeRecorded(appCtx, addedHistUnits, personName)
                         } else {
-                            syncTelemetryWithEngine(recalculateExactIfDated = false)
+                            syncTelemetryWithEngine(
+                                recalculateExactIfDated = false,
+                                triggerPersonName = personName,
+                                triggerReasonAr = if (addedHistUnits > 0) {
+                                    "إضافة $addedHistUnits ضربة تاريخية سنوية"
+                                } else {
+                                    "تحديث سجل الضربات السنوية"
+                                },
+                                triggerReasonEn = if (addedHistUnits > 0) {
+                                    "Added $addedHistUnits yearly historical strikes"
+                                } else {
+                                    "Updated yearly historical strikes"
+                                }
+                            )
                         }
                     } catch (e: Exception) {
                         Log.w("IndividualViewModel", "Telemetry sync skipped after historical strike update (${e.javaClass.simpleName})")
@@ -1513,7 +1543,24 @@ class IndividualViewModel(
                             if (addedHistUnits > 0 && XpCalculationEngine.isBaselineResetActive(appCtx)) {
                                 XpCalculationEngine.onStrikeRecorded(appCtx, addedHistUnits, preparedIndividual.fullName)
                             } else {
-                                syncTelemetryWithEngine(recalculateExactIfDated = false)
+                                syncTelemetryWithEngine(
+                                    recalculateExactIfDated = false,
+                                    triggerPersonName = preparedIndividual.fullName,
+                                    triggerReasonAr = if (isNewRecord) {
+                                        "إضافة $addedHistUnits ضربة تاريخية مع الفرد الجديد"
+                                    } else if (addedHistUnits > 0) {
+                                        "إضافة $addedHistUnits ضربة تاريخية أثناء تعديل السجل"
+                                    } else {
+                                        "تحديث الضربات التاريخية للفرد"
+                                    },
+                                    triggerReasonEn = if (isNewRecord) {
+                                        "Added $addedHistUnits historical strikes with new person"
+                                    } else if (addedHistUnits > 0) {
+                                        "Added $addedHistUnits historical strikes while editing record"
+                                    } else {
+                                        "Updated historical strikes for person"
+                                    }
+                                )
                             }
                         } catch (e: Exception) {
                             Log.w("IndividualViewModel", "Telemetry sync skipped after save (${e.javaClass.simpleName})")
@@ -1836,7 +1883,11 @@ class IndividualViewModel(
                 isAutoUpdateEnabled.value = securityPrefs.isAutoUpdateEnabled
                 _isAppUnlocked.value = true
                 withContext(Dispatchers.IO) {
-                    syncTelemetryWithEngine(recalculateExactIfDated = false)
+                    syncTelemetryWithEngine(
+                        recalculateExactIfDated = false,
+                        triggerReasonAr = "مزامنة السجلات بعد استعادة النسخة الاحتياطية",
+                        triggerReasonEn = "Sync after backup restore"
+                    )
                 }
             }
             emitMessage(result.message)
