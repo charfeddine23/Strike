@@ -1,7 +1,12 @@
 package com.example.ui.components
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -9,8 +14,6 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -35,11 +38,14 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -51,6 +57,7 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -60,7 +67,10 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -71,7 +81,7 @@ import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.ui.theme.NeonRose
 import com.example.ui.theme.PlusJakartaSans
-import com.example.ui.viewmodel.IndividualViewModel
+import com.example.util.HapticHelper
 
 internal enum class ScoreCategoryType {
     S, C, F
@@ -401,12 +411,18 @@ internal fun ScoreCategoryTriggerButton(
     modifier: Modifier = Modifier
 ) {
     val hasActivePoints = selectedCount > 0 || isLegacyManual
+    val fillFraction = if (isLegacyManual) 1f else (selectedCount.toFloat() / maxCount.coerceAtLeast(1)).coerceIn(0f, 1f)
+    val animatedFill by animateFloatAsState(
+        targetValue = fillFraction,
+        animationSpec = tween(durationMillis = 260, easing = FastOutSlowInEasing),
+        label = "trigger_fill_$categoryKey"
+    )
     val cardBg = when {
-        hasActivePoints -> accent.copy(alpha = if (isDarkTheme) 0.18f else 0.12f)
+        hasActivePoints -> accent.copy(alpha = if (isDarkTheme) 0.16f else 0.11f)
         isDarkTheme -> Color(0xFF0E1729)
         else -> Color(0xFFF8FAFC)
     }
-    val cardBorder = accent.copy(alpha = if (hasActivePoints) 0.72f else 0.30f)
+    val cardBorder = accent.copy(alpha = if (hasActivePoints) 0.72f else 0.28f)
 
     Column(
         modifier = modifier
@@ -415,8 +431,8 @@ internal fun ScoreCategoryTriggerButton(
             .background(cardBg)
             .border(if (hasActivePoints) 1.4.dp else 1.dp, cardBorder, RoundedCornerShape(16.dp))
             .clickable(onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+            .padding(horizontal = 10.dp, vertical = 11.dp),
+        verticalArrangement = Arrangement.spacedBy(7.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -442,7 +458,7 @@ internal fun ScoreCategoryTriggerButton(
                 modifier = Modifier
                     .size(24.dp)
                     .clip(CircleShape)
-                    .background(accent.copy(alpha = if (isDarkTheme) 0.14f else 0.10f)),
+                    .background(accent.copy(alpha = if (isDarkTheme) 0.15f else 0.10f)),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
@@ -469,31 +485,39 @@ internal fun ScoreCategoryTriggerButton(
 
         Box(
             modifier = Modifier
-                .clip(RoundedCornerShape(6.dp))
-                .background(accent.copy(alpha = if (isDarkTheme) 0.14f else 0.10f))
-                .padding(horizontal = 6.dp, vertical = 2.dp)
+                .fillMaxWidth()
+                .height(4.dp)
+                .clip(CircleShape)
+                .background(accent.copy(alpha = if (isDarkTheme) 0.16f else 0.12f))
         ) {
-            Text(
-                text = if (isLegacyManual) {
-                    when (currentLang) {
-                        "ar" -> "قيمة سابقة"
-                        "fr" -> "Ancien"
-                        else -> "Legacy"
-                    }
-                } else {
-                    "$selectedCount / $maxCount"
-                },
-                fontSize = 10.sp,
-                fontWeight = FontWeight.Bold,
-                color = accent,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth(animatedFill)
+                    .height(4.dp)
+                    .clip(CircleShape)
+                    .background(accent)
             )
         }
+
+        Text(
+            text = if (isLegacyManual) {
+                when (currentLang) {
+                    "ar" -> "قيمة سابقة"
+                    "fr" -> "Ancien"
+                    else -> "Legacy"
+                }
+            } else {
+                "$selectedCount / $maxCount"
+            },
+            fontSize = 10.sp,
+            fontWeight = FontWeight.Bold,
+            color = accent,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ScoreCategorySelectorPopup(
     categoryKey: String,
@@ -509,13 +533,30 @@ internal fun ScoreCategorySelectorPopup(
 ) {
     BackHandler { onDismiss() }
 
-    val panelBg = if (isDarkTheme) Color(0xF70B1324) else Color(0xFFF8FAFC)
+    val context = LocalContext.current
+    val isAr = currentLang == "ar"
+    val isFr = currentLang == "fr"
+    val panelBg = if (isDarkTheme) Color(0xFA091121) else Color(0xFFFBFCFE)
+    val surfaceElevated = if (isDarkTheme) Color(0xFF101B31) else Color(0xFFF1F5F9)
     val popupScroll = rememberScrollState()
+
+    val totalCount = buttons.size.coerceAtLeast(1)
+    val progressFraction by animateFloatAsState(
+        targetValue = (selectedButtons.size.toFloat() / totalCount.toFloat()).coerceIn(0f, 1f),
+        animationSpec = tween(durationMillis = 280, easing = FastOutSlowInEasing),
+        label = "popup_ring_progress"
+    )
+    val categoryIcon = when (categoryKey.uppercase()) {
+        "S" -> Icons.Default.Tune
+        "C" -> Icons.Default.AutoAwesome
+        else -> Icons.Default.Bolt
+    }
+    val allSelected = selectedButtons.size >= buttons.size && buttons.isNotEmpty()
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color.Black.copy(alpha = 0.62f))
+            .background(Color.Black.copy(alpha = 0.68f))
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
@@ -527,34 +568,49 @@ internal fun ScoreCategorySelectorPopup(
     ) {
         Box(
             modifier = Modifier
-                .fillMaxWidth(0.94f)
-                .widthIn(max = 440.dp)
+                .fillMaxWidth(0.95f)
+                .widthIn(max = 460.dp)
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
                     onClick = {}
                 )
                 .shadow(
-                    elevation = 24.dp,
-                    shape = RoundedCornerShape(24.dp),
-                    ambientColor = accent.copy(alpha = 0.28f),
-                    spotColor = accent.copy(alpha = 0.25f)
+                    elevation = 28.dp,
+                    shape = RoundedCornerShape(26.dp),
+                    ambientColor = accent.copy(alpha = 0.30f),
+                    spotColor = accent.copy(alpha = 0.28f)
                 )
-                .clip(RoundedCornerShape(24.dp))
+                .clip(RoundedCornerShape(26.dp))
                 .background(panelBg)
                 .drawBehind {
-                    drawRect(
+                    drawCircle(
                         brush = Brush.radialGradient(
                             colors = listOf(
-                                accent.copy(alpha = if (isDarkTheme) 0.16f else 0.09f),
+                                accent.copy(alpha = if (isDarkTheme) 0.18f else 0.10f),
                                 Color.Transparent
                             ),
-                            center = Offset(size.width * 0.2f, 0f),
-                            radius = size.width * 0.85f
+                            center = Offset(size.width * 0.18f, 0f),
+                            radius = size.width * 0.9f
                         )
                     )
+                    drawLine(
+                        color = if (isDarkTheme) Color(0x36FFFFFF) else Color(0xFFFFFFFF),
+                        start = Offset(28.dp.toPx(), 1.dp.toPx()),
+                        end = Offset(size.width - 28.dp.toPx(), 1.dp.toPx()),
+                        strokeWidth = 1.2.dp.toPx()
+                    )
                 }
-                .border(1.3.dp, accent.copy(alpha = 0.65f), RoundedCornerShape(24.dp))
+                .border(
+                    width = 1.2.dp,
+                    brush = Brush.linearGradient(
+                        listOf(
+                            accent.copy(alpha = 0.78f),
+                            accent.copy(alpha = 0.25f)
+                        )
+                    ),
+                    shape = RoundedCornerShape(26.dp)
+                )
                 .padding(18.dp)
                 .testTag("score_category_popup_dialog")
         ) {
@@ -562,52 +618,75 @@ internal fun ScoreCategorySelectorPopup(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
+                // 1. Clean Top Header
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        modifier = Modifier.weight(1f)
+                    Box(
+                        modifier = Modifier
+                            .size(44.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(
+                                Brush.linearGradient(
+                                    listOf(
+                                        accent.copy(alpha = if (isDarkTheme) 0.28f else 0.18f),
+                                        accent.copy(alpha = if (isDarkTheme) 0.12f else 0.08f)
+                                    )
+                                )
+                            )
+                            .border(1.2.dp, accent.copy(alpha = 0.75f), RoundedCornerShape(14.dp)),
+                        contentAlignment = Alignment.Center
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(38.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(accent.copy(alpha = if (isDarkTheme) 0.22f else 0.15f))
-                                .border(1.2.dp, accent.copy(alpha = 0.7f), RoundedCornerShape(12.dp)),
-                            contentAlignment = Alignment.Center
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(2.dp)
                         ) {
+                            Icon(
+                                imageVector = categoryIcon,
+                                contentDescription = null,
+                                tint = accent,
+                                modifier = Modifier.size(15.dp)
+                            )
                             Text(
                                 text = categoryKey,
-                                fontSize = 16.sp,
+                                fontSize = 15.sp,
+                                fontFamily = PlusJakartaSans,
                                 fontWeight = FontWeight.Black,
                                 color = accent
                             )
                         }
-                        Column {
-                            Text(
-                                text = when (currentLang) {
-                                    "ar" -> "إضافة نقاط الفئة $categoryKey"
-                                    "fr" -> "Points de catégorie $categoryKey"
-                                    else -> "Add $categoryKey Points"
-                                },
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Text(
-                                text = when (currentLang) {
-                                    "ar" -> "+1 نقطة لكل زر يتم إضافته"
-                                    "fr" -> "+1 pt pour chaque bouton ajouté"
-                                    else -> "+1 pt per selected button"
-                                },
-                                fontSize = 11.5.sp,
-                                color = accent
-                            )
-                        }
+                    }
+
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        Text(
+                            text = when {
+                                isAr -> "إضافة نقاط الفئة $categoryKey"
+                                isFr -> "Points catégorie $categoryKey"
+                                else -> "Add $categoryKey Points"
+                            },
+                            style = MaterialTheme.typography.titleMedium,
+                            fontFamily = PlusJakartaSans,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = when {
+                                isAr -> "اختر العناصر لإضافة +1 نقطة لكل عنصر"
+                                isFr -> "Sélectionnez les critères (+1 pt chacun)"
+                                else -> "Tap items below (+1 pt per criterion)"
+                            },
+                            fontSize = 11.5.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
 
                     IconButton(
@@ -616,162 +695,320 @@ internal fun ScoreCategorySelectorPopup(
                             .minimumInteractiveComponentSize()
                             .size(40.dp)
                             .clip(CircleShape)
-                            .background(if (isDarkTheme) Color(0x22FFFFFF) else Color(0xFFE2E8F0))
+                            .background(if (isDarkTheme) Color(0x1EFFFFFF) else Color(0xFFE2E8F0))
                             .testTag("close_score_category_popup_btn")
                     ) {
                         Icon(
                             imageVector = Icons.Default.Close,
                             contentDescription = stringResource(R.string.cancel),
-                            tint = MaterialTheme.colorScheme.onSurface
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(19.dp)
                         )
                     }
                 }
 
+                // 2. Hero Score Summary Card + Circular Ring + Quick Select-All / Clear
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(accent.copy(alpha = if (isDarkTheme) 0.14f else 0.10f))
-                        .border(1.dp, accent.copy(alpha = 0.4f), RoundedCornerShape(12.dp))
-                        .padding(horizontal = 12.dp, vertical = 9.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(
+                            Brush.horizontalGradient(
+                                listOf(
+                                    accent.copy(alpha = if (isDarkTheme) 0.16f else 0.11f),
+                                    surfaceElevated
+                                )
+                            )
+                        )
+                        .border(1.dp, accent.copy(alpha = 0.36f), RoundedCornerShape(18.dp))
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Text(
-                        text = when (currentLang) {
-                            "ar" -> "مجموع نقاط $categoryKey"
-                            "fr" -> "Total $categoryKey"
-                            else -> "$categoryKey Score"
-                        },
-                        fontSize = 12.5.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Text(
-                        text = if (isLegacyManual) {
-                            when (currentLang) {
-                                "ar" -> "سابق: $scoreDisplayText"
-                                "fr" -> "Ancien: $scoreDisplayText"
-                                else -> "Legacy: $scoreDisplayText"
+                    // Animated Progress Ring
+                    Box(
+                        modifier = Modifier.size(52.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Canvas(modifier = Modifier.fillMaxSize()) {
+                            val strokeW = 4.2.dp.toPx()
+                            drawCircle(
+                                color = accent.copy(alpha = if (isDarkTheme) 0.18f else 0.14f),
+                                style = Stroke(width = strokeW)
+                            )
+                            if (progressFraction > 0.005f) {
+                                drawArc(
+                                    color = accent,
+                                    startAngle = -90f,
+                                    sweepAngle = 360f * progressFraction,
+                                    useCenter = false,
+                                    style = Stroke(width = strokeW, cap = StrokeCap.Round)
+                                )
                             }
-                        } else {
-                            "$scoreDisplayText (${selectedButtons.size}/${buttons.size})"
-                        },
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Black,
-                        color = accent
-                    )
+                        }
+                        Text(
+                            text = "${selectedButtons.size}/${buttons.size}",
+                            fontSize = 11.sp,
+                            fontFamily = PlusJakartaSans,
+                            fontWeight = FontWeight.Black,
+                            color = accent
+                        )
+                    }
+
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        Text(
+                            text = when {
+                                isAr -> "مجموع نقاط $categoryKey"
+                                isFr -> "Total $categoryKey"
+                                else -> "$categoryKey Total Score"
+                            },
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Row(
+                            verticalAlignment = Alignment.Bottom,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                text = scoreDisplayText,
+                                fontSize = 26.sp,
+                                fontFamily = PlusJakartaSans,
+                                fontWeight = FontWeight.Black,
+                                color = accent
+                            )
+                            Text(
+                                text = if (isLegacyManual) {
+                                    when {
+                                        isAr -> "قيمة سابقة"
+                                        isFr -> "ancien"
+                                        else -> "legacy"
+                                    }
+                                } else {
+                                    when {
+                                        isAr -> "نقاط"
+                                        isFr -> "pts"
+                                        else -> "pts"
+                                    }
+                                },
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = accent.copy(alpha = 0.85f),
+                                modifier = Modifier.padding(bottom = 4.dp)
+                            )
+                        }
+                    }
+
+                    // One-tap Select All / Clear All control
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(accent.copy(alpha = if (isDarkTheme) 0.18f else 0.13f))
+                            .border(0.9.dp, accent.copy(alpha = 0.5f), RoundedCornerShape(10.dp))
+                            .clickable {
+                                HapticHelper.triggerActionHaptic(context, true)
+                                if (allSelected) {
+                                    buttons.filter { it in selectedButtons }.forEach(onToggleButton)
+                                } else {
+                                    buttons.filter { it !in selectedButtons }.forEach(onToggleButton)
+                                }
+                            }
+                            .padding(horizontal = 10.dp, vertical = 7.dp)
+                    ) {
+                        Text(
+                            text = if (allSelected) {
+                                when {
+                                    isAr -> "مسح"
+                                    isFr -> "Effacer"
+                                    else -> "Clear"
+                                }
+                            } else {
+                                when {
+                                    isAr -> "الكل"
+                                    isFr -> "Tout"
+                                    else -> "All"
+                                }
+                            },
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = accent,
+                            maxLines = 1
+                        )
+                    }
                 }
 
+                // 3. Symmetrical 2-Column Interactive Grid of Criteria Tiles
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(max = 320.dp)
-                        .verticalScroll(popupScroll)
+                        .heightIn(max = 340.dp)
+                        .verticalScroll(popupScroll),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    FlowRow(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        buttons.forEach { label ->
-                            val isSelected = label in selectedButtons
-                            val tagSlug = label.replace(Regex("\\s+"), "_")
-                            val chipBg = when {
-                                isSelected -> accent.copy(alpha = if (isDarkTheme) 0.25f else 0.16f)
-                                isDarkTheme -> Color(0x16FFFFFF)
-                                else -> Color(0xFFE2E8F0)
-                            }
-                            val chipBorder = when {
-                                isSelected -> accent
-                                isDarkTheme -> Color(0x28FFFFFF)
-                                else -> Color(0xFFCBD5E1)
-                            }
-
-                            Box(
-                                modifier = Modifier
-                                    .minimumInteractiveComponentSize()
-                                    .defaultMinSize(minHeight = 44.dp)
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(chipBg)
-                                    .border(if (isSelected) 1.5.dp else 1.dp, chipBorder, RoundedCornerShape(12.dp))
-                                    .clickable { onToggleButton(label) }
-                                    .padding(horizontal = 12.dp, vertical = 9.dp)
-                                    .testTag("score_btn_${categoryKey.lowercase()}_$tagSlug"),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = if (isSelected) Icons.Default.Check else Icons.Default.Add,
-                                        contentDescription = if (isSelected) {
-                                            when (currentLang) {
-                                                "ar" -> "إزالة $label"
-                                                "fr" -> "Retirer $label"
-                                                else -> "Remove $label"
-                                            }
-                                        } else {
-                                            when (currentLang) {
-                                                "ar" -> "إضافة $label"
-                                                "fr" -> "Ajouter $label"
-                                                else -> "Add $label"
-                                            }
-                                        },
-                                        tint = if (isSelected) accent else MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.size(15.dp)
-                                    )
-                                    Text(
-                                        text = label,
-                                        fontSize = 13.sp,
-                                        fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.SemiBold,
-                                        color = if (isSelected) accent else MaterialTheme.colorScheme.onSurface,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    if (isSelected) {
-                                        Text(
-                                            text = "+1",
-                                            fontSize = 10.5.sp,
-                                            fontWeight = FontWeight.Black,
-                                            color = accent
-                                        )
-                                    }
-                                }
+                    buttons.chunked(2).forEach { rowItems ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            rowItems.forEach { label ->
+                                val isSelected = label in selectedButtons
+                                ScoreCriterionTile(
+                                    categoryKey = categoryKey,
+                                    label = label,
+                                    isSelected = isSelected,
+                                    accent = accent,
+                                    currentLang = currentLang,
+                                    isDarkTheme = isDarkTheme,
+                                    onToggle = {
+                                        HapticHelper.triggerActionHaptic(context, true)
+                                        onToggleButton(label)
+                                    },
+                                    modifier = Modifier.weight(1f)
+                                )
                             }
                         }
                     }
                 }
 
+                // 4. Primary Done CTA
                 Button(
                     onClick = onDismiss,
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(16.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = accent,
-                        contentColor = Color(0xFF06131F)
+                        contentColor = Color(0xFF04141F)
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(48.dp)
+                        .height(50.dp)
                         .testTag("btn_done_score_category_popup")
                 ) {
                     Icon(
                         imageVector = Icons.Default.Check,
                         contentDescription = null,
-                        modifier = Modifier.size(18.dp)
+                        modifier = Modifier.size(19.dp)
                     )
-                    Spacer(modifier = Modifier.width(6.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = when (currentLang) {
-                            "ar" -> "تم"
-                            "fr" -> "Terminé"
-                            else -> "Done"
+                        text = when {
+                            isAr -> "حفظ النقاط ($scoreDisplayText)"
+                            isFr -> "Valider ($scoreDisplayText pts)"
+                            else -> "Done ($scoreDisplayText pts)"
                         },
                         fontWeight = FontWeight.ExtraBold,
-                        fontSize = 14.sp
+                        fontFamily = PlusJakartaSans,
+                        fontSize = 14.5.sp
                     )
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ScoreCriterionTile(
+    categoryKey: String,
+    label: String,
+    isSelected: Boolean,
+    accent: Color,
+    currentLang: String,
+    isDarkTheme: Boolean,
+    onToggle: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val tagSlug = label.replace(Regex("\\s+"), "_")
+    val targetBg = when {
+        isSelected -> accent.copy(alpha = if (isDarkTheme) 0.22f else 0.14f)
+        isDarkTheme -> Color(0xFF10192D)
+        else -> Color(0xFFF1F5F9)
+    }
+    val targetBorder = when {
+        isSelected -> accent.copy(alpha = 0.9f)
+        isDarkTheme -> Color(0x2894A3B8)
+        else -> Color(0xFFCBD5E1)
+    }
+    val bgColor by animateColorAsState(
+        targetValue = targetBg,
+        animationSpec = tween(160),
+        label = "tile_bg_$tagSlug"
+    )
+    val borderColor by animateColorAsState(
+        targetValue = targetBorder,
+        animationSpec = tween(160),
+        label = "tile_border_$tagSlug"
+    )
+
+    Row(
+        modifier = modifier
+            .minimumInteractiveComponentSize()
+            .defaultMinSize(minHeight = 54.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .background(bgColor)
+            .border(if (isSelected) 1.5.dp else 1.dp, borderColor, RoundedCornerShape(16.dp))
+            .clickable(onClick = onToggle)
+            .padding(horizontal = 12.dp, vertical = 10.dp)
+            .testTag("score_btn_${categoryKey.lowercase()}_$tagSlug"),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(26.dp)
+                .clip(CircleShape)
+                .background(
+                    if (isSelected) accent
+                    else if (isDarkTheme) Color(0x18FFFFFF) else Color(0xFFE2E8F0)
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = if (isSelected) Icons.Default.Check else Icons.Default.Add,
+                contentDescription = if (isSelected) {
+                    when (currentLang) {
+                        "ar" -> "إزالة $label"
+                        "fr" -> "Retirer $label"
+                        else -> "Remove $label"
+                    }
+                } else {
+                    when (currentLang) {
+                        "ar" -> "إضافة $label"
+                        "fr" -> "Ajouter $label"
+                        else -> "Add $label"
+                    }
+                },
+                tint = if (isSelected) Color(0xFF04141F) else MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(15.dp)
+            )
+        }
+
+        Text(
+            text = label,
+            fontSize = 13.5.sp,
+            fontFamily = PlusJakartaSans,
+            fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.SemiBold,
+            color = if (isSelected) accent else MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f)
+        )
+
+        if (isSelected) {
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(7.dp))
+                    .background(accent.copy(alpha = if (isDarkTheme) 0.24f else 0.16f))
+                    .padding(horizontal = 6.dp, vertical = 2.dp)
+            ) {
+                Text(
+                    text = "+1",
+                    fontSize = 10.5.sp,
+                    fontFamily = PlusJakartaSans,
+                    fontWeight = FontWeight.Black,
+                    color = accent
+                )
             }
         }
     }
