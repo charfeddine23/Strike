@@ -96,6 +96,9 @@ class BackupManager(private val repository: IndividualRepository) {
                             put("firstStrikeLng", item.firstStrikeLng)
                         }
                         put("firstStrikePlaceName", item.firstStrikePlaceName)
+                        put("sTags", item.sTags)
+                        put("cTags", item.cTags)
+                        put("fTags", item.fTags)
                     }
                     individualsArray.put(obj)
                 }
@@ -272,7 +275,10 @@ class BackupManager(private val repository: IndividualRepository) {
                         updatedAt = obj.optLong("updatedAt", System.currentTimeMillis()),
                         firstStrikeLat = if (parsedLat != null && parsedLng != null) parsedLat else null,
                         firstStrikeLng = if (parsedLat != null && parsedLng != null) parsedLng else null,
-                        firstStrikePlaceName = parsedPlace
+                        firstStrikePlaceName = parsedPlace,
+                        sTags = obj.optString("sTags", "").take(200),
+                        cTags = obj.optString("cTags", "").take(200),
+                        fTags = obj.optString("fTags", "").take(200)
                     )
                 )
             }

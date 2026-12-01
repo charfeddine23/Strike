@@ -23,7 +23,10 @@ data class Individual(
     val updatedAt: Long = System.currentTimeMillis(),
     val firstStrikeLat: Double? = null,
     val firstStrikeLng: Double? = null,
-    val firstStrikePlaceName: String = ""
+    val firstStrikePlaceName: String = "",
+    val sTags: String = "",
+    val cTags: String = "",
+    val fTags: String = ""
 ) {
     // Score = boost * strikeCount (النتيجة = ضرب boost في strike)
     val totalScore: Double
@@ -37,7 +40,25 @@ data class Individual(
 
     companion object {
         val VALID_TYPES = listOf("M", "G", "TS", "FG")
+
+        val S_SCORE_BUTTONS = listOf("MTH", "DPTHR", "HRDCORE", "PSS", "CMTH", "SBALL")
+        val C_SCORE_BUTTONS = listOf("CINM", "CINA", "CINLPS", "CINTHR", "COVRA", "CONFLR", "CINFACE")
+        val F_SCORE_BUTTONS = listOf("DGS", "LGR", "SBS", "RCB", "NCB", "Hldg FTF", "Hardcore")
+
         private val df = DecimalFormat("#.##")
+
+        fun parseScoreTags(raw: String, allowedButtons: List<String>): Set<String> {
+            if (raw.isBlank()) return emptySet()
+            val allowed = allowedButtons.toSet()
+            return raw.split(",")
+                .map { it.trim() }
+                .filter { it in allowed }
+                .toSet()
+        }
+
+        fun encodeScoreTags(selected: Set<String>, orderedButtons: List<String>): String {
+            return orderedButtons.filter { it in selected }.joinToString(",")
+        }
 
         fun calculateSize(length: Double, width: Double): Double {
             return (length * width * 100.0).toLong() / 100.0

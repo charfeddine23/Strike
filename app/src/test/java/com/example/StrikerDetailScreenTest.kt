@@ -151,17 +151,29 @@ class StrikerDetailScreenTest {
         composeRule.onNodeWithTag("person_specs_panel_$personId").performScrollTo().assertIsDisplayed()
         assertEquals(0, composeRule.onAllNodesWithTag("person_multi_strike_panel_$personId").fetchSemanticsNodes().size)
 
-        // Strikes tab shows executive historical yearly ledger & event log notes
+        // Strikes tab shows executive historical yearly ledger & confirmation before +/- adjust
         composeRule.onNodeWithTag("detail_section_tab_strikes").performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("person_yearly_strikes_panel_$personId").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("hist_year_ledger_row_${personId}_2024").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("inline_inc_hist_year_${personId}_2024").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("hist_adjust_confirm_dialog").assertIsDisplayed()
+        // Must NOT mutate DB before confirmation
+        assertEquals(4, runBlocking(Dispatchers.IO) { repo.getHistoricalStrikesByYear(personId).toMap()[2024] })
+        composeRule.onNodeWithTag("btn_confirm_hist_adjust").performClick()
         composeRule.waitUntil(timeoutMillis = 5_000L) {
             Shadows.shadowOf(Looper.getMainLooper()).idle()
             val hist = runBlocking(Dispatchers.IO) { repo.getHistoricalStrikesByYear(personId).toMap() }
             hist[2024] == 5
         }
+        // Pressing - opens confirmation dialog and Cancel keeps count untouched
+        composeRule.onNodeWithTag("inline_dec_hist_year_${personId}_2024").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("hist_adjust_confirm_dialog").assertIsDisplayed()
+        composeRule.onNodeWithTag("btn_cancel_hist_adjust").performClick()
+        composeRule.waitForIdle()
+        assertEquals(5, runBlocking(Dispatchers.IO) { repo.getHistoricalStrikesByYear(personId).toMap()[2024] })
         composeRule.onNodeWithTag("person_multi_strike_panel_$personId").performScrollTo().assertIsDisplayed()
         composeRule.onNode(
             hasTestTag("person_multi_strike_panel_$personId") and

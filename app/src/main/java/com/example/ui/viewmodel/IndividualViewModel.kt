@@ -297,9 +297,18 @@ class IndividualViewModel(
     val formType = MutableStateFlow("M")
     val formLength = MutableStateFlow("20.0")
     val formWidth = MutableStateFlow("10.0")
-    val formSScore = MutableStateFlow("85.0")
-    val formFScore = MutableStateFlow("80.0")
-    val formCScore = MutableStateFlow("90.0")
+    val formSScore = MutableStateFlow("0")
+    val formFScore = MutableStateFlow("0")
+    val formCScore = MutableStateFlow("0")
+    val formSelectedSButtons = MutableStateFlow<Set<String>>(emptySet())
+    val formSelectedCButtons = MutableStateFlow<Set<String>>(emptySet())
+    val formSelectedFButtons = MutableStateFlow<Set<String>>(emptySet())
+    private val _isSLegacyManual = MutableStateFlow(false)
+    val isSLegacyManual: StateFlow<Boolean> = _isSLegacyManual.asStateFlow()
+    private val _isCLegacyManual = MutableStateFlow(false)
+    val isCLegacyManual: StateFlow<Boolean> = _isCLegacyManual.asStateFlow()
+    private val _isFLegacyManual = MutableStateFlow(false)
+    val isFLegacyManual: StateFlow<Boolean> = _isFLegacyManual.asStateFlow()
     val formError = MutableStateFlow<String?>(null)
     val formFirstStrikeLat = MutableStateFlow<Double?>(null)
     val formFirstStrikeLng = MutableStateFlow<Double?>(null)
@@ -1249,6 +1258,36 @@ class IndividualViewModel(
         _isDataEntryOpen.value = false
     }
 
+    fun toggleSButton(buttonLabel: String) {
+        if (buttonLabel !in Individual.S_SCORE_BUTTONS) return
+        _isSLegacyManual.value = false
+        val updated = formSelectedSButtons.value.toMutableSet().apply {
+            if (!add(buttonLabel)) remove(buttonLabel)
+        }
+        formSelectedSButtons.value = updated
+        formSScore.value = updated.size.toString()
+    }
+
+    fun toggleCButton(buttonLabel: String) {
+        if (buttonLabel !in Individual.C_SCORE_BUTTONS) return
+        _isCLegacyManual.value = false
+        val updated = formSelectedCButtons.value.toMutableSet().apply {
+            if (!add(buttonLabel)) remove(buttonLabel)
+        }
+        formSelectedCButtons.value = updated
+        formCScore.value = updated.size.toString()
+    }
+
+    fun toggleFButton(buttonLabel: String) {
+        if (buttonLabel !in Individual.F_SCORE_BUTTONS) return
+        _isFLegacyManual.value = false
+        val updated = formSelectedFButtons.value.toMutableSet().apply {
+            if (!add(buttonLabel)) remove(buttonLabel)
+        }
+        formSelectedFButtons.value = updated
+        formFScore.value = updated.size.toString()
+    }
+
     fun initFormForNew() {
         editingId = null
         formName.value = ""
@@ -1256,9 +1295,15 @@ class IndividualViewModel(
         formType.value = "M"
         formLength.value = "25.0"
         formWidth.value = "12.0"
-        formSScore.value = "85.0"
-        formFScore.value = "80.0"
-        formCScore.value = "90.0"
+        _isSLegacyManual.value = false
+        _isCLegacyManual.value = false
+        _isFLegacyManual.value = false
+        formSelectedSButtons.value = emptySet()
+        formSelectedCButtons.value = emptySet()
+        formSelectedFButtons.value = emptySet()
+        formSScore.value = "0"
+        formFScore.value = "0"
+        formCScore.value = "0"
         formError.value = null
         formFirstStrikeLat.value = null
         formFirstStrikeLng.value = null
@@ -1275,9 +1320,21 @@ class IndividualViewModel(
         formType.value = individual.type
         formLength.value = individual.length.toString()
         formWidth.value = individual.width.toString()
-        formSScore.value = individual.sScore.toString()
-        formFScore.value = individual.fScore.toString()
-        formCScore.value = individual.cScore.toString()
+        val parsedS = Individual.parseScoreTags(individual.sTags, Individual.S_SCORE_BUTTONS)
+        val parsedC = Individual.parseScoreTags(individual.cTags, Individual.C_SCORE_BUTTONS)
+        val parsedF = Individual.parseScoreTags(individual.fTags, Individual.F_SCORE_BUTTONS)
+        val legacyS = parsedS.isEmpty() && individual.sScore > 0.0
+        val legacyC = parsedC.isEmpty() && individual.cScore > 0.0
+        val legacyF = parsedF.isEmpty() && individual.fScore > 0.0
+        _isSLegacyManual.value = legacyS
+        _isCLegacyManual.value = legacyC
+        _isFLegacyManual.value = legacyF
+        formSelectedSButtons.value = parsedS
+        formSelectedCButtons.value = parsedC
+        formSelectedFButtons.value = parsedF
+        formSScore.value = if (legacyS) individual.sScore.toString() else parsedS.size.toString()
+        formFScore.value = if (legacyF) individual.fScore.toString() else parsedF.size.toString()
+        formCScore.value = if (legacyC) individual.cScore.toString() else parsedC.size.toString()
         formFirstStrikeLat.value = individual.firstStrikeLat
         formFirstStrikeLng.value = individual.firstStrikeLng
         formFirstStrikePlaceName.value = individual.firstStrikePlaceName
@@ -1394,7 +1451,19 @@ class IndividualViewModel(
             strikeCount = effectiveStrikeCount,
             firstStrikeLat = if (locLat != null && locLng != null) locLat else null,
             firstStrikeLng = if (locLat != null && locLng != null) locLng else null,
-            firstStrikePlaceName = cleanPlace
+            firstStrikePlaceName = cleanPlace,
+            sTags = if (_isSLegacyManual.value) "" else Individual.encodeScoreTags(
+                formSelectedSButtons.value,
+                Individual.S_SCORE_BUTTONS
+            ),
+            cTags = if (_isCLegacyManual.value) "" else Individual.encodeScoreTags(
+                formSelectedCButtons.value,
+                Individual.C_SCORE_BUTTONS
+            ),
+            fTags = if (_isFLegacyManual.value) "" else Individual.encodeScoreTags(
+                formSelectedFButtons.value,
+                Individual.F_SCORE_BUTTONS
+            )
         )
 
         viewModelScope.launch {

@@ -89,14 +89,28 @@ class AddIndividualCrashTest {
             composeRule.waitForIdle()
         }
 
-        // 4. Fill form including Arabic localized decimal digits and historical strike entry
+        // 4. Fill form including Arabic localized decimal digits, button-based Scores Breakdown, and historical strike entry
         composeRule.onNodeWithTag("input_fullname").performTextInput("أحمد علي")
         composeRule.onNodeWithTag("input_phone_number").performTextInput("+213555001122")
         composeRule.onNodeWithTag("input_length").performScrollTo().performTextReplacement("٢٤٫٥")
         composeRule.onNodeWithTag("input_width").performScrollTo().performTextReplacement("12.0")
-        composeRule.onNodeWithTag("input_sscore").performScrollTo().performTextReplacement("85.0")
-        composeRule.onNodeWithTag("input_fscore").performScrollTo().performTextReplacement("80.0")
-        composeRule.onNodeWithTag("input_cscore").performScrollTo().performTextReplacement("90.0")
+
+        // Manual S/F/C text fields are replaced with S, C, F button toggles (+1 point per button)
+        assertEquals(0, composeRule.onAllNodesWithTag("input_sscore").fetchSemanticsNodes().size)
+        assertEquals(0, composeRule.onAllNodesWithTag("input_cscore").fetchSemanticsNodes().size)
+        assertEquals(0, composeRule.onAllNodesWithTag("input_fscore").fetchSemanticsNodes().size)
+
+        composeRule.onNodeWithTag("score_btn_s_MTH").performScrollTo().performClick()
+        composeRule.onNodeWithTag("score_btn_s_PSS").performScrollTo().performClick()
+        composeRule.onNodeWithTag("score_btn_c_CINM").performScrollTo().performClick()
+        composeRule.onNodeWithTag("score_btn_c_COVRA").performScrollTo().performClick()
+        composeRule.onNodeWithTag("score_btn_c_CINFACE").performScrollTo().performClick()
+        composeRule.onNodeWithTag("score_btn_f_DGS").performScrollTo().performClick()
+        composeRule.onNodeWithTag("score_btn_f_Hldg_FTF").performScrollTo().performClick()
+        composeRule.onNodeWithTag("score_btn_f_Hardcore").performScrollTo().performClick()
+        // Toggle Hardcore off to confirm -1 when deselected
+        composeRule.onNodeWithTag("score_btn_f_Hardcore").performScrollTo().performClick()
+        composeRule.waitForIdle()
 
         composeRule.onNodeWithTag("add_historical_entry_btn").performScrollTo().performClick()
         composeRule.waitForIdle()
@@ -111,11 +125,19 @@ class AddIndividualCrashTest {
         }
         composeRule.onNodeWithText("أحمد علي").assertIsDisplayed()
 
-        // 6. Expand the individual's card in Records and verify direct strike-addition button (+1) is removed
+        // 6. Verify persisted S/C/F counts + selected tags and expanded card state
         val mainActivity = composeRule.activity
-        val savedId = runBlocking(Dispatchers.IO) {
-            AppDatabase.getDatabase(mainActivity).individualDao().getAllIndividualsList().first().id
+        val savedRecord = runBlocking(Dispatchers.IO) {
+            AppDatabase.getDatabase(mainActivity).individualDao().getAllIndividualsList().first()
         }
+        assertEquals(2.0, savedRecord.sScore, 0.001)
+        assertEquals(3.0, savedRecord.cScore, 0.001)
+        assertEquals(2.0, savedRecord.fScore, 0.001)
+        assertEquals("MTH,PSS", savedRecord.sTags)
+        assertEquals("CINM,COVRA,CINFACE", savedRecord.cTags)
+        assertEquals("DGS,Hldg FTF", savedRecord.fTags)
+
+        val savedId = savedRecord.id
         composeRule.onNodeWithTag("record_expand_btn_$savedId").performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("record_strike_count_$savedId").assertIsDisplayed()
@@ -209,8 +231,10 @@ class AddIndividualCrashTest {
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("data_entry_overlay").assertIsDisplayed()
 
-        // Edit name and confirm via bottom Save button (previously hidden/broken in edit mode)
+        // Edit name, toggle S & C score buttons, and confirm via bottom Save button
         composeRule.onNodeWithTag("input_fullname").performScrollTo().performTextReplacement("سارة المعدلة")
+        composeRule.onNodeWithTag("score_btn_s_HRDCORE").performScrollTo().performClick()
+        composeRule.onNodeWithTag("score_btn_c_CINA").performScrollTo().performClick()
         composeRule.onNodeWithTag("save_record_btn").performScrollTo().performClick()
         composeRule.waitUntil(timeoutMillis = 5_000L) {
             composeRule.onAllNodesWithTag("data_entry_overlay").fetchSemanticsNodes().isEmpty()
@@ -219,5 +243,14 @@ class AddIndividualCrashTest {
             composeRule.onAllNodesWithText("سارة المعدلة").fetchSemanticsNodes().isNotEmpty()
         }
         composeRule.onNodeWithText("سارة المعدلة").assertIsDisplayed()
+
+        val updatedRecord = runBlocking(Dispatchers.IO) {
+            AppDatabase.getDatabase(ctx).individualDao().getIndividualById(savedId)!!
+        }
+        assertEquals(1.0, updatedRecord.sScore, 0.001)
+        assertEquals(1.0, updatedRecord.cScore, 0.001)
+        assertEquals(0.0, updatedRecord.fScore, 0.001)
+        assertEquals("HRDCORE", updatedRecord.sTags)
+        assertEquals("CINA", updatedRecord.cTags)
     }
 }

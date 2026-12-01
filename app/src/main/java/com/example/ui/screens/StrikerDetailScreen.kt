@@ -145,6 +145,12 @@ private enum class StrikeTimelineFilter {
     HISTORICAL
 }
 
+private data class PendingHistoricalAdjust(
+    val year: Int,
+    val currentCount: Int,
+    val delta: Int
+)
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun StrikerDetailScreen(
@@ -213,6 +219,7 @@ fun StrikerDetailScreen(
     var showHistoricalEditDialog by remember { mutableStateOf(false) }
     var showMultiStrikeDialog by remember { mutableStateOf(false) }
     var strikeEventForLocationEdit by remember { mutableStateOf<StrikeEvent?>(null) }
+    var pendingHistoricalAdjust by remember { mutableStateOf<PendingHistoricalAdjust?>(null) }
 
     if (individual == null) {
         Box(
@@ -768,9 +775,42 @@ fun StrikerDetailScreen(
                                     fontFamily = PlusJakartaSans,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
-                                ScoreBarRow(label = "S", value = individual.sScore, accent = NeonSky, isDarkTheme = isDarkTheme)
-                                ScoreBarRow(label = "F", value = individual.fScore, accent = NeonViolet, isDarkTheme = isDarkTheme)
-                                ScoreBarRow(label = "C", value = individual.cScore, accent = NeonAmber, isDarkTheme = isDarkTheme)
+                                ScoreBarRow(
+                                    label = "S",
+                                    value = individual.sScore,
+                                    maxScale = if (individual.sTags.isNotBlank() || individual.sScore <= Individual.S_SCORE_BUTTONS.size) {
+                                        Individual.S_SCORE_BUTTONS.size.toDouble()
+                                    } else {
+                                        100.0
+                                    },
+                                    tagsRaw = individual.sTags,
+                                    accent = NeonSky,
+                                    isDarkTheme = isDarkTheme
+                                )
+                                ScoreBarRow(
+                                    label = "C",
+                                    value = individual.cScore,
+                                    maxScale = if (individual.cTags.isNotBlank() || individual.cScore <= Individual.C_SCORE_BUTTONS.size) {
+                                        Individual.C_SCORE_BUTTONS.size.toDouble()
+                                    } else {
+                                        100.0
+                                    },
+                                    tagsRaw = individual.cTags,
+                                    accent = NeonAmber,
+                                    isDarkTheme = isDarkTheme
+                                )
+                                ScoreBarRow(
+                                    label = "F",
+                                    value = individual.fScore,
+                                    maxScale = if (individual.fTags.isNotBlank() || individual.fScore <= Individual.F_SCORE_BUTTONS.size) {
+                                        Individual.F_SCORE_BUTTONS.size.toDouble()
+                                    } else {
+                                        100.0
+                                    },
+                                    tagsRaw = individual.fTags,
+                                    accent = NeonViolet,
+                                    isDarkTheme = isDarkTheme
+                                )
                             }
                         }
 
@@ -1000,21 +1040,19 @@ fun StrikerDetailScreen(
                                         accentRose = accentRose,
                                         onIncrement = {
                                             HapticHelper.triggerActionHaptic(context, isHapticFeedbackEnabled)
-                                            val updated = personHistoricalByYear.map { (y, c) ->
-                                                if (y == yr) y to (c + 1) else y to c
-                                            }
-                                            viewModel.saveHistoricalStrikesForPerson(individual.id, updated)
+                                            pendingHistoricalAdjust = PendingHistoricalAdjust(
+                                                year = yr,
+                                                currentCount = cnt,
+                                                delta = 1
+                                            )
                                         },
                                         onDecrement = {
                                             HapticHelper.triggerActionHaptic(context, isHapticFeedbackEnabled)
-                                            val updated = personHistoricalByYear.mapNotNull { (y, c) ->
-                                                if (y == yr) {
-                                                    if (c > 1) y to (c - 1) else null
-                                                } else {
-                                                    y to c
-                                                }
-                                            }
-                                            viewModel.saveHistoricalStrikesForPerson(individual.id, updated)
+                                            pendingHistoricalAdjust = PendingHistoricalAdjust(
+                                                year = yr,
+                                                currentCount = cnt,
+                                                delta = -1
+                                            )
                                         },
                                         onOpenEditor = {
                                             HapticHelper.triggerActionHaptic(context, isHapticFeedbackEnabled)
@@ -1669,6 +1707,95 @@ fun StrikerDetailScreen(
             onDismiss = { strikeEventForLocationEdit = null }
         )
     }
+
+    pendingHistoricalAdjust?.let { adjust ->
+        val nextCount = (adjust.currentCount + adjust.delta).coerceAtLeast(0)
+        val isIncrement = adjust.delta > 0
+        val confirmAccent = if (isIncrement) accentEmerald else accentRose
+        AlertDialog(
+            onDismissRequest = { pendingHistoricalAdjust = null },
+            modifier = Modifier.testTag("hist_adjust_confirm_dialog"),
+            containerColor = if (isDarkTheme) Color(0xFF0E1729) else Color(0xFFF8FAFC),
+            titleContentColor = MaterialTheme.colorScheme.onSurface,
+            textContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            title = {
+                Text(
+                    text = when {
+                        isAr && isIncrement -> "تأكيد إضافة ضربة (${adjust.year})"
+                        isAr -> "تأكيد إنقاص ضربة (${adjust.year})"
+                        isFr && isIncrement -> "Confirmer l'ajout (${adjust.year})"
+                        isFr -> "Confirmer la baisse (${adjust.year})"
+                        isIncrement -> "Confirm Strike Increase (${adjust.year})"
+                        else -> "Confirm Strike Decrease (${adjust.year})"
+                    },
+                    fontFamily = PlusJakartaSans,
+                    fontWeight = FontWeight.Black,
+                    fontSize = 16.sp
+                )
+            },
+            text = {
+                Text(
+                    text = when {
+                        isAr && nextCount == 0 ->
+                            "هل تريد إنقاص ضربات سنة ${adjust.year} من ${adjust.currentCount} إلى 0 وإزالة هذه السنة من السجل؟"
+                        isAr && isIncrement ->
+                            "هل تريد زيادة ضربات سنة ${adjust.year} من ${adjust.currentCount} إلى $nextCount؟"
+                        isAr ->
+                            "هل تريد إنقاص ضربات سنة ${adjust.year} من ${adjust.currentCount} إلى $nextCount؟"
+                        isFr && nextCount == 0 ->
+                            "Réduire ${adjust.year} de ${adjust.currentCount} à 0 et supprimer cette année ?"
+                        isFr ->
+                            "Modifier ${adjust.year} de ${adjust.currentCount} à $nextCount ?"
+                        nextCount == 0 ->
+                            "Decrease ${adjust.year} from ${adjust.currentCount} to 0 and remove this year entry?"
+                        else ->
+                            "Update ${adjust.year} strikes from ${adjust.currentCount} to $nextCount?"
+                    },
+                    fontFamily = PlusJakartaSans,
+                    fontSize = 13.5.sp
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        HapticHelper.triggerActionHaptic(context, isHapticFeedbackEnabled)
+                        val updated = personHistoricalByYear.mapNotNull { (y, c) ->
+                            if (y == adjust.year) {
+                                val next = c + adjust.delta
+                                if (next > 0) y to next else null
+                            } else {
+                                y to c
+                            }
+                        }
+                        viewModel.saveHistoricalStrikesForPerson(individual.id, updated)
+                        pendingHistoricalAdjust = null
+                    },
+                    modifier = Modifier.testTag("btn_confirm_hist_adjust")
+                ) {
+                    Text(
+                        text = when {
+                            isAr && isIncrement -> "تأكيد الزيادة (+1)"
+                            isAr -> "تأكيد الإنقاص (-1)"
+                            isFr -> "Confirmer"
+                            isIncrement -> "Confirm (+1)"
+                            else -> "Confirm (-1)"
+                        },
+                        color = confirmAccent,
+                        fontWeight = FontWeight.ExtraBold,
+                        fontFamily = PlusJakartaSans
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { pendingHistoricalAdjust = null },
+                    modifier = Modifier.testTag("btn_cancel_hist_adjust")
+                ) {
+                    Text(stringResource(R.string.cancel))
+                }
+            }
+        )
+    }
 }
 
 @Composable
@@ -1853,10 +1980,13 @@ private fun DimensionTile(
 private fun ScoreBarRow(
     label: String,
     value: Double,
+    maxScale: Double = 100.0,
+    tagsRaw: String = "",
     accent: Color,
     isDarkTheme: Boolean
 ) {
-    val progress = (value / 100.0).toFloat().coerceIn(0.04f, 1f)
+    val safeScale = maxScale.coerceAtLeast(1.0)
+    val progress = if (value <= 0.0) 0f else (value / safeScale).toFloat().coerceIn(0.06f, 1f)
     Column(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(4.dp)
@@ -1866,15 +1996,32 @@ private fun ScoreBarRow(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.weight(1f)
+            ) {
+                Text(
+                    text = label,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Black,
+                    fontFamily = PlusJakartaSans,
+                    color = accent
+                )
+                if (tagsRaw.isNotBlank()) {
+                    Text(
+                        text = tagsRaw.split(",").joinToString(" · ") { it.trim() },
+                        fontSize = 10.5.sp,
+                        fontWeight = FontWeight.Medium,
+                        fontFamily = PlusJakartaSans,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
             Text(
-                text = label,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Black,
-                fontFamily = PlusJakartaSans,
-                color = accent
-            )
-            Text(
-                text = "$value",
+                text = Individual.formatNumber(value),
                 fontSize = 12.5.sp,
                 fontWeight = FontWeight.ExtraBold,
                 fontFamily = PlusJakartaSans,
@@ -1888,17 +2035,19 @@ private fun ScoreBarRow(
                 .clip(CircleShape)
                 .background(if (isDarkTheme) Color(0x22FFFFFF) else Color(0xFFE2E8F0))
         ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth(progress)
-                    .height(7.dp)
-                    .clip(CircleShape)
-                    .background(
-                        Brush.horizontalGradient(
-                            listOf(accent.copy(alpha = 0.72f), accent)
+            if (progress > 0f) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(progress)
+                        .height(7.dp)
+                        .clip(CircleShape)
+                        .background(
+                            Brush.horizontalGradient(
+                                listOf(accent.copy(alpha = 0.72f), accent)
+                            )
                         )
-                    )
-            )
+                )
+            }
         }
     }
 }
@@ -2267,7 +2416,7 @@ private fun HistoricalYearLedgerRow(
             }
         }
 
-        // Direct Quick-Adjust - / + Stepper Controls
+        // Borderless Quick-Adjust - / + Icons (NO surrounding circles or boxes; confirmation required on tap)
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(2.dp)
@@ -2276,49 +2425,29 @@ private fun HistoricalYearLedgerRow(
                 modifier = Modifier
                     .testTag("inline_dec_hist_year_${individualId}_$year")
                     .minimumInteractiveComponentSize()
-                    .clip(CircleShape)
                     .clickable(onClick = onDecrement),
                 contentAlignment = Alignment.Center
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(34.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(accentRose.copy(alpha = if (isDarkTheme) 0.16f else 0.12f))
-                        .border(0.9.dp, accentRose.copy(alpha = 0.45f), RoundedCornerShape(10.dp)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Remove,
-                        contentDescription = if (isAr) "إنقاص ضربة لسنة $year" else "Decrease $year",
-                        tint = accentRose,
-                        modifier = Modifier.size(16.dp)
-                    )
-                }
+                Icon(
+                    imageVector = Icons.Default.Remove,
+                    contentDescription = if (isAr) "إنقاص ضربة لسنة $year" else "Decrease $year",
+                    tint = accentRose,
+                    modifier = Modifier.size(20.dp)
+                )
             }
             Box(
                 modifier = Modifier
                     .testTag("inline_inc_hist_year_${individualId}_$year")
                     .minimumInteractiveComponentSize()
-                    .clip(CircleShape)
                     .clickable(onClick = onIncrement),
                 contentAlignment = Alignment.Center
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(34.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(accentEmerald.copy(alpha = if (isDarkTheme) 0.18f else 0.13f))
-                        .border(0.9.dp, accentEmerald.copy(alpha = 0.5f), RoundedCornerShape(10.dp)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Add,
-                        contentDescription = if (isAr) "زيادة ضربة لسنة $year" else "Increase $year",
-                        tint = accentEmerald,
-                        modifier = Modifier.size(16.dp)
-                    )
-                }
+                Icon(
+                    imageVector = Icons.Default.Add,
+                    contentDescription = if (isAr) "زيادة ضربة لسنة $year" else "Increase $year",
+                    tint = accentEmerald,
+                    modifier = Modifier.size(20.dp)
+                )
             }
         }
     }

@@ -15,10 +15,13 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -127,6 +130,12 @@ fun DataEntryDialog(
     val sScore by viewModel.formSScore.collectAsStateWithLifecycle()
     val fScore by viewModel.formFScore.collectAsStateWithLifecycle()
     val cScore by viewModel.formCScore.collectAsStateWithLifecycle()
+    val selectedSButtons by viewModel.formSelectedSButtons.collectAsStateWithLifecycle()
+    val selectedCButtons by viewModel.formSelectedCButtons.collectAsStateWithLifecycle()
+    val selectedFButtons by viewModel.formSelectedFButtons.collectAsStateWithLifecycle()
+    val isSLegacyManual by viewModel.isSLegacyManual.collectAsStateWithLifecycle()
+    val isCLegacyManual by viewModel.isCLegacyManual.collectAsStateWithLifecycle()
+    val isFLegacyManual by viewModel.isFLegacyManual.collectAsStateWithLifecycle()
     val error by viewModel.formError.collectAsStateWithLifecycle()
     val historicalEntries by viewModel.formHistoricalEntries.collectAsStateWithLifecycle()
     val firstStrikeLat by viewModel.formFirstStrikeLat.collectAsStateWithLifecycle()
@@ -751,56 +760,89 @@ fun DataEntryDialog(
 
                                     Spacer(modifier = Modifier.height(12.dp))
 
+                                    val sDisplayVal = Individual.formatNumber(
+                                        IndividualViewModel.parseLocalizedDouble(sScore) ?: 0.0
+                                    )
+                                    val cDisplayVal = Individual.formatNumber(
+                                        IndividualViewModel.parseLocalizedDouble(cScore) ?: 0.0
+                                    )
+                                    val fDisplayVal = Individual.formatNumber(
+                                        IndividualViewModel.parseLocalizedDouble(fScore) ?: 0.0
+                                    )
+
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
                                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                                     ) {
-                                        OutlinedTextField(
-                                            value = sScore,
-                                            onValueChange = { viewModel.formSScore.value = it },
+                                        ScoreSummaryPill(
+                                            category = "S",
+                                            valueText = sDisplayVal,
+                                            accent = accentCyan,
+                                            isDarkTheme = isDarkTheme,
                                             modifier = Modifier
                                                 .weight(1f)
-                                                .testTag("input_sscore"),
-                                            label = { Text("S") },
-                                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                                            singleLine = true,
-                                            shape = RoundedCornerShape(12.dp),
-                                            colors = OutlinedTextFieldDefaults.colors(
-                                                focusedBorderColor = NeonCyan,
-                                                unfocusedBorderColor = Color(0x3338BDF8)
-                                            )
+                                                .testTag("score_total_s")
+                                        )
+                                        ScoreSummaryPill(
+                                            category = "C",
+                                            valueText = cDisplayVal,
+                                            accent = accentAmber,
+                                            isDarkTheme = isDarkTheme,
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .testTag("score_total_c")
+                                        )
+                                        ScoreSummaryPill(
+                                            category = "F",
+                                            valueText = fDisplayVal,
+                                            accent = accentViolet,
+                                            isDarkTheme = isDarkTheme,
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .testTag("score_total_f")
+                                        )
+                                    }
+
+                                    Spacer(modifier = Modifier.height(12.dp))
+
+                                    Column(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                                    ) {
+                                        ScoreCategoryButtonPanel(
+                                            categoryKey = "S",
+                                            buttons = Individual.S_SCORE_BUTTONS,
+                                            selectedButtons = selectedSButtons,
+                                            scoreDisplayText = sDisplayVal,
+                                            isLegacyManual = isSLegacyManual,
+                                            accent = accentCyan,
+                                            currentLang = currentLang,
+                                            isDarkTheme = isDarkTheme,
+                                            onToggleButton = { viewModel.toggleSButton(it) }
                                         )
 
-                                        OutlinedTextField(
-                                            value = fScore,
-                                            onValueChange = { viewModel.formFScore.value = it },
-                                            modifier = Modifier
-                                                .weight(1f)
-                                                .testTag("input_fscore"),
-                                            label = { Text("F") },
-                                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                                            singleLine = true,
-                                            shape = RoundedCornerShape(12.dp),
-                                            colors = OutlinedTextFieldDefaults.colors(
-                                                focusedBorderColor = NeonViolet,
-                                                unfocusedBorderColor = Color(0x33A855F7)
-                                            )
+                                        ScoreCategoryButtonPanel(
+                                            categoryKey = "C",
+                                            buttons = Individual.C_SCORE_BUTTONS,
+                                            selectedButtons = selectedCButtons,
+                                            scoreDisplayText = cDisplayVal,
+                                            isLegacyManual = isCLegacyManual,
+                                            accent = accentAmber,
+                                            currentLang = currentLang,
+                                            isDarkTheme = isDarkTheme,
+                                            onToggleButton = { viewModel.toggleCButton(it) }
                                         )
 
-                                        OutlinedTextField(
-                                            value = cScore,
-                                            onValueChange = { viewModel.formCScore.value = it },
-                                            modifier = Modifier
-                                                .weight(1f)
-                                                .testTag("input_cscore"),
-                                            label = { Text("C") },
-                                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                                            singleLine = true,
-                                            shape = RoundedCornerShape(12.dp),
-                                            colors = OutlinedTextFieldDefaults.colors(
-                                                focusedBorderColor = NeonAmber,
-                                                unfocusedBorderColor = Color(0x33F59E0B)
-                                            )
+                                        ScoreCategoryButtonPanel(
+                                            categoryKey = "F",
+                                            buttons = Individual.F_SCORE_BUTTONS,
+                                            selectedButtons = selectedFButtons,
+                                            scoreDisplayText = fDisplayVal,
+                                            isLegacyManual = isFLegacyManual,
+                                            accent = accentViolet,
+                                            currentLang = currentLang,
+                                            isDarkTheme = isDarkTheme,
+                                            onToggleButton = { viewModel.toggleFButton(it) }
                                         )
                                     }
 
@@ -1534,3 +1576,198 @@ fun DataEntryDialog(
         }
     }
 }
+
+@Composable
+private fun ScoreSummaryPill(
+    category: String,
+    valueText: String,
+    accent: Color,
+    isDarkTheme: Boolean,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier
+            .clip(RoundedCornerShape(12.dp))
+            .background(accent.copy(alpha = if (isDarkTheme) 0.14f else 0.10f))
+            .border(1.dp, accent.copy(alpha = 0.45f), RoundedCornerShape(12.dp))
+            .padding(horizontal = 10.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = category,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Black,
+            color = accent
+        )
+        Text(
+            text = valueText,
+            fontSize = 15.sp,
+            fontWeight = FontWeight.Black,
+            color = MaterialTheme.colorScheme.onSurface
+        )
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ScoreCategoryButtonPanel(
+    categoryKey: String,
+    buttons: List<String>,
+    selectedButtons: Set<String>,
+    scoreDisplayText: String,
+    isLegacyManual: Boolean,
+    accent: Color,
+    currentLang: String,
+    isDarkTheme: Boolean,
+    onToggleButton: (String) -> Unit
+) {
+    val panelBg = if (isDarkTheme) Color(0x160F172A) else Color(0xFFF8FAFC)
+    val panelBorder = accent.copy(alpha = if (selectedButtons.isNotEmpty()) 0.55f else 0.25f)
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(panelBg)
+            .border(1.dp, panelBorder, RoundedCornerShape(14.dp))
+            .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(28.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(accent.copy(alpha = if (isDarkTheme) 0.22f else 0.14f))
+                        .border(1.dp, accent.copy(alpha = 0.6f), RoundedCornerShape(8.dp)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = categoryKey,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Black,
+                        color = accent
+                    )
+                }
+
+                Text(
+                    text = when (currentLang) {
+                        "ar" -> "+1 نقطة لكل زر"
+                        "fr" -> "+1 pt par bouton"
+                        else -> "+1 pt per button"
+                    },
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(9.dp))
+                    .background(accent.copy(alpha = if (isDarkTheme) 0.18f else 0.12f))
+                    .border(1.dp, accent.copy(alpha = 0.45f), RoundedCornerShape(9.dp))
+                    .padding(horizontal = 9.dp, vertical = 4.dp)
+            ) {
+                Text(
+                    text = if (isLegacyManual) {
+                        when (currentLang) {
+                            "ar" -> "سابق: $scoreDisplayText"
+                            "fr" -> "Ancien: $scoreDisplayText"
+                            else -> "Legacy: $scoreDisplayText"
+                        }
+                    } else {
+                        "${selectedButtons.size} / ${buttons.size}"
+                    },
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = accent
+                )
+            }
+        }
+
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            buttons.forEach { label ->
+                val isSelected = label in selectedButtons
+                val tagSlug = label.replace(Regex("\\s+"), "_")
+                val chipBg = when {
+                    isSelected -> accent.copy(alpha = if (isDarkTheme) 0.25f else 0.16f)
+                    isDarkTheme -> Color(0x16FFFFFF)
+                    else -> Color(0xFFE2E8F0)
+                }
+                val chipBorder = when {
+                    isSelected -> accent
+                    isDarkTheme -> Color(0x28FFFFFF)
+                    else -> Color(0xFFCBD5E1)
+                }
+
+                Box(
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .defaultMinSize(minHeight = 40.dp)
+                        .clip(RoundedCornerShape(11.dp))
+                        .background(chipBg)
+                        .border(if (isSelected) 1.5.dp else 1.dp, chipBorder, RoundedCornerShape(11.dp))
+                        .clickable { onToggleButton(label) }
+                        .padding(horizontal = 11.dp, vertical = 8.dp)
+                        .testTag("score_btn_${categoryKey.lowercase()}_$tagSlug"),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        Icon(
+                            imageVector = if (isSelected) Icons.Default.Check else Icons.Default.Add,
+                            contentDescription = if (isSelected) {
+                                when (currentLang) {
+                                    "ar" -> "إزالة $label"
+                                    "fr" -> "Retirer $label"
+                                    else -> "Remove $label"
+                                }
+                            } else {
+                                when (currentLang) {
+                                    "ar" -> "إضافة $label"
+                                    "fr" -> "Ajouter $label"
+                                    else -> "Add $label"
+                                }
+                            },
+                            tint = if (isSelected) accent else MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Text(
+                            text = label,
+                            fontSize = 12.5.sp,
+                            fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.SemiBold,
+                            color = if (isSelected) accent else MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        if (isSelected) {
+                            Text(
+                                text = "+1",
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Black,
+                                color = accent
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
