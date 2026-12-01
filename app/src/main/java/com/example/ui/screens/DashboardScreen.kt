@@ -43,6 +43,7 @@ import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Dashboard
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.FilterAlt
 import androidx.compose.material.icons.filled.FitnessCenter
@@ -890,13 +891,49 @@ fun IndividualRecordCard(
 
                 Spacer(modifier = Modifier.width(8.dp))
 
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(boostBg)
-                        .border(1.dp, boostColor.copy(alpha = 0.6f), RoundedCornerShape(10.dp))
-                        .padding(horizontal = 10.dp, vertical = 4.dp)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(accentCyan.copy(alpha = if (darkTheme) 0.14f else 0.10f))
+                            .border(0.9.dp, accentCyan.copy(alpha = 0.45f), RoundedCornerShape(10.dp))
+                            .clickable {
+                                HapticHelper.triggerActionHaptic(context, isHapticFeedbackEnabled)
+                                onEdit()
+                            }
+                            .padding(horizontal = 9.dp, vertical = 4.dp)
+                            .testTag("card_quick_edit_btn_${individual.id}"),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Edit,
+                                contentDescription = stringResource(R.string.update_record),
+                                tint = accentCyan,
+                                modifier = Modifier.size(12.dp)
+                            )
+                            Text(
+                                text = if (isAr) "تعديل" else "Edit",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = accentCyan
+                            )
+                        }
+                    }
+
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(boostBg)
+                            .border(1.dp, boostColor.copy(alpha = 0.6f), RoundedCornerShape(10.dp))
+                            .padding(horizontal = 10.dp, vertical = 4.dp)
+                    ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
                             text = if (isAr) "التعزيز: " else "BOOST: ",
@@ -913,6 +950,7 @@ fun IndividualRecordCard(
                             color = boostColor
                         )
                     }
+                }
                 }
             }
         }
