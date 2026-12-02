@@ -23,7 +23,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.EmojiEvents
@@ -444,88 +443,6 @@ fun ComparisonScreen(
                     currentLang = currentLang,
                     isDarkTheme = isDarkTheme
                 )
-            }
-
-            // Side-by-Side Quick Strike Action Row
-            item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    // Strike A
-                    LiquidGlassCard(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clickable { viewModel.incrementStrikeForId(a.id, 1) },
-                        shape = RoundedCornerShape(16.dp),
-                        darkTheme = isDarkTheme
-                    ) {
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text(
-                                text = if (isAr) "ضربة ${a.fullName.take(8)}" else "STRIKE ${a.fullName.take(8)}",
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = accentCyan
-                            )
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(
-                                    imageVector = Icons.Default.Bolt,
-                                    contentDescription = null,
-                                    tint = accentCyan,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text(
-                                    text = "+1",
-                                    fontSize = 16.sp,
-                                    fontWeight = FontWeight.Black,
-                                    color = accentCyan
-                                )
-                            }
-                        }
-                    }
-
-                    // Strike B
-                    LiquidGlassCard(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clickable { viewModel.incrementStrikeForId(b.id, 1) },
-                        shape = RoundedCornerShape(16.dp),
-                        darkTheme = isDarkTheme
-                    ) {
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text(
-                                text = if (isAr) "ضربة ${b.fullName.take(8)}" else "STRIKE ${b.fullName.take(8)}",
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = accentViolet
-                            )
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(
-                                    imageVector = Icons.Default.Bolt,
-                                    contentDescription = null,
-                                    tint = accentViolet,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text(
-                                    text = "+1",
-                                    fontSize = 16.sp,
-                                    fontWeight = FontWeight.Black,
-                                    color = accentViolet
-                                )
-                            }
-                        }
-                    }
-                }
             }
         } else {
             item {

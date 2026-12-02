@@ -973,7 +973,7 @@ fun FirstStrikeHeatmapScreen(
             }
         }
 
-        // 2. Floating Top Overlay Buttons (Search Individuals on Left, Filter Strip in Center, Know My Location on Right)
+        // 2. Floating Top Overlay Buttons (Search Individuals on Left, Filter Strip in Center, Layers/View Mode on Right)
         Row(
             modifier = Modifier
                 .align(Alignment.TopCenter)
@@ -1102,26 +1102,33 @@ fun FirstStrikeHeatmapScreen(
                 }
             }
 
-            // Right: Floating Know My Location Trigger
+            // Right: Floating Layers / Map Mode Switcher Trigger
             IconButton(
-                onClick = triggerKnowMyLocation,
+                onClick = {
+                    showLayersMenu = !showLayersMenu
+                    if (showLayersMenu) showPeopleSearchMenu = false
+                },
                 modifier = Modifier
                     .minimumInteractiveComponentSize()
                     .size(48.dp)
                     .clip(CircleShape)
                     .background(glassBg)
-                    .border(1.dp, glassBorder, CircleShape)
-                    .testTag("heatmap_know_location_btn")
+                    .border(
+                        width = if (showLayersMenu) 1.4.dp else 1.dp,
+                        color = if (showLayersMenu) accentCyan else glassBorder,
+                        shape = CircleShape
+                    )
+                    .testTag("heatmap_layers_btn")
             ) {
                 Icon(
-                    imageVector = Icons.Default.MyLocation,
+                    imageVector = Icons.Default.Layers,
                     contentDescription = when {
-                        isAr -> "موقعي الحالي"
-                        isFr -> "Ma position"
-                        else -> "Know My Location"
+                        isAr -> "طبقات الخريطة"
+                        isFr -> "Couches de carte"
+                        else -> "Map Layers"
                     },
                     tint = accentCyan,
-                    modifier = Modifier.size(21.dp)
+                    modifier = Modifier.size(22.dp)
                 )
             }
         }
@@ -1425,7 +1432,7 @@ fun FirstStrikeHeatmapScreen(
             }
         }
 
-        // 3. Top-Right Floating Stack: Layers/View Mode Button directly below Know My Location Button + Popover
+        // 3. Top-Right Floating Stack: Know My Location Button directly below Layers/View Mode Button + Popover
         Column(
             modifier = Modifier
                 .align(Alignment.TopEnd)
@@ -1436,31 +1443,24 @@ fun FirstStrikeHeatmapScreen(
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             IconButton(
-                onClick = {
-                    showLayersMenu = !showLayersMenu
-                    if (showLayersMenu) showPeopleSearchMenu = false
-                },
+                onClick = triggerKnowMyLocation,
                 modifier = Modifier
                     .minimumInteractiveComponentSize()
                     .size(48.dp)
                     .clip(CircleShape)
                     .background(glassBg)
-                    .border(
-                        width = if (showLayersMenu) 1.4.dp else 1.dp,
-                        color = if (showLayersMenu) accentCyan else glassBorder,
-                        shape = CircleShape
-                    )
-                    .testTag("heatmap_layers_btn")
+                    .border(1.dp, glassBorder, CircleShape)
+                    .testTag("heatmap_know_location_btn")
             ) {
                 Icon(
-                    imageVector = Icons.Default.Layers,
+                    imageVector = Icons.Default.MyLocation,
                     contentDescription = when {
-                        isAr -> "طبقات الخريطة"
-                        isFr -> "Couches de carte"
-                        else -> "Map Layers"
+                        isAr -> "موقعي الحالي"
+                        isFr -> "Ma position"
+                        else -> "Know My Location"
                     },
                     tint = accentCyan,
-                    modifier = Modifier.size(22.dp)
+                    modifier = Modifier.size(21.dp)
                 )
             }
 

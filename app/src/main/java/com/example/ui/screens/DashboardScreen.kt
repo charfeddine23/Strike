@@ -1016,7 +1016,7 @@ fun IndividualRecordCard(
                             modifier = Modifier.size(13.dp)
                         )
                         Text(
-                            text = if (isAr) "+1 ضربة" else "+1 Strike",
+                            text = if (isAr) "ضربة" else "Strike",
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
                             color = accentAmber,

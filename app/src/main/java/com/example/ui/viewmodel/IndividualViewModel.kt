@@ -1083,17 +1083,6 @@ class IndividualViewModel(
         _personBId.value = a
     }
 
-    fun incrementStrikeForId(id: Long, delta: Int = 1) {
-        recordStrikesWithLocation(
-            id = id,
-            delta = delta,
-            isFirstStrike = false,
-            lat = null,
-            lng = null,
-            placeName = ""
-        )
-    }
-
     fun recordStrikesWithLocation(
         id: Long,
         delta: Int = 1,

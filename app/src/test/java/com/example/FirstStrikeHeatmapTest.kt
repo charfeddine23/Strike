@@ -519,8 +519,8 @@ class FirstStrikeHeatmapTest {
         val knowLocBounds = knowLocBtn.getBoundsInRoot()
 
         assertTrue(
-            "Layers/View mode button (${layersBounds.top}) must sit directly below Location icon button (${knowLocBounds.bottom})",
-            knowLocBounds.bottom <= layersBounds.top
+            "Location icon button (${knowLocBounds.top}) must sit directly below Layers/View mode button (${layersBounds.bottom})",
+            layersBounds.bottom <= knowLocBounds.top
         )
         assertEquals(
             0,
