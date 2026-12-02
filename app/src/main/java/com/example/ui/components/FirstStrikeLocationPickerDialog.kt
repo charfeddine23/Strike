@@ -41,8 +41,10 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
@@ -92,6 +94,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.zIndex
 import kotlin.math.roundToInt
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
@@ -260,16 +263,17 @@ fun FirstStrikeLocationPickerDialog(
         contentAlignment = Alignment.Center
     ) {
         val compactMapHeight = when {
-            imeVisible -> 140.dp
-            allowCategorySelection -> minOf(295.dp, (maxHeight * 0.37f).coerceAtLeast(195.dp))
-            existingPersonLocations.isNotEmpty() -> minOf(235.dp, (maxHeight * 0.32f).coerceAtLeast(165.dp))
-            else -> minOf(250.dp, (maxHeight * 0.34f).coerceAtLeast(175.dp))
+            imeVisible -> 135.dp
+            allowCategorySelection -> (maxHeight * 0.30f).coerceIn(155.dp, 250.dp)
+            existingPersonLocations.isNotEmpty() -> (maxHeight * 0.28f).coerceIn(145.dp, 225.dp)
+            else -> (maxHeight * 0.31f).coerceIn(160.dp, 240.dp)
         }
 
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .widthIn(max = 580.dp)
+                .heightIn(max = maxHeight)
                 .clip(RoundedCornerShape(24.dp))
                 .background(bgColor)
                 .border(1.2.dp, borderColor, RoundedCornerShape(24.dp))
@@ -410,67 +414,6 @@ fun FirstStrikeLocationPickerDialog(
                         )
                     }
                 }
-
-                AnimatedVisibility(visible = searchResults.isNotEmpty()) {
-                    LazyColumn(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(max = if (imeVisible) 120.dp else 180.dp)
-                            .clip(RoundedCornerShape(18.dp))
-                            .background(panelBg)
-                            .border(1.dp, borderColor, RoundedCornerShape(18.dp))
-                            .testTag("picker_search_results"),
-                        contentPadding = PaddingValues(6.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        items(searchResults) { place ->
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .clickable {
-                                        selectedLat = place.lat
-                                        selectedLng = place.lng
-                                        selectedPlaceName = place.shortLabel.ifBlank { place.displayName }
-                                        searchResults = emptyList()
-                                        focusManager.clearFocus()
-                                        keyboardController?.hide()
-                                        mapLibreRef?.let { map ->
-                                            MapStyleHelper.animateCameraTo(map, place.lat, place.lng, zoom = 14.5, durationMs = 800)
-                                        }
-                                    }
-                                    .padding(horizontal = 12.dp, vertical = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.LocationOn,
-                                    contentDescription = null,
-                                    tint = accentCyan,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = place.shortLabel,
-                                        fontSize = 13.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        fontFamily = PlusJakartaSans,
-                                        color = textPrimary,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    Text(
-                                        text = place.displayName,
-                                        fontSize = 11.sp,
-                                        color = textSecondary,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
             }
 
             // Sync existing person strike pins whenever data/theme changes on live MapLibre style
@@ -497,17 +440,18 @@ fun FirstStrikeLocationPickerDialog(
                 }
             }
 
-            // 2. Framed Compact Map Viewport (proportionally sized height so dialog stays crisp & uncluttered)
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(compactMapHeight)
-                    .onSizeChanged { mapFrameSizePx = it }
-                    .clip(RoundedCornerShape(20.dp))
-                    .border(1.1.dp, borderColor, RoundedCornerShape(20.dp))
-                    .clipToBounds()
-                    .testTag("picker_map_frame")
-            ) {
+            // 2. Framed Compact Map Viewport + Floating Search Dropdown Overlay
+            Box(modifier = Modifier.fillMaxWidth()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(compactMapHeight)
+                        .onSizeChanged { mapFrameSizePx = it }
+                        .clip(RoundedCornerShape(20.dp))
+                        .border(1.1.dp, borderColor, RoundedCornerShape(20.dp))
+                        .clipToBounds()
+                        .testTag("picker_map_frame")
+                ) {
                 if (!isRobolectricRuntime()) {
                     val mapView = remember {
                         MapStyleHelper.createHighPrecisionMapView(context).apply {
@@ -826,11 +770,87 @@ fun FirstStrikeLocationPickerDialog(
                 }
             }
 
-            // 2b. Person's Existing Registered Map Strikes Strip (quick jump & inspect inside picker)
-            if (!imeVisible && existingPersonLocations.isNotEmpty()) {
+                androidx.compose.animation.AnimatedVisibility(
+                    visible = searchResults.isNotEmpty(),
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(6.dp)
+                        .zIndex(5f)
+                ) {
+                    LazyColumn(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = (compactMapHeight - 12.dp).coerceAtLeast(110.dp))
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(panelBg)
+                            .border(1.dp, borderColor, RoundedCornerShape(16.dp))
+                            .testTag("picker_search_results"),
+                        contentPadding = PaddingValues(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        items(searchResults) { place ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .clickable {
+                                        selectedLat = place.lat
+                                        selectedLng = place.lng
+                                        selectedPlaceName = place.shortLabel.ifBlank { place.displayName }
+                                        searchResults = emptyList()
+                                        focusManager.clearFocus()
+                                        keyboardController?.hide()
+                                        mapLibreRef?.let { map ->
+                                            MapStyleHelper.animateCameraTo(map, place.lat, place.lng, zoom = 14.5, durationMs = 800)
+                                        }
+                                    }
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.LocationOn,
+                                    contentDescription = null,
+                                    tint = accentCyan,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = place.shortLabel,
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        fontFamily = PlusJakartaSans,
+                                        color = textPrimary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = place.displayName,
+                                        fontSize = 11.sp,
+                                        color = textSecondary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 2b + 3a. Scrollable Middle Section (Saved Strikes Strip + Category/Place Preview)
+            if (!imeVisible) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .weight(1f, fill = false)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    if (existingPersonLocations.isNotEmpty()) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
                         .clip(RoundedCornerShape(14.dp))
                         .background(panelBg)
                         .border(0.9.dp, borderColor.copy(alpha = 0.65f), RoundedCornerShape(14.dp))
@@ -897,143 +917,153 @@ fun FirstStrikeLocationPickerDialog(
                                 )
                             }
                         }
+                        }
+                    }
+                    }
+
+                    // 3a. Category & Resolved Place Preview Card
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(18.dp))
+                            .background(panelBg)
+                            .border(1.1.dp, borderColor, RoundedCornerShape(18.dp))
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        if (allowCategorySelection) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                val firstSelected = isFirstStrikeSelected
+                                val firstBg = if (firstSelected) NeonAmber.copy(alpha = 0.22f) else Color.Transparent
+                                val firstBorder = if (firstSelected) NeonAmber else borderColor.copy(alpha = 0.4f)
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .minimumInteractiveComponentSize()
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(firstBg)
+                                        .border(1.2.dp, firstBorder, RoundedCornerShape(12.dp))
+                                        .clickable { isFirstStrikeSelected = true }
+                                        .padding(horizontal = 10.dp, vertical = 8.dp)
+                                        .testTag("picker_category_first_strike"),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = when {
+                                            isAr -> "ضربة أولى (First)"
+                                            isFr -> "Premier Strike"
+                                            else -> "First Strike"
+                                        },
+                                        fontSize = 11.5.sp,
+                                        fontWeight = if (firstSelected) FontWeight.ExtraBold else FontWeight.SemiBold,
+                                        color = if (firstSelected) NeonAmber else textSecondary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+
+                                val routineSelected = !isFirstStrikeSelected
+                                val routineBg = if (routineSelected) routineMagenta.copy(alpha = 0.22f) else Color.Transparent
+                                val routineBorder = if (routineSelected) routineMagenta else borderColor.copy(alpha = 0.4f)
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .minimumInteractiveComponentSize()
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(routineBg)
+                                        .border(1.2.dp, routineBorder, RoundedCornerShape(12.dp))
+                                        .clickable { isFirstStrikeSelected = false }
+                                        .padding(horizontal = 10.dp, vertical = 8.dp)
+                                        .testTag("picker_category_routine_strike"),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = when {
+                                            isAr -> "سترايك روتيني"
+                                            isFr -> "Strike routinier"
+                                            else -> "Routine Strike"
+                                        },
+                                        fontSize = 11.5.sp,
+                                        fontWeight = if (routineSelected) FontWeight.ExtraBold else FontWeight.SemiBold,
+                                        color = if (routineSelected) routineMagenta else textSecondary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                        }
+
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(
+                                    text = titleOverride ?: when {
+                                        allowCategorySelection && !isFirstStrikeSelected -> when {
+                                            isAr -> "موقع السترايك الروتيني المحدد"
+                                            isFr -> "Lieu du strike routinier"
+                                            else -> "Selected Routine Strike Location"
+                                        }
+                                        isAr -> "موقع الضربة الأولى المحدد"
+                                        isFr -> "Lieu du premier strike sélectionné"
+                                        else -> "Selected First-Strike Location"
+                                    },
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = activeAccent,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f, fill = false)
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = String.format(Locale.US, "%.4f, %.4f", selectedLat, selectedLng),
+                                    fontSize = 10.5.sp,
+                                    fontFamily = PlusJakartaSans,
+                                    color = textSecondary,
+                                    maxLines = 1
+                                )
+                            }
+                            Text(
+                                text = if (isReverseGeocoding) {
+                                    when {
+                                        isAr -> "جاري تحديد اسم الموقع..."
+                                        isFr -> "Résolution de l'adresse..."
+                                        else -> "Resolving address..."
+                                    }
+                                } else {
+                                    selectedPlaceName
+                                },
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                fontFamily = PlusJakartaSans,
+                                color = textPrimary,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.testTag("picker_resolved_place_name")
+                            )
+                        }
                     }
                 }
             }
 
-            // 3. Bottom Address Preview & Confirm Card (always strictly within screen frame)
+            // 3b. Pinned Bottom Action Bar (Clear & Confirm always reachable)
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(20.dp))
+                    .clip(RoundedCornerShape(18.dp))
                     .background(panelBg)
-                    .border(1.1.dp, borderColor, RoundedCornerShape(20.dp))
-                    .padding(horizontal = 14.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                    .border(1.1.dp, borderColor, RoundedCornerShape(18.dp))
+                    .padding(horizontal = 12.dp, vertical = 10.dp)
             ) {
-                if (!imeVisible) {
-                    if (allowCategorySelection) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            val firstSelected = isFirstStrikeSelected
-                            val firstBg = if (firstSelected) NeonAmber.copy(alpha = 0.22f) else Color.Transparent
-                            val firstBorder = if (firstSelected) NeonAmber else borderColor.copy(alpha = 0.4f)
-                            Box(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .minimumInteractiveComponentSize()
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(firstBg)
-                                    .border(1.2.dp, firstBorder, RoundedCornerShape(12.dp))
-                                    .clickable { isFirstStrikeSelected = true }
-                                    .padding(horizontal = 10.dp, vertical = 8.dp)
-                                    .testTag("picker_category_first_strike"),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    text = when {
-                                        isAr -> "ضربة أولى (First)"
-                                        isFr -> "Premier Strike"
-                                        else -> "First Strike"
-                                    },
-                                    fontSize = 11.5.sp,
-                                    fontWeight = if (firstSelected) FontWeight.ExtraBold else FontWeight.SemiBold,
-                                    color = if (firstSelected) NeonAmber else textSecondary,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-
-                            val routineSelected = !isFirstStrikeSelected
-                            val routineBg = if (routineSelected) routineMagenta.copy(alpha = 0.22f) else Color.Transparent
-                            val routineBorder = if (routineSelected) routineMagenta else borderColor.copy(alpha = 0.4f)
-                            Box(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .minimumInteractiveComponentSize()
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(routineBg)
-                                    .border(1.2.dp, routineBorder, RoundedCornerShape(12.dp))
-                                    .clickable { isFirstStrikeSelected = false }
-                                    .padding(horizontal = 10.dp, vertical = 8.dp)
-                                    .testTag("picker_category_routine_strike"),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    text = when {
-                                        isAr -> "سترايك روتيني"
-                                        isFr -> "Strike routinier"
-                                        else -> "Routine Strike"
-                                    },
-                                    fontSize = 11.5.sp,
-                                    fontWeight = if (routineSelected) FontWeight.ExtraBold else FontWeight.SemiBold,
-                                    color = if (routineSelected) routineMagenta else textSecondary,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                        }
-                    }
-
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Text(
-                                text = titleOverride ?: when {
-                                    allowCategorySelection && !isFirstStrikeSelected -> when {
-                                        isAr -> "موقع السترايك الروتيني المحدد"
-                                        isFr -> "Lieu du strike routinier"
-                                        else -> "Selected Routine Strike Location"
-                                    }
-                                    isAr -> "موقع الضربة الأولى المحدد"
-                                    isFr -> "Lieu du premier strike sélectionné"
-                                    else -> "Selected First-Strike Location"
-                                },
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = activeAccent,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f, fill = false)
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = String.format(Locale.US, "%.4f, %.4f", selectedLat, selectedLng),
-                                fontSize = 10.5.sp,
-                                fontFamily = PlusJakartaSans,
-                                color = textSecondary,
-                                maxLines = 1
-                            )
-                        }
-                        Text(
-                            text = if (isReverseGeocoding) {
-                                when {
-                                    isAr -> "جاري تحديد اسم الموقع..."
-                                    isFr -> "Résolution de l'adresse..."
-                                    else -> "Resolving address..."
-                                }
-                            } else {
-                                selectedPlaceName
-                            },
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            fontFamily = PlusJakartaSans,
-                            color = textPrimary,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.testTag("picker_resolved_place_name")
-                        )
-                    }
-                }
-
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),

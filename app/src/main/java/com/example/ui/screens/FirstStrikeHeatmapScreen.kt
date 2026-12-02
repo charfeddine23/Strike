@@ -46,6 +46,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -1140,11 +1141,12 @@ fun FirstStrikeHeatmapScreen(
             modifier = Modifier
                 .align(Alignment.TopStart)
                 .windowInsetsPadding(WindowInsets.statusBars)
-                .padding(top = 68.dp, start = 14.dp, end = 14.dp)
+                .padding(top = 74.dp, start = 14.dp, end = 72.dp)
         ) {
             Column(
                 modifier = Modifier
-                    .width(316.dp)
+                    .widthIn(max = 316.dp)
+                    .fillMaxWidth()
                     .clip(RoundedCornerShape(22.dp))
                     .background(glassBg)
                     .border(1.1.dp, glassBorder, RoundedCornerShape(22.dp))
@@ -1435,7 +1437,7 @@ fun FirstStrikeHeatmapScreen(
             modifier = Modifier
                 .align(Alignment.TopEnd)
                 .windowInsetsPadding(WindowInsets.statusBars)
-                .padding(top = 68.dp, end = 14.dp)
+                .padding(top = 74.dp, end = 14.dp)
                 .animateContentSize(animationSpec = spring(stiffness = Spring.StiffnessMediumLow)),
             horizontalAlignment = Alignment.End,
             verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -1469,7 +1471,8 @@ fun FirstStrikeHeatmapScreen(
             ) {
                 Column(
                     modifier = Modifier
-                        .width(260.dp)
+                        .widthIn(max = 260.dp)
+                        .fillMaxWidth()
                         .clip(RoundedCornerShape(22.dp))
                         .background(glassBg)
                         .border(1.1.dp, glassBorder, RoundedCornerShape(22.dp))
@@ -1707,7 +1710,7 @@ fun FirstStrikeHeatmapScreen(
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
                     .windowInsetsPadding(WindowInsets.navigationBars)
-                    .padding(bottom = 84.dp)
+                    .padding(bottom = 96.dp)
                     .testTag("heatmap_hotspot_carousel"),
                 contentPadding = PaddingValues(horizontal = 14.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -2102,8 +2105,10 @@ private fun HotspotCircularStrikerPopup(
 
     val haloSizePx = with(density) { haloSizeDp.toPx() }
     val edgePaddingPx = with(density) { 10.dp.toPx() }
-    val topSafePx = with(density) { 64.dp.toPx() }
-    val bottomSafePx = with(density) { 78.dp.toPx() }
+    val statusTopPx = WindowInsets.statusBars.getTop(density).toFloat()
+    val navBottomPx = WindowInsets.navigationBars.getBottom(density).toFloat()
+    val topSafePx = statusTopPx + with(density) { 74.dp.toPx() }
+    val bottomSafePx = navBottomPx + with(density) { 88.dp.toPx() }
 
     val leftPx = (anchorPx.x - haloSizePx / 2f)
         .coerceIn(edgePaddingPx, (containerWidthPx - haloSizePx - edgePaddingPx).coerceAtLeast(edgePaddingPx))

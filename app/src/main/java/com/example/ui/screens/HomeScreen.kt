@@ -990,7 +990,7 @@ fun HomeScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 18.dp, vertical = 18.dp),
+                            .padding(horizontal = 15.dp, vertical = 16.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
@@ -1000,7 +1000,7 @@ fun HomeScreen(
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .size(52.dp)
+                                    .size(46.dp)
                                     .clip(CircleShape)
                                     .background(
                                         Brush.linearGradient(
@@ -1017,16 +1017,19 @@ fun HomeScreen(
                                     imageVector = Icons.Default.Bolt,
                                     contentDescription = "Add Strike",
                                     tint = amberAccent,
-                                    modifier = Modifier.size(27.dp)
+                                    modifier = Modifier.size(24.dp)
                                 )
                             }
 
-                            Spacer(modifier = Modifier.width(14.dp))
+                            Spacer(modifier = Modifier.width(10.dp))
 
-                            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(3.dp)
+                            ) {
                                 Text(
                                     text = "Add Strike",
-                                    fontSize = 20.sp,
+                                    fontSize = 19.sp,
                                     fontWeight = FontWeight.Black,
                                     fontFamily = PlusJakartaSans,
                                     color = titleColor,
@@ -1039,10 +1042,11 @@ fun HomeScreen(
                                         isFr -> "Console Strike • ${nf.format(totalAllTimeStrikes)} strikes"
                                         else -> "Open Strike Console • ${nf.format(totalAllTimeStrikes)} total strikes"
                                     },
-                                    fontSize = 12.sp,
+                                    fontSize = 11.5.sp,
+                                    lineHeight = 15.sp,
                                     fontWeight = FontWeight.Medium,
                                     color = secondaryColor,
-                                    maxLines = 1,
+                                    maxLines = 2,
                                     overflow = TextOverflow.Ellipsis
                                 )
                             }
@@ -1057,6 +1061,7 @@ fun HomeScreen(
                             if (lastStrikeTarget != null) {
                                 Box(
                                     modifier = Modifier
+                                        .widthIn(max = 104.dp)
                                         .minimumInteractiveComponentSize()
                                         .clip(RoundedCornerShape(14.dp))
                                         .background(

@@ -290,7 +290,8 @@ fun WavySnakeStationRow(
     val isFrontierTail = station.state != StationState.LOCKED && nextStationState == StationState.LOCKED
 
     val biomeState = remember(station.id) { roadmapBiomeStateForStation(station.id.toFloat()) }
-    val rowHeight = 166.dp
+    val hasStageBanner = station.id == 1 || station.id == 176 || station.id == 351 || station.id == 526 || station.id == 700
+    val rowHeight = if (hasStageBanner) 224.dp else 166.dp
 
     Column(modifier = Modifier.fillMaxWidth()) {
         if (showLevelZeroOrigin) {
@@ -337,14 +338,14 @@ fun WavySnakeStationRow(
             )
 
             // Stage Threshold & Peak Banners (Stations 1, 176, 351, 526, 700)
-            if (station.id == 1 || station.id == 176 || station.id == 351 || station.id == 526 || station.id == 700) {
+            if (hasStageBanner) {
                 RoadmapStageBannerPill(
                     stationId = station.id,
                     currentLang = currentLang,
                     isDarkTheme = isDarkTheme,
                     modifier = Modifier
                         .align(Alignment.TopCenter)
-                        .padding(top = 2.dp)
+                        .padding(top = 4.dp)
                 )
             }
 
@@ -599,7 +600,7 @@ fun WavySnakeStationRow(
                 }
 
                 // 2B. Frosted Glass Station Card on Opposite Side of Curve
-                val cardGapFromCenter = 36.dp
+                val cardGapFromCenter = 44.dp
                 val outerEdgePad = 12.dp
                 val cardStartPad = if (nodeOnLeft) nodeCenterDp + cardGapFromCenter else outerEdgePad
                 val cardEndPad = if (nodeOnLeft) outerEdgePad else (maxWidthDp - nodeCenterDp) + cardGapFromCenter

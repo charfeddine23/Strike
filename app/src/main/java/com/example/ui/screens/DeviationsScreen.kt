@@ -20,6 +20,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -89,6 +90,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -515,7 +517,11 @@ fun DeviationsScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column {
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(end = 10.dp)
+                        ) {
                             Text(
                                 text = if (isDarkTrack) {
                                     if (isAr) "الرتبة المظلمة الحالية:" else "Current Dark Rank:"
@@ -523,14 +529,18 @@ fun DeviationsScreen(
                                     if (isAr) "الرتبة الملائكية الحالية:" else "Current Light Rank:"
                                 },
                                 fontSize = 11.sp,
-                                color = if (isDarkTheme) Color(0xFF94A3B8) else DayTextSecondary
+                                color = if (isDarkTheme) Color(0xFF94A3B8) else DayTextSecondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                             Text(
                                 text = if (isDarkTrack) darkRank.title else lightRank.title,
                                 fontSize = 18.sp,
                                 fontWeight = FontWeight.Black,
                                 color = if (isDarkTrack) roseAccent else cyanAccent,
-                                fontFamily = PlusJakartaSans
+                                fontFamily = PlusJakartaSans,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
 
@@ -639,13 +649,19 @@ fun DeviationsScreen(
                             text = if (isAr) "مؤشر التوازن البيولوجي (الطاقة الحيوية)" else "Biological Energy Equilibrium Gauge",
                             fontWeight = FontWeight.Bold,
                             fontSize = 13.sp,
-                            color = if (isDarkTheme) Color.White else DayTextPrimary
+                            color = if (isDarkTheme) Color.White else DayTextPrimary,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(end = 8.dp)
                         )
                         Text(
                             text = stringResource(R.string.deviations_tier_label, bioTier.index),
                             fontWeight = FontWeight.ExtraBold,
                             fontSize = 11.sp,
-                            color = amberAccent
+                            color = amberAccent,
+                            maxLines = 1
                         )
                     }
 
@@ -654,7 +670,7 @@ fun DeviationsScreen(
                     val tPercent = bioTier.testosteronePercent
                     val ePercent = bioTier.estrogenPercent
 
-                    Box(
+                    BoxWithConstraints(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(28.dp)
@@ -662,6 +678,10 @@ fun DeviationsScreen(
                             .background(Color(0xFF0F172A))
                             .border(1.2.dp, Color(0x4038BDF8), RoundedCornerShape(14.dp))
                     ) {
+                        val needleSize = 24.dp
+                        val trackHorizontalMargin = 2.dp
+                        val usableTravel = (maxWidth - needleSize - (trackHorizontalMargin * 2)).coerceAtLeast(0.dp)
+
                         // Background Dual-Pole Gradient
                         Box(
                             modifier = Modifier
@@ -689,7 +709,7 @@ fun DeviationsScreen(
 
                         // Animated Laser Needle / Marker
                         val animatedFraction by animateFloatAsState(
-                            targetValue = tPercent,
+                            targetValue = tPercent.coerceIn(0f, 1f),
                             animationSpec = spring(dampingRatio = 0.8f, stiffness = 400f),
                             label = "needle_pos"
                         )
@@ -697,8 +717,8 @@ fun DeviationsScreen(
                         Box(
                             modifier = Modifier
                                 .align(Alignment.CenterStart)
-                                .padding(start = (animatedFraction * 310).dp.coerceAtMost(310.dp))
-                                .size(26.dp)
+                                .padding(start = trackHorizontalMargin + (usableTravel * animatedFraction))
+                                .size(needleSize)
                                 .scale(haloPulse)
                                 .clip(CircleShape)
                                 .background(Color.White)

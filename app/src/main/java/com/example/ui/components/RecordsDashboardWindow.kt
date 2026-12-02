@@ -17,6 +17,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -142,7 +143,8 @@ fun RecordsDashboardExpandablePanel(
     val accentAmber = if (isDarkTheme) NeonAmber else DayOrange
     val accentViolet = if (isDarkTheme) NeonViolet else DayPurple
 
-    Box(modifier = Modifier.fillMaxSize()) {
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val availableHeight = maxHeight
         // Subtle scrim below the banner; tapping outside collapses the panel upward
         AnimatedVisibility(
             visible = visible,
@@ -162,8 +164,11 @@ fun RecordsDashboardExpandablePanel(
             )
         }
 
-        // Panel expanding downwards directly below the transparent TopBar
-        val topBarClearance = LocalScaffoldContentPadding.current.calculateTopPadding()
+        // Panel expanding downwards directly below the transparent TopBar and bounded above BottomBar
+        val scaffoldPadding = LocalScaffoldContentPadding.current
+        val topBarClearance = scaffoldPadding.calculateTopPadding()
+        val bottomBarClearance = scaffoldPadding.calculateBottomPadding()
+        val maxPanelHeight = (availableHeight - topBarClearance - bottomBarClearance - 14.dp).coerceAtLeast(240.dp)
         AnimatedVisibility(
             visible = visible,
             enter = fadeIn(animationSpec = tween(180)) + expandVertically(
@@ -176,7 +181,7 @@ fun RecordsDashboardExpandablePanel(
             ),
             modifier = Modifier
                 .align(Alignment.TopCenter)
-                .padding(top = topBarClearance),
+                .padding(top = topBarClearance, bottom = bottomBarClearance + 10.dp),
             label = "dashboard_dropdown_expand"
         ) {
             Box(
@@ -184,6 +189,7 @@ fun RecordsDashboardExpandablePanel(
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 2.dp)
                     .widthIn(max = 560.dp)
+                    .heightIn(max = maxPanelHeight)
                     .shadow(
                         elevation = if (isDarkTheme) 18.dp else 12.dp,
                         shape = RoundedCornerShape(22.dp),
@@ -461,7 +467,7 @@ fun RecordsDashboardExpandablePanel(
                         LazyColumn(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .heightIn(max = 560.dp)
+                                .heightIn(max = (maxPanelHeight - 86.dp).coerceAtLeast(180.dp))
                                 .testTag("dashboard_yearly_analytics_list"),
                             contentPadding = PaddingValues(bottom = 8.dp),
                             verticalArrangement = Arrangement.spacedBy(12.dp)
