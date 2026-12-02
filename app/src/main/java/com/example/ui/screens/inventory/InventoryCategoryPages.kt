@@ -10,6 +10,7 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -48,7 +49,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -117,6 +120,12 @@ private enum class PotionGridKind {
     GABRIEL,
     CRYO,
     ETERNAL
+}
+
+private enum class InventoryUnlockFilter {
+    ALL,
+    UNLOCKED,
+    LOCKED
 }
 
 @Composable
@@ -716,6 +725,14 @@ fun TitlesSubPage(
     val allGameTitles = remember {
         ProfileMasterInventory.MASTER_TITLES + ProfileMasterInventory.MILESTONE_PEAK_TITLE
     }
+    var unlockFilter by remember { mutableStateOf(InventoryUnlockFilter.ALL) }
+    val filteredTitles = remember(allGameTitles, unlockedTitleIds, unlockFilter) {
+        when (unlockFilter) {
+            InventoryUnlockFilter.ALL -> allGameTitles
+            InventoryUnlockFilter.UNLOCKED -> allGameTitles.filter { unlockedTitleIds.contains(it.id) }
+            InventoryUnlockFilter.LOCKED -> allGameTitles.filter { !unlockedTitleIds.contains(it.id) }
+        }
+    }
 
     val scaffoldPadding = LocalScaffoldContentPadding.current
 
@@ -750,8 +767,21 @@ fun TitlesSubPage(
             )
         }
 
+        item {
+            InventoryUnlockFilterRow(
+                selected = unlockFilter,
+                onSelect = { unlockFilter = it },
+                currentLang = currentLang,
+                accentColor = if (isDarkTheme) NeonViolet else DayPurple,
+                isDarkTheme = isDarkTheme,
+                allCount = allGameTitles.size,
+                unlockedCount = unlockedTitleIds.size,
+                tagPrefix = "inv_titles_filter"
+            )
+        }
+
         items(
-            items = allGameTitles.chunked(2),
+            items = filteredTitles.chunked(2),
             key = { row -> row.joinToString("_") { it.id.toString() } }
         ) { rowTitles ->
             Row(
@@ -1946,6 +1976,14 @@ fun AvatarsSubPage(
     val context = LocalContext.current
     val view = LocalView.current
     val allGameAvatars = ProfileMasterInventory.MASTER_AVATARS
+    var unlockFilter by remember { mutableStateOf(InventoryUnlockFilter.ALL) }
+    val filteredAvatars = remember(allGameAvatars, unlockedAvatarIds, unlockFilter) {
+        when (unlockFilter) {
+            InventoryUnlockFilter.ALL -> allGameAvatars
+            InventoryUnlockFilter.UNLOCKED -> allGameAvatars.filter { unlockedAvatarIds.contains(it.id) }
+            InventoryUnlockFilter.LOCKED -> allGameAvatars.filter { !unlockedAvatarIds.contains(it.id) }
+        }
+    }
     val scaffoldPadding = LocalScaffoldContentPadding.current
 
     LazyColumn(
@@ -1979,8 +2017,21 @@ fun AvatarsSubPage(
             )
         }
 
+        item {
+            InventoryUnlockFilterRow(
+                selected = unlockFilter,
+                onSelect = { unlockFilter = it },
+                currentLang = currentLang,
+                accentColor = Color(0xFFEC4899),
+                isDarkTheme = isDarkTheme,
+                allCount = allGameAvatars.size,
+                unlockedCount = unlockedAvatarIds.size,
+                tagPrefix = "inv_avatars_filter"
+            )
+        }
+
         items(
-            items = allGameAvatars.chunked(2),
+            items = filteredAvatars.chunked(2),
             key = { row -> row.joinToString("_") { it.id } }
         ) { rowAvatars ->
             Row(
@@ -2241,6 +2292,60 @@ private fun InventoryAvatarCard(
                         .fillMaxWidth(progress)
                         .height(3.dp)
                         .background(accentColor)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun InventoryUnlockFilterRow(
+    selected: InventoryUnlockFilter,
+    onSelect: (InventoryUnlockFilter) -> Unit,
+    currentLang: String,
+    accentColor: Color,
+    isDarkTheme: Boolean,
+    allCount: Int,
+    unlockedCount: Int,
+    tagPrefix: String
+) {
+    val lockedCount = (allCount - unlockedCount).coerceAtLeast(0)
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        val options = listOf(
+            InventoryUnlockFilter.ALL to locText(currentLang, "الكل ($allCount)", "Tous ($allCount)", "All ($allCount)"),
+            InventoryUnlockFilter.UNLOCKED to locText(currentLang, "المفتوح ($unlockedCount)", "Débloqués ($unlockedCount)", "Unlocked ($unlockedCount)"),
+            InventoryUnlockFilter.LOCKED to locText(currentLang, "المقفل ($lockedCount)", "Verrouillés ($lockedCount)", "Locked ($lockedCount)")
+        )
+        options.forEach { (filter, label) ->
+            val isSel = selected == filter
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(36.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(
+                        if (isSel) accentColor.copy(alpha = if (isDarkTheme) 0.22f else 0.16f)
+                        else if (isDarkTheme) Color(0x181E293B) else Color(0xFFF1F5F9)
+                    )
+                    .border(
+                        1.dp,
+                        if (isSel) accentColor else if (isDarkTheme) Color(0x28FFFFFF) else Color(0xFFCBD5E1),
+                        RoundedCornerShape(10.dp)
+                    )
+                    .clickable { onSelect(filter) }
+                    .testTag("${tagPrefix}_${filter.name}"),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = label,
+                    fontSize = 11.sp,
+                    fontWeight = if (isSel) FontWeight.ExtraBold else FontWeight.SemiBold,
+                    color = if (isSel) accentColor else cardSecondaryTextColor(isDarkTheme),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
         }

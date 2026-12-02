@@ -139,6 +139,7 @@ private const val TITLE_RESET_HOLD_DURATION_MS = 10_000L
 fun ProfileScreen(
     viewModel: IndividualViewModel,
     onNavigateBack: () -> Unit,
+    onOpenInventory: () -> Unit = {},
     isDarkTheme: Boolean = LocalAppDarkTheme.current
 ) {
     val context = LocalContext.current
@@ -305,6 +306,40 @@ fun ProfileScreen(
                                 color = accentAmber,
                                 fontWeight = FontWeight.Bold
                             )
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Row(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(accentCyan.copy(alpha = if (isDarkTheme) 0.16f else 0.12f))
+                                    .border(1.dp, accentCyan.copy(alpha = 0.55f), RoundedCornerShape(10.dp))
+                                    .clickable {
+                                        HapticHelper.triggerActionHaptic(context, isHapticEnabled)
+                                        view.playSoundEffect(SoundEffectConstants.CLICK)
+                                        onOpenInventory()
+                                    }
+                                    .padding(horizontal = 10.dp, vertical = 6.dp)
+                                    .testTag("profile_open_inventory_btn"),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Shield,
+                                    contentDescription = null,
+                                    tint = accentCyan,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                                Text(
+                                    text = when (currentLang) {
+                                        "ar" -> "فتح المستودع الكامل"
+                                        "fr" -> "Ouvrir l'inventaire"
+                                        else -> "Open Full Inventory"
+                                    },
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontFamily = PlusJakartaSans,
+                                    color = accentCyan
+                                )
+                            }
                         }
                     }
                 }

@@ -48,6 +48,7 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -141,6 +142,12 @@ import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
+
+private enum class HeatmapStrikeKindFilter {
+    ALL,
+    FIRST_ONLY,
+    ROUTINE_ONLY
+}
 
 @Stable
 class HeatmapMapController(context: Context) {
@@ -537,22 +544,51 @@ fun FirstStrikeHeatmapScreen(
 
     val allIndividuals by viewModel.allIndividuals.collectAsStateWithLifecycle()
     val allStrikeEvents by viewModel.allStrikeEvents.collectAsStateWithLifecycle()
-    val hotspots = remember(allIndividuals, allStrikeEvents) {
-        MapStyleHelper.groupHotspots(allIndividuals, allStrikeEvents)
+
+    var selectedStrikeKindFilter by remember { mutableStateOf(HeatmapStrikeKindFilter.ALL) }
+    var selectedTypeFilter by remember { mutableStateOf("ALL") }
+
+    val mapFilteredIndividuals = remember(allIndividuals, selectedTypeFilter, selectedStrikeKindFilter) {
+        val byType = if (selectedTypeFilter == "ALL") {
+            allIndividuals
+        } else {
+            allIndividuals.filter { it.type == selectedTypeFilter }
+        }
+        if (selectedStrikeKindFilter == HeatmapStrikeKindFilter.ROUTINE_ONLY) {
+            byType.map { it.copy(firstStrikeLat = null, firstStrikeLng = null) }
+        } else {
+            byType
+        }
     }
-    val hottestRegion = remember(allIndividuals, allStrikeEvents) {
-        MapStyleHelper.findHottestRegion(allIndividuals, allStrikeEvents)
+    val mapFilteredStrikeEvents = remember(allStrikeEvents, mapFilteredIndividuals, selectedTypeFilter, selectedStrikeKindFilter) {
+        val allowedIds = if (selectedTypeFilter == "ALL") null else mapFilteredIndividuals.map { it.id }.toSet()
+        allStrikeEvents.filter { ev ->
+            val typeOk = allowedIds == null || ev.individualId in allowedIds
+            val kindOk = when (selectedStrikeKindFilter) {
+                HeatmapStrikeKindFilter.ALL -> true
+                HeatmapStrikeKindFilter.FIRST_ONLY -> ev.isFirstStrike
+                HeatmapStrikeKindFilter.ROUTINE_ONLY -> !ev.isFirstStrike
+            }
+            typeOk && kindOk
+        }
     }
-    val allMappedPoints = remember(allIndividuals, allStrikeEvents) {
-        MapStyleHelper.collectAllMappedPoints(allIndividuals, allStrikeEvents)
+
+    val hotspots = remember(mapFilteredIndividuals, mapFilteredStrikeEvents) {
+        MapStyleHelper.groupHotspots(mapFilteredIndividuals, mapFilteredStrikeEvents)
+    }
+    val hottestRegion = remember(mapFilteredIndividuals, mapFilteredStrikeEvents) {
+        MapStyleHelper.findHottestRegion(mapFilteredIndividuals, mapFilteredStrikeEvents)
+    }
+    val allMappedPoints = remember(mapFilteredIndividuals, mapFilteredStrikeEvents) {
+        MapStyleHelper.collectAllMappedPoints(mapFilteredIndividuals, mapFilteredStrikeEvents)
             .sortedWith(
                 compareByDescending<MappedStrikePoint> { it.isFirstStrike }
                     .thenByDescending { it.weight }
                     .thenByDescending { it.boost }
             )
     }
-    activeController.latestIndividuals = allIndividuals
-    activeController.latestStrikeEvents = allStrikeEvents
+    activeController.latestIndividuals = mapFilteredIndividuals
+    activeController.latestStrikeEvents = mapFilteredStrikeEvents
     activeController.latestMappedPoints = allMappedPoints
     activeController.latestHotspots = hotspots
     activeController.latestHottestRegion = hottestRegion
@@ -659,8 +695,8 @@ fun FirstStrikeHeatmapScreen(
         mapVisualTheme,
         show3dBuildings,
         displayMode,
-        allIndividuals,
-        allStrikeEvents,
+        mapFilteredIndividuals,
+        mapFilteredStrikeEvents,
         userLat,
         userLng
     ) {
@@ -674,18 +710,18 @@ fun FirstStrikeHeatmapScreen(
                     theme = mapVisualTheme,
                     show3dBuildings = show3dBuildings,
                     displayMode = displayMode,
-                    individuals = allIndividuals,
+                    individuals = mapFilteredIndividuals,
                     userLat = userLat,
                     userLng = userLng,
-                    strikeEvents = allStrikeEvents
+                    strikeEvents = mapFilteredStrikeEvents
                 )
                 if (mapView != null) {
                     activeController.scheduleHotspotRenderSettle(
                         map = map,
                         view = mapView,
-                        forceCameraRefresh = MapStyleHelper.hasRenderableHotspots(allIndividuals, allStrikeEvents)
+                        forceCameraRefresh = MapStyleHelper.hasRenderableHotspots(mapFilteredIndividuals, mapFilteredStrikeEvents)
                     )
-                } else if (MapStyleHelper.hasRenderableHotspots(allIndividuals, allStrikeEvents)) {
+                } else if (MapStyleHelper.hasRenderableHotspots(mapFilteredIndividuals, mapFilteredStrikeEvents)) {
                     MapStyleHelper.refreshCameraProjectionAfterStyleReady(map, null)
                 } else {
                     MapStyleHelper.forceMapRepaint(map, null)
@@ -697,10 +733,10 @@ fun FirstStrikeHeatmapScreen(
                 theme = mapVisualTheme,
                 show3dBuildings = show3dBuildings,
                 displayMode = displayMode,
-                individuals = allIndividuals,
+                individuals = mapFilteredIndividuals,
                 userLat = userLat,
                 userLng = userLng,
-                strikeEvents = allStrikeEvents
+                strikeEvents = mapFilteredStrikeEvents
             )
         }
     }
@@ -974,6 +1010,95 @@ fun FirstStrikeHeatmapScreen(
                     tint = accentCyan,
                     modifier = Modifier.size(22.dp)
                 )
+            }
+
+            // Center: Slim Floating Filter Strip (Strike Kind + Person Type)
+            LazyRow(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(horizontal = 8.dp)
+                    .testTag("heatmap_filter_strip"),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                item {
+                    val allSelected = selectedStrikeKindFilter == HeatmapStrikeKindFilter.ALL && selectedTypeFilter == "ALL"
+                    HeatmapFilterPill(
+                        label = when {
+                            isAr -> "الكل"
+                            isFr -> "Tout"
+                            else -> "All"
+                        },
+                        selected = allSelected,
+                        accent = accentCyan,
+                        glassBg = glassBg,
+                        glassBorder = glassBorder,
+                        textPrimary = textPrimary,
+                        onClick = {
+                            selectedStrikeKindFilter = HeatmapStrikeKindFilter.ALL
+                            selectedTypeFilter = "ALL"
+                        },
+                        testTag = "heatmap_filter_all"
+                    )
+                }
+                item {
+                    HeatmapFilterPill(
+                        label = when {
+                            isAr -> "الأولى"
+                            isFr -> "1ère"
+                            else -> "First"
+                        },
+                        selected = selectedStrikeKindFilter == HeatmapStrikeKindFilter.FIRST_ONLY,
+                        accent = NeonAmber,
+                        glassBg = glassBg,
+                        glassBorder = glassBorder,
+                        textPrimary = textPrimary,
+                        onClick = {
+                            selectedStrikeKindFilter = if (selectedStrikeKindFilter == HeatmapStrikeKindFilter.FIRST_ONLY) {
+                                HeatmapStrikeKindFilter.ALL
+                            } else {
+                                HeatmapStrikeKindFilter.FIRST_ONLY
+                            }
+                        },
+                        testTag = "heatmap_filter_first"
+                    )
+                }
+                item {
+                    HeatmapFilterPill(
+                        label = when {
+                            isAr -> "روتيني"
+                            isFr -> "Routine"
+                            else -> "Routine"
+                        },
+                        selected = selectedStrikeKindFilter == HeatmapStrikeKindFilter.ROUTINE_ONLY,
+                        accent = Color(0xFFEF4444),
+                        glassBg = glassBg,
+                        glassBorder = glassBorder,
+                        textPrimary = textPrimary,
+                        onClick = {
+                            selectedStrikeKindFilter = if (selectedStrikeKindFilter == HeatmapStrikeKindFilter.ROUTINE_ONLY) {
+                                HeatmapStrikeKindFilter.ALL
+                            } else {
+                                HeatmapStrikeKindFilter.ROUTINE_ONLY
+                            }
+                        },
+                        testTag = "heatmap_filter_routine"
+                    )
+                }
+                items(listOf("M", "G", "TS", "FG")) { typeCode ->
+                    HeatmapFilterPill(
+                        label = typeCode,
+                        selected = selectedTypeFilter == typeCode,
+                        accent = NeonEmerald,
+                        glassBg = glassBg,
+                        glassBorder = glassBorder,
+                        textPrimary = textPrimary,
+                        onClick = {
+                            selectedTypeFilter = if (selectedTypeFilter == typeCode) "ALL" else typeCode
+                        },
+                        testTag = "heatmap_filter_type_$typeCode"
+                    )
+                }
             }
 
             // Right: Floating Layers Switcher Trigger
@@ -1575,6 +1700,103 @@ fun FirstStrikeHeatmapScreen(
             }
         }
 
+        // 3b. Horizontal Swipeable Hotspot Carousel cleanly docked above bottom HUD
+        if (hotspots.isNotEmpty() && !showPeopleSearchMenu && !showLayersMenu && selectedHotspot == null && selectedStrikePoint == null) {
+            LazyRow(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .windowInsetsPadding(WindowInsets.navigationBars)
+                    .padding(bottom = 84.dp)
+                    .testTag("heatmap_hotspot_carousel"),
+                contentPadding = PaddingValues(horizontal = 14.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                items(hotspots, key = { it.id }) { hotspot ->
+                    val lead = hotspot.individuals.firstOrNull()
+                    val cardAccent = if (hotspot.hasFirstStrikes) NeonAmber else accentCyan
+                    val isHotFocused = lead != null && focusedStrikePerson?.id == lead.id
+                    Column(
+                        modifier = Modifier
+                            .width(178.dp)
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(glassBg)
+                            .border(
+                                width = if (isHotFocused) 1.4.dp else 1.dp,
+                                color = if (isHotFocused) accentCyan else cardAccent.copy(alpha = 0.45f),
+                                shape = RoundedCornerShape(16.dp)
+                            )
+                            .clickable {
+                                activeController.hasAutoFramed = true
+                                activeController.focusedStrikePerson = lead
+                                activeController.focusedStrikePoint = hotspot.points.firstOrNull()
+                                selectedStrikePoint = hotspot.points.firstOrNull()
+                                selectedHotspot = hotspot
+                                selectedAnchorLatLng = hotspot.lat to hotspot.lng
+                                selectedAnchorFallbackPx = Offset(containerWidthPx / 2f, containerHeightPx / 2f)
+                                mapLibreRef?.let { map ->
+                                    MapStyleHelper.animateCameraTo(
+                                        mapLibreMap = map,
+                                        lat = hotspot.lat,
+                                        lng = hotspot.lng,
+                                        zoom = 15.2,
+                                        durationMs = 700
+                                    )
+                                }
+                            }
+                            .padding(horizontal = 12.dp, vertical = 9.dp)
+                            .testTag("heatmap_carousel_item_${hotspot.id}")
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = hotspot.placeName,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                fontFamily = PlusJakartaSans,
+                                color = textPrimary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Box(
+                                modifier = Modifier
+                                    .size(8.dp)
+                                    .clip(CircleShape)
+                                    .background(cardAccent)
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(3.dp))
+                        val peopleNames = hotspot.individuals.take(2).joinToString(", ") { it.fullName }
+                        Text(
+                            text = if (peopleNames.isNotBlank()) peopleNames else "—",
+                            fontSize = 10.5.sp,
+                            color = textSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        val strikesTotal = hotspot.firstStrikeCount + hotspot.routineStrikeCount
+                        Text(
+                            text = when {
+                                isAr -> "${hotspot.individuals.size} أفراد • $strikesTotal نقطة"
+                                isFr -> "${hotspot.individuals.size} pers. • $strikesTotal pts"
+                                else -> "${hotspot.individuals.size} people • $strikesTotal pts"
+                            },
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = cardAccent,
+                            maxLines = 1
+                        )
+                    }
+                }
+            }
+        }
+
         // 4. Lower HUD & Entry Control: Elevated "Swipe up to hide map" pill only
         var bottomDockCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
         val latestOnDragDelta by rememberUpdatedState(onCurtainDragDelta)
@@ -2146,6 +2368,39 @@ private fun LayerChipButton(
             color = textColor,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+@Composable
+private fun HeatmapFilterPill(
+    label: String,
+    selected: Boolean,
+    accent: Color,
+    glassBg: Color,
+    glassBorder: Color,
+    textPrimary: Color,
+    onClick: () -> Unit,
+    testTag: String
+) {
+    Box(
+        modifier = Modifier
+            .height(34.dp)
+            .clip(CircleShape)
+            .background(if (selected) accent.copy(alpha = 0.28f) else glassBg)
+            .border(1.dp, if (selected) accent else glassBorder, CircleShape)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 10.dp)
+            .testTag(testTag),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = label,
+            fontSize = 11.sp,
+            fontWeight = if (selected) FontWeight.Black else FontWeight.SemiBold,
+            fontFamily = PlusJakartaSans,
+            color = if (selected) accent else textPrimary,
+            maxLines = 1
         )
     }
 }

@@ -63,8 +63,11 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
 import com.example.data.model.Individual
+import com.example.ui.components.AnimatedVsSwapButton
+import com.example.ui.components.ComparisonRadarChart
 import com.example.ui.components.GlassTypeBadge
 import com.example.ui.components.LiquidGlassCard
+import com.example.ui.components.SharedVsUniqueTagsMatrix
 import com.example.ui.components.SmartMetricComparisonBar
 import com.example.ui.components.StrikerStatus
 import com.example.ui.components.StrikerStatusBadge
@@ -189,21 +192,16 @@ fun ComparisonScreen(
                     )
                 }
 
-                // Swap Button (Raw arrow icon without circular background or border)
-                IconButton(
-                    onClick = { viewModel.swapComparisonPersons() },
-                    modifier = Modifier
-                        .padding(horizontal = 4.dp)
-                        .size(48.dp)
-                        .testTag("swap_persons_btn")
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.SwapHoriz,
-                        contentDescription = stringResource(R.string.swap),
-                        tint = accentCyan,
-                        modifier = Modifier.size(28.dp)
-                    )
-                }
+                // Animated Interactive VS Swap Badge
+                AnimatedVsSwapButton(
+                    onSwap = {
+                        HapticHelper.triggerActionHaptic(context, isHapticFeedbackEnabled)
+                        viewModel.swapComparisonPersons()
+                    },
+                    isDarkTheme = isDarkTheme,
+                    contentDescription = stringResource(R.string.swap),
+                    modifier = Modifier.padding(horizontal = 4.dp)
+                )
 
                 // Selector Person B
                 Box(modifier = Modifier.weight(1f)) {
@@ -336,6 +334,16 @@ fun ComparisonScreen(
                 }
             }
 
+            // 6-Axis Radar Comparison Chart
+            item {
+                ComparisonRadarChart(
+                    personA = a,
+                    personB = b,
+                    currentLang = currentLang,
+                    isDarkTheme = isDarkTheme
+                )
+            }
+
             // Analytical Metric Comparisons List
             item {
                 LiquidGlassCard(
@@ -426,6 +434,16 @@ fun ComparisonScreen(
                         )
                     }
                 }
+            }
+
+            // Shared vs Unique Tactical Tags Matrix (S / C / F)
+            item {
+                SharedVsUniqueTagsMatrix(
+                    personA = a,
+                    personB = b,
+                    currentLang = currentLang,
+                    isDarkTheme = isDarkTheme
+                )
             }
 
             // Side-by-Side Quick Strike Action Row

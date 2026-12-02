@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -346,6 +347,43 @@ fun PersonHistoricalStrikesEditorDialog(
                         }
                     }
 
+                    // Live Points Impact Preview
+                    val deltaStrikes = projectedTotal - individual.strikeCount
+                    val deltaPoints = kotlin.math.round(deltaStrikes * individual.boost * 10.0) / 10.0
+                    val impactColor = when {
+                        deltaStrikes > 0 -> accentEmerald
+                        deltaStrikes < 0 -> accentRose
+                        else -> accentCyan
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(impactColor.copy(alpha = if (isDarkTheme) 0.14f else 0.10f))
+                            .border(0.8.dp, impactColor.copy(alpha = 0.42f), RoundedCornerShape(10.dp))
+                            .padding(horizontal = 12.dp, vertical = 7.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = when {
+                                isAr -> "التأثير المباشر على النتيجة:"
+                                isFr -> "Impact sur le score :"
+                                else -> "Score Impact Preview:"
+                            },
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            text = "${if (deltaStrikes >= 0) "+" else ""}$deltaStrikes × ${Individual.formatNumber(individual.boost)} = ${if (deltaPoints >= 0) "+" else ""}${Individual.formatNumber(deltaPoints)} pts",
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.Black,
+                            fontFamily = PlusJakartaSans,
+                            color = impactColor
+                        )
+                    }
+
                     if (entries.isEmpty()) {
                         Box(
                             modifier = Modifier
@@ -413,7 +451,7 @@ fun PersonHistoricalStrikesEditorDialog(
 
                                         Row(
                                             verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                            horizontalArrangement = Arrangement.spacedBy(2.dp)
                                         ) {
                                             IconButton(
                                                 onClick = {
@@ -425,7 +463,8 @@ fun PersonHistoricalStrikesEditorDialog(
                                                 },
                                                 enabled = cnt > 1,
                                                 modifier = Modifier
-                                                    .size(30.dp)
+                                                    .minimumInteractiveComponentSize()
+                                                    .size(36.dp)
                                                     .clip(CircleShape)
                                                     .background(if (isDarkTheme) Color(0x1EFFFFFF) else Color(0xFFE2E8F0))
                                                     .testTag("dec_person_hist_year_$yr")
@@ -434,7 +473,7 @@ fun PersonHistoricalStrikesEditorDialog(
                                                     imageVector = Icons.Default.Remove,
                                                     contentDescription = if (isAr) "إنقاص" else "Decrease",
                                                     tint = if (cnt > 1) accentCyan else accentCyan.copy(alpha = 0.35f),
-                                                    modifier = Modifier.size(15.dp)
+                                                    modifier = Modifier.size(16.dp)
                                                 )
                                             }
                                             IconButton(
@@ -444,7 +483,8 @@ fun PersonHistoricalStrikesEditorDialog(
                                                     entries = entries.map { (y, c) -> if (y == yr) y to (c + 1).coerceAtMost(100_000) else y to c }
                                                 },
                                                 modifier = Modifier
-                                                    .size(30.dp)
+                                                    .minimumInteractiveComponentSize()
+                                                    .size(36.dp)
                                                     .clip(CircleShape)
                                                     .background(if (isDarkTheme) Color(0x1EFFFFFF) else Color(0xFFE2E8F0))
                                                     .testTag("inc_person_hist_year_$yr")
@@ -453,7 +493,7 @@ fun PersonHistoricalStrikesEditorDialog(
                                                     imageVector = Icons.Default.Add,
                                                     contentDescription = if (isAr) "زيادة" else "Increase",
                                                     tint = accentEmerald,
-                                                    modifier = Modifier.size(15.dp)
+                                                    modifier = Modifier.size(16.dp)
                                                 )
                                             }
                                             IconButton(
@@ -467,7 +507,8 @@ fun PersonHistoricalStrikesEditorDialog(
                                                     }
                                                 },
                                                 modifier = Modifier
-                                                    .size(30.dp)
+                                                    .minimumInteractiveComponentSize()
+                                                    .size(36.dp)
                                                     .clip(CircleShape)
                                                     .background(if (isRowEditing) accentCyan.copy(alpha = 0.2f) else Color.Transparent)
                                                     .testTag("edit_person_hist_year_$yr")
@@ -476,7 +517,7 @@ fun PersonHistoricalStrikesEditorDialog(
                                                     imageVector = Icons.Default.Edit,
                                                     contentDescription = if (isAr) "تعديل" else "Edit",
                                                     tint = accentCyan,
-                                                    modifier = Modifier.size(15.dp)
+                                                    modifier = Modifier.size(16.dp)
                                                 )
                                             }
                                             IconButton(
@@ -486,14 +527,15 @@ fun PersonHistoricalStrikesEditorDialog(
                                                     entries = entries.filterNot { it.first == yr }
                                                 },
                                                 modifier = Modifier
-                                                    .size(30.dp)
+                                                    .minimumInteractiveComponentSize()
+                                                    .size(36.dp)
                                                     .testTag("remove_person_hist_year_$yr")
                                             ) {
                                                 Icon(
                                                     imageVector = Icons.Default.Close,
                                                     contentDescription = if (isAr) "حذف" else "Remove",
                                                     tint = accentRose,
-                                                    modifier = Modifier.size(16.dp)
+                                                    modifier = Modifier.size(17.dp)
                                                 )
                                             }
                                         }
@@ -653,17 +695,23 @@ fun PersonHistoricalStrikesEditorDialog(
                     }
 
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        listOf(currentYear, currentYear - 1, currentYear - 2, currentYear - 3).forEach { yr ->
+                        (0..6).map { currentYear - it }.forEach { yr ->
+                            val isSelectedYr = newYearInput == yr.toString()
                             Box(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(8.dp))
-                                    .background(if (isDarkTheme) Color(0x18FFFFFF) else Color(0xFFE2E8F0))
+                                    .background(
+                                        if (isSelectedYr) accentCyan.copy(alpha = 0.22f)
+                                        else if (isDarkTheme) Color(0x18FFFFFF) else Color(0xFFE2E8F0)
+                                    )
                                     .border(
                                         1.dp,
-                                        if (isDarkTheme) Color(0x28FFFFFF) else Color(0xFFCBD5E1),
+                                        if (isSelectedYr) accentCyan else if (isDarkTheme) Color(0x28FFFFFF) else Color(0xFFCBD5E1),
                                         RoundedCornerShape(8.dp)
                                     )
                                     .clickable {
@@ -671,13 +719,13 @@ fun PersonHistoricalStrikesEditorDialog(
                                         hasPendingNewInput = true
                                         validationError = null
                                     }
-                                    .padding(horizontal = 8.dp, vertical = 5.dp)
+                                    .padding(horizontal = 10.dp, vertical = 6.dp)
                             ) {
                                 Text(
                                     text = "$yr",
-                                    fontSize = 11.sp,
+                                    fontSize = 11.5.sp,
                                     color = accentCyan,
-                                    fontWeight = FontWeight.Medium
+                                    fontWeight = if (isSelectedYr) FontWeight.ExtraBold else FontWeight.Medium
                                 )
                             }
                         }

@@ -37,6 +37,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.CompareArrows
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Bolt
@@ -118,6 +119,7 @@ import com.example.ui.theme.NeonSky
 import com.example.ui.theme.NeonViolet
 import com.example.ui.theme.PlusJakartaSans
 import com.example.ui.viewmodel.IndividualViewModel
+import com.example.ui.viewmodel.RecordStatusFilter
 import com.example.ui.viewmodel.SortOrder
 import com.example.util.HapticHelper
 import kotlinx.coroutines.delay
@@ -140,6 +142,7 @@ fun DashboardScreen(
     val allList by viewModel.allIndividuals.collectAsStateWithLifecycle()
     val searchQuery by viewModel.searchQuery.collectAsStateWithLifecycle()
     val filterType by viewModel.filterType.collectAsStateWithLifecycle()
+    val statusFilter by viewModel.statusFilter.collectAsStateWithLifecycle()
     val sortOrder by viewModel.sortOrder.collectAsStateWithLifecycle()
     val lastStrikeMap by viewModel.individualLastStrikeMap.collectAsStateWithLifecycle()
     val allStrikeEvents by viewModel.allStrikeEvents.collectAsStateWithLifecycle()
@@ -468,6 +471,63 @@ fun DashboardScreen(
                             }
                         }
                     }
+
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    // Status Filter Chips (ALL, ACTIVE, DORMANT, UNPINNED)
+                    val activeCount = remember(allList, lastStrikeMap) {
+                        allList.count { viewModel.getStatusForIndividual(it, lastStrikeMap) == StrikerStatus.ACTIVE }
+                    }
+                    val dormantCount = remember(allList, lastStrikeMap) {
+                        allList.count { viewModel.getStatusForIndividual(it, lastStrikeMap) != StrikerStatus.ACTIVE }
+                    }
+                    val unpinnedCount = remember(allList) {
+                        allList.count { !it.hasFirstStrikeLocation }
+                    }
+                    val statusOptions = listOf(
+                        Triple(RecordStatusFilter.ALL, if (isAr) "الكل (${allList.size})" else "All (${allList.size})", accentCyan),
+                        Triple(RecordStatusFilter.ACTIVE, if (isAr) "نشط ($activeCount)" else "Active ($activeCount)", if (isDarkTheme) NeonEmerald else DayEmerald),
+                        Triple(RecordStatusFilter.DORMANT, if (isAr) "خامل ($dormantCount)" else "Dormant ($dormantCount)", accentAmber),
+                        Triple(RecordStatusFilter.UNPINNED, if (isAr) "بدون موقع ($unpinnedCount)" else "No Map ($unpinnedCount)", if (isDarkTheme) NeonRose else DayRose)
+                    )
+                    LazyRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        items(statusOptions) { (opt, label, color) ->
+                            val isSelected = statusFilter == opt
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(
+                                        if (isSelected) color.copy(alpha = if (isDarkTheme) 0.22f else 0.15f)
+                                        else if (isDarkTheme) Color(0x10FFFFFF) else Color(0x99FFFFFF)
+                                    )
+                                    .border(
+                                        1.dp,
+                                        if (isSelected) color else if (isDarkTheme) Color(0x20FFFFFF) else Color(0x45CBD5E1),
+                                        RoundedCornerShape(10.dp)
+                                    )
+                                    .clickable {
+                                        HapticHelper.triggerActionHaptic(context, isHapticFeedbackEnabled)
+                                        viewModel.setStatusFilter(
+                                            if (isSelected && opt != RecordStatusFilter.ALL) RecordStatusFilter.ALL else opt
+                                        )
+                                    }
+                                    .padding(horizontal = 11.dp, vertical = 6.dp)
+                                    .testTag("status_filter_${opt.name}"),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = label,
+                                    color = if (isSelected) color else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    fontFamily = PlusJakartaSans,
+                                    fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.Medium,
+                                    fontSize = 11.5.sp
+                                )
+                            }
+                        }
+                    }
                 }
             }
 
@@ -590,6 +650,14 @@ fun DashboardScreen(
                         onEdit = {
                             viewModel.openDataEntryForEdit(item)
                         },
+                        onQuickStrike = {
+                            HapticHelper.triggerActionHaptic(context, isHapticFeedbackEnabled)
+                            onNavigateToStrike(item.id)
+                        },
+                        onQuickCompare = {
+                            HapticHelper.triggerActionHaptic(context, isHapticFeedbackEnabled)
+                            onNavigateToCompare(item.id)
+                        },
                         darkTheme = isDarkTheme,
                         isHapticFeedbackEnabled = isHapticFeedbackEnabled,
                         isAr = isAr
@@ -645,6 +713,8 @@ fun IndividualRecordCard(
     mappedLocationCount: Int = if (individual.hasFirstStrikeLocation) 1 else 0,
     onOpenProfile: () -> Unit,
     onEdit: () -> Unit,
+    onQuickStrike: () -> Unit = {},
+    onQuickCompare: () -> Unit = {},
     modifier: Modifier = Modifier,
     darkTheme: Boolean = LocalAppDarkTheme.current,
     isHapticFeedbackEnabled: Boolean = true,
@@ -847,7 +917,7 @@ fun IndividualRecordCard(
                 }
             }
 
-            // Bottom Row: Phone Number & BOOST Badge
+            // Bottom Metadata + Quick Action Bar
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -891,49 +961,13 @@ fun IndividualRecordCard(
 
                 Spacer(modifier = Modifier.width(8.dp))
 
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(boostBg)
+                        .border(1.dp, boostColor.copy(alpha = 0.6f), RoundedCornerShape(10.dp))
+                        .padding(horizontal = 10.dp, vertical = 4.dp)
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(accentCyan.copy(alpha = if (darkTheme) 0.14f else 0.10f))
-                            .border(0.9.dp, accentCyan.copy(alpha = 0.45f), RoundedCornerShape(10.dp))
-                            .clickable {
-                                HapticHelper.triggerActionHaptic(context, isHapticFeedbackEnabled)
-                                onEdit()
-                            }
-                            .padding(horizontal = 9.dp, vertical = 4.dp)
-                            .testTag("card_quick_edit_btn_${individual.id}"),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Edit,
-                                contentDescription = stringResource(R.string.update_record),
-                                tint = accentCyan,
-                                modifier = Modifier.size(12.dp)
-                            )
-                            Text(
-                                text = if (isAr) "تعديل" else "Edit",
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = accentCyan
-                            )
-                        }
-                    }
-
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(boostBg)
-                            .border(1.dp, boostColor.copy(alpha = 0.6f), RoundedCornerShape(10.dp))
-                            .padding(horizontal = 10.dp, vertical = 4.dp)
-                    ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
                             text = if (isAr) "التعزيز: " else "BOOST: ",
@@ -951,6 +985,109 @@ fun IndividualRecordCard(
                         )
                     }
                 }
+            }
+
+            // Inline 3-Action Quick Bar (+1 Strike / Compare / Edit)
+            val compareColor = if (darkTheme) NeonViolet else DayPurple
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(accentAmber.copy(alpha = if (darkTheme) 0.14f else 0.11f))
+                        .border(0.9.dp, accentAmber.copy(alpha = 0.45f), RoundedCornerShape(10.dp))
+                        .clickable(onClick = onQuickStrike)
+                        .padding(horizontal = 8.dp, vertical = 6.dp)
+                        .testTag("card_quick_strike_btn_${individual.id}"),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Bolt,
+                            contentDescription = null,
+                            tint = accentAmber,
+                            modifier = Modifier.size(13.dp)
+                        )
+                        Text(
+                            text = if (isAr) "+1 ضربة" else "+1 Strike",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = accentAmber,
+                            maxLines = 1
+                        )
+                    }
+                }
+
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(compareColor.copy(alpha = if (darkTheme) 0.14f else 0.11f))
+                        .border(0.9.dp, compareColor.copy(alpha = 0.45f), RoundedCornerShape(10.dp))
+                        .clickable(onClick = onQuickCompare)
+                        .padding(horizontal = 8.dp, vertical = 6.dp)
+                        .testTag("card_quick_compare_btn_${individual.id}"),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.CompareArrows,
+                            contentDescription = null,
+                            tint = compareColor,
+                            modifier = Modifier.size(13.dp)
+                        )
+                        Text(
+                            text = if (isAr) "مقارنة" else "Compare",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = compareColor,
+                            maxLines = 1
+                        )
+                    }
+                }
+
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(accentCyan.copy(alpha = if (darkTheme) 0.14f else 0.10f))
+                        .border(0.9.dp, accentCyan.copy(alpha = 0.45f), RoundedCornerShape(10.dp))
+                        .clickable {
+                            HapticHelper.triggerActionHaptic(context, isHapticFeedbackEnabled)
+                            onEdit()
+                        }
+                        .padding(horizontal = 8.dp, vertical = 6.dp)
+                        .testTag("card_quick_edit_btn_${individual.id}"),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Edit,
+                            contentDescription = stringResource(R.string.update_record),
+                            tint = accentCyan,
+                            modifier = Modifier.size(13.dp)
+                        )
+                        Text(
+                            text = if (isAr) "تعديل" else "Edit",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = accentCyan,
+                            maxLines = 1
+                        )
+                    }
                 }
             }
         }

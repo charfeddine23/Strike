@@ -98,8 +98,14 @@ import com.example.ui.components.DynamicAnimatedProfileCard
 import com.example.ui.components.GlassTypeBadge
 import com.example.ui.components.LiquidGlassCard
 import com.example.ui.components.LiquidGlassInnerPanel
+import com.example.ui.components.LuxuryGlassConfirmDialog
 import com.example.ui.components.PersonHistoricalStrikesEditorDialog
+import com.example.ui.components.QuickDimensionsEditSheet
+import com.example.ui.components.QuickPhoneEditSheet
+import com.example.ui.components.ScoreCategorySelectorPopup
 import com.example.ui.components.StrikerStatusBadge
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Size
 import com.example.ui.map.HeatmapDisplayMode
 import com.example.ui.map.MapStyleHelper
 import com.example.ui.map.MapVisualTheme
@@ -211,6 +217,9 @@ fun StrikerDetailScreen(
     var showDeleteConfirmDialog by remember { mutableStateOf(false) }
     var showHistoricalEditDialog by remember { mutableStateOf(false) }
     var pendingHistoricalAdjust by remember { mutableStateOf<PendingHistoricalAdjust?>(null) }
+    var editingScoreCategory by remember { mutableStateOf<String?>(null) }
+    var showQuickDimensionsSheet by remember { mutableStateOf(false) }
+    var showQuickPhoneSheet by remember { mutableStateOf(false) }
 
     if (individual == null) {
         Box(
@@ -516,10 +525,11 @@ fun StrikerDetailScreen(
                             }
                         }
 
-                        // Phone Number strip (Copy if present, or quick Edit prompt if empty)
+                        // Phone Number strip (Tap opens Quick Phone Sheet: Copy / Call / Inline Edit)
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .minimumInteractiveComponentSize()
                                 .clip(RoundedCornerShape(12.dp))
                                 .background(if (isDarkTheme) Color(0x201E293B) else Color(0x90F1F5F9))
                                 .border(
@@ -529,11 +539,7 @@ fun StrikerDetailScreen(
                                 )
                                 .clickable {
                                     HapticHelper.triggerActionHaptic(context, isHapticFeedbackEnabled)
-                                    if (individual.phoneNumber.isNotBlank()) {
-                                        clipboardManager.setText(AnnotatedString(individual.phoneNumber))
-                                    } else {
-                                        viewModel.openDataEntryForEdit(individual)
-                                    }
+                                    showQuickPhoneSheet = true
                                 }
                                 .padding(horizontal = 12.dp, vertical = 9.dp)
                                 .testTag("striker_detail_phone_row"),
@@ -754,9 +760,16 @@ fun StrikerDetailScreen(
                             }
                         )
 
-                        // Dimensions 3-up row
+                        // Dimensions 3-up row (tap any dimension tile for quick inline adjustment)
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(14.dp))
+                                .clickable {
+                                    HapticHelper.triggerActionHaptic(context, isHapticFeedbackEnabled)
+                                    showQuickDimensionsSheet = true
+                                }
+                                .testTag("striker_detail_dimensions_row"),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             DimensionTile(
@@ -782,7 +795,7 @@ fun StrikerDetailScreen(
                             )
                         }
 
-                        // S / F / C Bars
+                        // S / C / F Bars (tap any row to edit tactical points directly)
                         LiquidGlassInnerPanel(
                             modifier = Modifier.fillMaxWidth(),
                             darkTheme = isDarkTheme
@@ -791,13 +804,29 @@ fun StrikerDetailScreen(
                                 modifier = Modifier.fillMaxWidth(),
                                 verticalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
-                                Text(
-                                    text = stringResource(R.string.scores_breakdown),
-                                    fontSize = 11.5.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    fontFamily = PlusJakartaSans,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.scores_breakdown),
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        fontFamily = PlusJakartaSans,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Text(
+                                        text = when {
+                                            isAr -> "اضغط للتعديل المباشر"
+                                            isFr -> "Appuyer pour éditer"
+                                            else -> "Tap any score to edit"
+                                        },
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = accentCyan
+                                    )
+                                }
                                 ScoreBarRow(
                                     label = "S",
                                     value = individual.sScore,
@@ -808,7 +837,12 @@ fun StrikerDetailScreen(
                                     },
                                     tagsRaw = individual.sTags,
                                     accent = NeonSky,
-                                    isDarkTheme = isDarkTheme
+                                    isDarkTheme = isDarkTheme,
+                                    testTag = "striker_detail_score_row_s",
+                                    onClick = {
+                                        HapticHelper.triggerActionHaptic(context, isHapticFeedbackEnabled)
+                                        editingScoreCategory = "S"
+                                    }
                                 )
                                 ScoreBarRow(
                                     label = "C",
@@ -820,7 +854,12 @@ fun StrikerDetailScreen(
                                     },
                                     tagsRaw = individual.cTags,
                                     accent = NeonAmber,
-                                    isDarkTheme = isDarkTheme
+                                    isDarkTheme = isDarkTheme,
+                                    testTag = "striker_detail_score_row_c",
+                                    onClick = {
+                                        HapticHelper.triggerActionHaptic(context, isHapticFeedbackEnabled)
+                                        editingScoreCategory = "C"
+                                    }
                                 )
                                 ScoreBarRow(
                                     label = "F",
@@ -832,7 +871,12 @@ fun StrikerDetailScreen(
                                     },
                                     tagsRaw = individual.fTags,
                                     accent = NeonViolet,
-                                    isDarkTheme = isDarkTheme
+                                    isDarkTheme = isDarkTheme,
+                                    testTag = "striker_detail_score_row_f",
+                                    onClick = {
+                                        HapticHelper.triggerActionHaptic(context, isHapticFeedbackEnabled)
+                                        editingScoreCategory = "F"
+                                    }
                                 )
                             }
                         }
@@ -1032,6 +1076,16 @@ fun StrikerDetailScreen(
                                     accent = accentAmber,
                                     isDarkTheme = isDarkTheme,
                                     modifier = Modifier.weight(1f)
+                                )
+                            }
+
+                            if (personHistoricalByYear.size >= 2) {
+                                HistoricalAnnualTrendChart(
+                                    yearlyData = personHistoricalByYear.sortedBy { it.first },
+                                    accentCyan = accentCyan,
+                                    accentAmber = accentAmber,
+                                    isDarkTheme = isDarkTheme,
+                                    isAr = isAr
                                 )
                             }
 
@@ -1680,30 +1734,22 @@ fun StrikerDetailScreen(
 
     // Dialog Hosts scoped cleanly to StrikerDetailScreen
     if (showDeleteConfirmDialog) {
-        AlertDialog(
-            onDismissRequest = { showDeleteConfirmDialog = false },
-            containerColor = if (isDarkTheme) Color(0xFF0E1729) else Color(0xFFF8FAFC),
-            titleContentColor = MaterialTheme.colorScheme.onSurface,
-            textContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-            title = { Text(stringResource(R.string.confirm_delete_title)) },
-            text = { Text("${stringResource(R.string.confirm_delete_msg)}\n(${individual.fullName})") },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        viewModel.deleteIndividual(individual)
-                        showDeleteConfirmDialog = false
-                        onNavigateBack()
-                    },
-                    modifier = Modifier.testTag("confirm_delete_btn")
-                ) {
-                    Text(stringResource(R.string.delete), color = accentRose, fontWeight = FontWeight.Bold)
-                }
+        LuxuryGlassConfirmDialog(
+            title = stringResource(R.string.confirm_delete_title),
+            message = "${stringResource(R.string.confirm_delete_msg)}\n(${individual.fullName})",
+            confirmLabel = stringResource(R.string.delete),
+            cancelLabel = stringResource(R.string.cancel),
+            icon = Icons.Default.Delete,
+            accentColor = accentRose,
+            isDestructive = true,
+            isDarkTheme = isDarkTheme,
+            confirmTestTag = "confirm_delete_btn",
+            onConfirm = {
+                viewModel.deleteIndividual(individual)
+                showDeleteConfirmDialog = false
+                onNavigateBack()
             },
-            dismissButton = {
-                TextButton(onClick = { showDeleteConfirmDialog = false }) {
-                    Text(stringResource(R.string.cancel))
-                }
-            }
+            onDismiss = { showDeleteConfirmDialog = false }
         )
     }
 
@@ -1729,87 +1775,143 @@ fun StrikerDetailScreen(
         val nextCount = (adjust.currentCount + adjust.delta).coerceAtLeast(0)
         val isIncrement = adjust.delta > 0
         val confirmAccent = if (isIncrement) accentEmerald else accentRose
-        AlertDialog(
-            onDismissRequest = { pendingHistoricalAdjust = null },
-            modifier = Modifier.testTag("hist_adjust_confirm_dialog"),
-            containerColor = if (isDarkTheme) Color(0xFF0E1729) else Color(0xFFF8FAFC),
-            titleContentColor = MaterialTheme.colorScheme.onSurface,
-            textContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-            title = {
-                Text(
-                    text = when {
-                        isAr && isIncrement -> "تأكيد إضافة ضربة (${adjust.year})"
-                        isAr -> "تأكيد إنقاص ضربة (${adjust.year})"
-                        isFr && isIncrement -> "Confirmer l'ajout (${adjust.year})"
-                        isFr -> "Confirmer la baisse (${adjust.year})"
-                        isIncrement -> "Confirm Strike Increase (${adjust.year})"
-                        else -> "Confirm Strike Decrease (${adjust.year})"
-                    },
-                    fontFamily = PlusJakartaSans,
-                    fontWeight = FontWeight.Black,
-                    fontSize = 16.sp
-                )
+        LuxuryGlassConfirmDialog(
+            title = when {
+                isAr && isIncrement -> "تأكيد إضافة ضربة (${adjust.year})"
+                isAr -> "تأكيد إنقاص ضربة (${adjust.year})"
+                isFr && isIncrement -> "Confirmer l'ajout (${adjust.year})"
+                isFr -> "Confirmer la baisse (${adjust.year})"
+                isIncrement -> "Confirm Strike Increase (${adjust.year})"
+                else -> "Confirm Strike Decrease (${adjust.year})"
             },
-            text = {
-                Text(
-                    text = when {
-                        isAr && nextCount == 0 ->
-                            "هل تريد إنقاص ضربات سنة ${adjust.year} من ${adjust.currentCount} إلى 0 وإزالة هذه السنة من السجل؟"
-                        isAr && isIncrement ->
-                            "هل تريد زيادة ضربات سنة ${adjust.year} من ${adjust.currentCount} إلى $nextCount؟"
-                        isAr ->
-                            "هل تريد إنقاص ضربات سنة ${adjust.year} من ${adjust.currentCount} إلى $nextCount؟"
-                        isFr && nextCount == 0 ->
-                            "Réduire ${adjust.year} de ${adjust.currentCount} à 0 et supprimer cette année ?"
-                        isFr ->
-                            "Modifier ${adjust.year} de ${adjust.currentCount} à $nextCount ?"
-                        nextCount == 0 ->
-                            "Decrease ${adjust.year} from ${adjust.currentCount} to 0 and remove this year entry?"
-                        else ->
-                            "Update ${adjust.year} strikes from ${adjust.currentCount} to $nextCount?"
-                    },
-                    fontFamily = PlusJakartaSans,
-                    fontSize = 13.5.sp
-                )
+            message = when {
+                isAr && nextCount == 0 ->
+                    "هل تريد إنقاص ضربات سنة ${adjust.year} من ${adjust.currentCount} إلى 0 وإزالة هذه السنة من السجل؟"
+                isAr && isIncrement ->
+                    "هل تريد زيادة ضربات سنة ${adjust.year} من ${adjust.currentCount} إلى $nextCount؟"
+                isAr ->
+                    "هل تريد إنقاص ضربات سنة ${adjust.year} من ${adjust.currentCount} إلى $nextCount؟"
+                isFr && nextCount == 0 ->
+                    "Réduire ${adjust.year} de ${adjust.currentCount} à 0 et supprimer cette année ?"
+                isFr ->
+                    "Modifier ${adjust.year} de ${adjust.currentCount} à $nextCount ?"
+                nextCount == 0 ->
+                    "Decrease ${adjust.year} from ${adjust.currentCount} to 0 and remove this year entry?"
+                else ->
+                    "Update ${adjust.year} strikes from ${adjust.currentCount} to $nextCount?"
             },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        HapticHelper.triggerActionHaptic(context, isHapticFeedbackEnabled)
-                        val updated = personHistoricalByYear.mapNotNull { (y, c) ->
-                            if (y == adjust.year) {
-                                val next = c + adjust.delta
-                                if (next > 0) y to next else null
-                            } else {
-                                y to c
-                            }
-                        }
-                        viewModel.saveHistoricalStrikesForPerson(individual.id, updated)
-                        pendingHistoricalAdjust = null
-                    },
-                    modifier = Modifier.testTag("btn_confirm_hist_adjust")
-                ) {
-                    Text(
-                        text = when {
-                            isAr && isIncrement -> "تأكيد الزيادة (+1)"
-                            isAr -> "تأكيد الإنقاص (-1)"
-                            isFr -> "Confirmer"
-                            isIncrement -> "Confirm (+1)"
-                            else -> "Confirm (-1)"
-                        },
-                        color = confirmAccent,
-                        fontWeight = FontWeight.ExtraBold,
-                        fontFamily = PlusJakartaSans
-                    )
+            confirmLabel = when {
+                isAr && isIncrement -> "تأكيد الزيادة (+1)"
+                isAr -> "تأكيد الإنقاص (-1)"
+                isFr -> "Confirmer"
+                isIncrement -> "Confirm (+1)"
+                else -> "Confirm (-1)"
+            },
+            cancelLabel = stringResource(R.string.cancel),
+            icon = if (isIncrement) Icons.Default.Add else Icons.Default.Remove,
+            accentColor = confirmAccent,
+            isDestructive = !isIncrement,
+            isDarkTheme = isDarkTheme,
+            dialogTestTag = "hist_adjust_confirm_dialog",
+            confirmTestTag = "btn_confirm_hist_adjust",
+            cancelTestTag = "btn_cancel_hist_adjust",
+            onConfirm = {
+                HapticHelper.triggerActionHaptic(context, isHapticFeedbackEnabled)
+                val updated = personHistoricalByYear.mapNotNull { (y, c) ->
+                    if (y == adjust.year) {
+                        val next = c + adjust.delta
+                        if (next > 0) y to next else null
+                    } else {
+                        y to c
+                    }
+                }
+                viewModel.saveHistoricalStrikesForPerson(individual.id, updated)
+                pendingHistoricalAdjust = null
+            },
+            onDismiss = { pendingHistoricalAdjust = null }
+        )
+    }
+
+    if (showQuickDimensionsSheet) {
+        QuickDimensionsEditSheet(
+            individual = individual,
+            currentLang = currentLang,
+            isDarkTheme = isDarkTheme,
+            isHapticEnabled = isHapticFeedbackEnabled,
+            onDismiss = { showQuickDimensionsSheet = false },
+            onSave = { l, w ->
+                viewModel.updateIndividualDimensions(individual.id, l, w)
+                showQuickDimensionsSheet = false
+            }
+        )
+    }
+
+    if (showQuickPhoneSheet) {
+        QuickPhoneEditSheet(
+            individual = individual,
+            currentLang = currentLang,
+            isDarkTheme = isDarkTheme,
+            isHapticEnabled = isHapticFeedbackEnabled,
+            onDismiss = { showQuickPhoneSheet = false },
+            onSave = { phone ->
+                viewModel.updateIndividualPhone(individual.id, phone)
+                showQuickPhoneSheet = false
+            }
+        )
+    }
+
+    editingScoreCategory?.let { catKey ->
+        val buttons = when (catKey) {
+            "S" -> Individual.S_SCORE_BUTTONS
+            "C" -> Individual.C_SCORE_BUTTONS
+            else -> Individual.F_SCORE_BUTTONS
+        }
+        val initialRaw = when (catKey) {
+            "S" -> individual.sTags
+            "C" -> individual.cTags
+            else -> individual.fTags
+        }
+        val initialScore = when (catKey) {
+            "S" -> individual.sScore
+            "C" -> individual.cScore
+            else -> individual.fScore
+        }
+        val initialSelected = remember(individual.id, catKey, initialRaw) {
+            Individual.parseScoreTags(initialRaw, buttons)
+        }
+        var draftSelection by remember(individual.id, catKey, initialRaw) {
+            mutableStateOf(initialSelected)
+        }
+        val isLegacy = draftSelection.isEmpty() && initialSelected.isEmpty() && initialScore > 0.0
+        val displayText = if (isLegacy) {
+            Individual.formatNumber(initialScore)
+        } else {
+            draftSelection.size.toString()
+        }
+        val catAccent = when (catKey) {
+            "S" -> NeonSky
+            "C" -> NeonAmber
+            else -> NeonViolet
+        }
+        ScoreCategorySelectorPopup(
+            categoryKey = catKey,
+            buttons = buttons,
+            selectedButtons = draftSelection,
+            scoreDisplayText = displayText,
+            isLegacyManual = isLegacy,
+            accent = catAccent,
+            currentLang = currentLang,
+            isDarkTheme = isDarkTheme,
+            onToggleButton = { label ->
+                draftSelection = draftSelection.toMutableSet().apply {
+                    if (!add(label)) remove(label)
                 }
             },
-            dismissButton = {
-                TextButton(
-                    onClick = { pendingHistoricalAdjust = null },
-                    modifier = Modifier.testTag("btn_cancel_hist_adjust")
-                ) {
-                    Text(stringResource(R.string.cancel))
+            onDismiss = {
+                if (draftSelection != initialSelected) {
+                    viewModel.updateIndividualScoreCategory(individual.id, catKey, draftSelection)
                 }
+                editingScoreCategory = null
             }
         )
     }
@@ -1993,6 +2095,7 @@ private fun DimensionTile(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ScoreBarRow(
     label: String,
@@ -2000,13 +2103,31 @@ private fun ScoreBarRow(
     maxScale: Double = 100.0,
     tagsRaw: String = "",
     accent: Color,
-    isDarkTheme: Boolean
+    isDarkTheme: Boolean,
+    testTag: String? = null,
+    onClick: (() -> Unit)? = null
 ) {
     val safeScale = maxScale.coerceAtLeast(1.0)
     val progress = if (value <= 0.0) 0f else (value / safeScale).toFloat().coerceIn(0.06f, 1f)
+    val tagList = remember(tagsRaw) {
+        tagsRaw.split(",").map { it.trim() }.filter { it.isNotEmpty() }
+    }
     Column(
-        modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(4.dp)
+        modifier = Modifier
+            .fillMaxWidth()
+            .then(
+                if (onClick != null) {
+                    Modifier
+                        .minimumInteractiveComponentSize()
+                        .clip(RoundedCornerShape(10.dp))
+                        .clickable(onClick = onClick)
+                        .padding(horizontal = 4.dp, vertical = 4.dp)
+                } else {
+                    Modifier
+                }
+            )
+            .then(if (testTag != null) Modifier.testTag(testTag) else Modifier),
+        verticalArrangement = Arrangement.spacedBy(5.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -2025,15 +2146,12 @@ private fun ScoreBarRow(
                     fontFamily = PlusJakartaSans,
                     color = accent
                 )
-                if (tagsRaw.isNotBlank()) {
-                    Text(
-                        text = tagsRaw.split(",").joinToString(" · ") { it.trim() },
-                        fontSize = 10.5.sp,
-                        fontWeight = FontWeight.Medium,
-                        fontFamily = PlusJakartaSans,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                if (onClick != null) {
+                    Icon(
+                        imageVector = Icons.Default.Edit,
+                        contentDescription = null,
+                        tint = accent.copy(alpha = 0.75f),
+                        modifier = Modifier.size(12.dp)
                     )
                 }
             }
@@ -2063,6 +2181,92 @@ private fun ScoreBarRow(
                                 listOf(accent.copy(alpha = 0.72f), accent)
                             )
                         )
+                )
+            }
+        }
+        if (tagList.isNotEmpty()) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                tagList.forEach { tag ->
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(accent.copy(alpha = if (isDarkTheme) 0.14f else 0.10f))
+                            .border(0.6.dp, accent.copy(alpha = 0.35f), RoundedCornerShape(6.dp))
+                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                    ) {
+                        Text(
+                            text = tag,
+                            fontSize = 9.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            fontFamily = PlusJakartaSans,
+                            color = accent
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HistoricalAnnualTrendChart(
+    yearlyData: List<Pair<Int, Int>>,
+    accentCyan: Color,
+    accentAmber: Color,
+    isDarkTheme: Boolean,
+    isAr: Boolean
+) {
+    if (yearlyData.isEmpty()) return
+    val maxVal = (yearlyData.maxOfOrNull { it.second } ?: 1).coerceAtLeast(1)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(if (isDarkTheme) Color(0x1C1E293B) else Color(0xFFF1F5F9))
+            .border(0.9.dp, accentCyan.copy(alpha = 0.25f), RoundedCornerShape(14.dp))
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Text(
+            text = if (isAr) "المنحنى السنوي للضربات" else "Annual Strike Trajectory",
+            fontSize = 10.5.sp,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Canvas(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(64.dp)
+        ) {
+            val count = yearlyData.size
+            val barSlot = size.width / count.coerceAtLeast(1)
+            val barW = (barSlot * 0.56f).coerceIn(10.dp.toPx(), 28.dp.toPx())
+            yearlyData.forEachIndexed { idx, (_, value) ->
+                val frac = (value.toFloat() / maxVal.toFloat()).coerceIn(0.12f, 1f)
+                val barH = size.height * frac
+                val left = idx * barSlot + (barSlot - barW) / 2f
+                val isPeak = value == maxVal
+                drawRoundRect(
+                    color = if (isPeak) accentAmber else accentCyan.copy(alpha = 0.78f),
+                    topLeft = Offset(left, size.height - barH),
+                    size = Size(barW, barH),
+                    cornerRadius = CornerRadius(6.dp.toPx(), 6.dp.toPx())
+                )
+            }
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            yearlyData.forEach { (yr, _) ->
+                Text(
+                    text = yr.toString().takeLast(2).let { "'$it" },
+                    fontSize = 9.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }

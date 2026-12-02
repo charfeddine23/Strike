@@ -95,6 +95,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
 import com.example.data.deviations.DeviationsManager
 import com.example.ui.components.LiquidGlassCard
+import com.example.ui.components.LuxuryGlassConfirmDialog
 import com.example.ui.theme.CaveatHandwriting
 import com.example.ui.theme.DayCyan
 import com.example.ui.theme.DayOrange
@@ -148,6 +149,7 @@ fun DeviationsScreen(
 
     var showInfoDialog by remember { mutableStateOf(false) }
     var showAllTiersSheet by remember { mutableStateOf(false) }
+    var showRankLadderSheet by remember { mutableStateOf(false) }
 
     // Spring-reactive rotation angle for 3D DNA with velocity
     val manualAngleOffset = remember { Animatable(0f) }
@@ -561,6 +563,57 @@ fun DeviationsScreen(
                             }
                         }
                     }
+
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    // 20-Rank Dark & Light Ladder Quick Trigger
+                    val ladderAccent = if (isDarkTrack) roseAccent else cyanAccent
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(ladderAccent.copy(alpha = if (isDarkTheme) 0.14f else 0.10f))
+                            .border(1.dp, ladderAccent.copy(alpha = 0.45f), RoundedCornerShape(14.dp))
+                            .clickable {
+                                HapticHelper.triggerActionHaptic(context, isHapticEnabled)
+                                showRankLadderSheet = true
+                            }
+                            .padding(horizontal = 14.dp)
+                            .testTag("deviations_20_rank_ladder_btn"),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = if (isDarkTrack) Icons.Default.LocalFireDepartment else Icons.Default.AutoAwesome,
+                                contentDescription = null,
+                                tint = ladderAccent,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Text(
+                                text = when (currentLang) {
+                                    "ar" -> "سلم الرتب الـ 20 (الظلال والنور)"
+                                    "fr" -> "Échelle des 20 rangs (Ombre & Lumière)"
+                                    else -> "20-Rank Dark & Light Ladder"
+                                },
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                fontFamily = PlusJakartaSans,
+                                color = if (isDarkTheme) Color.White else DayTextPrimary
+                            )
+                        }
+                        Text(
+                            text = if (isDarkTrack) "#${darkRank.index}/20" else "#${lightRank.index}/20",
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.Black,
+                            fontFamily = PlusJakartaSans,
+                            color = ladderAccent
+                        )
+                    }
                 }
             }
         }
@@ -840,63 +893,298 @@ fun DeviationsScreen(
         }
     }
 
+    // 20-RANK DARK & LIGHT LADDER MODAL SHEET
+    if (showRankLadderSheet) {
+        ModalBottomSheet(
+            onDismissRequest = { showRankLadderSheet = false },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            containerColor = if (isDarkTheme) Color(0xFF0F172A) else Color(0xFFF8FAFC),
+            tonalElevation = 12.dp,
+            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+        ) {
+            var showDarkTrackTab by remember(isDarkTrack) { mutableStateOf(isDarkTrack) }
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 8.dp)
+                    .testTag("deviations_rank_ladder_sheet")
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = when (currentLang) {
+                                "ar" -> "سلم الرتب المزدوج (20 + 20)"
+                                "fr" -> "Hiérarchie double (20 + 20)"
+                                else -> "Dual Track 20-Rank Ladder"
+                            },
+                            fontWeight = FontWeight.Black,
+                            fontFamily = PlusJakartaSans,
+                            fontSize = 18.sp,
+                            color = if (isDarkTheme) Color.White else DayTextPrimary
+                        )
+                        Text(
+                            text = when (currentLang) {
+                                "ar" -> "نقاطك الحالية: ${flameScore.toInt()} • الفارق والرتبة القادمة"
+                                "fr" -> "Score actuel : ${flameScore.toInt()} • Prochain palier"
+                                else -> "Current Score: ${flameScore.toInt()} • Track threshold & delta"
+                            },
+                            fontSize = 11.sp,
+                            color = if (isDarkTheme) Color(0xFF94A3B8) else DayTextSecondary
+                        )
+                    }
+                    IconButton(onClick = { showRankLadderSheet = false }) {
+                        Icon(
+                            imageVector = Icons.Default.Close,
+                            contentDescription = if (isAr) "إغلاق" else "Close",
+                            tint = if (isDarkTheme) Color.Gray else DayTextSecondary
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    val darkBtnBg = if (showDarkTrackTab) roseAccent.copy(alpha = 0.22f)
+                    else if (isDarkTheme) Color(0x1E1E293B) else Color(0xFFF1F5F9)
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(48.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(darkBtnBg)
+                            .border(
+                                1.dp,
+                                if (showDarkTrackTab) roseAccent else Color(0x3364748B),
+                                RoundedCornerShape(14.dp)
+                            )
+                            .clickable { showDarkTrackTab = true }
+                            .testTag("ladder_tab_dark"),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = when (currentLang) {
+                                "ar" -> "مسار الظلال (0 - 2K)"
+                                "fr" -> "Ombre (0 - 2K)"
+                                else -> "Shadow (0 - 2K)"
+                            },
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = if (showDarkTrackTab) roseAccent else if (isDarkTheme) Color(0xFFCBD5E1) else DayTextPrimary
+                        )
+                    }
+
+                    val lightBtnBg = if (!showDarkTrackTab) cyanAccent.copy(alpha = 0.22f)
+                    else if (isDarkTheme) Color(0x1E1E293B) else Color(0xFFF1F5F9)
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(48.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(lightBtnBg)
+                            .border(
+                                1.dp,
+                                if (!showDarkTrackTab) cyanAccent else Color(0x3364748B),
+                                RoundedCornerShape(14.dp)
+                            )
+                            .clickable { showDarkTrackTab = false }
+                            .testTag("ladder_tab_light"),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = when (currentLang) {
+                                "ar" -> "مسار النور (2K - 20K)"
+                                "fr" -> "Lumière (2K - 20K)"
+                                else -> "Light (2K - 20K)"
+                            },
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = if (!showDarkTrackTab) cyanAccent else if (isDarkTheme) Color(0xFFCBD5E1) else DayTextPrimary
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(440.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    if (showDarkTrackTab) {
+                        val darkTitles = if (isAr) DeviationsManager.DARK_RANKS else DeviationsManager.DARK_RANKS_EN
+                        val step = DeviationsManager.DARK_THRESHOLD / 20.0
+                        itemsIndexed(darkTitles) { idx, title ->
+                            val rankNum = idx + 1
+                            val minSc = (DeviationsManager.DARK_THRESHOLD - (idx + 1) * step).coerceAtLeast(0.0).toInt()
+                            val maxSc = (DeviationsManager.DARK_THRESHOLD - idx * step).toInt()
+                            val isCurrent = isDarkTrack && rankNum == darkRank.index
+                            val rowAccent = roseAccent
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(
+                                        if (isCurrent) rowAccent.copy(alpha = if (isDarkTheme) 0.22f else 0.14f)
+                                        else if (isDarkTheme) Color(0x221E293B) else Color.White
+                                    )
+                                    .border(
+                                        1.dp,
+                                        if (isCurrent) rowAccent else if (isDarkTheme) Color(0x18FFFFFF) else Color(0xFFCBD5E1),
+                                        RoundedCornerShape(12.dp)
+                                    )
+                                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(28.dp)
+                                            .clip(CircleShape)
+                                            .background(if (isCurrent) rowAccent else if (isDarkTheme) Color(0x22FFFFFF) else Color(0xFFE2E8F0)),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = "$rankNum",
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Black,
+                                            color = if (isCurrent) Color.White else if (isDarkTheme) Color.White else DayTextPrimary
+                                        )
+                                    }
+                                    Spacer(modifier = Modifier.width(12.dp))
+                                    Column {
+                                        Text(
+                                            text = title,
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 14.sp,
+                                            color = if (isCurrent) rowAccent else if (isDarkTheme) Color.White else DayTextPrimary
+                                        )
+                                        Text(
+                                            text = if (isAr) "$minSc - $maxSc نقطة" else "$minSc - $maxSc PTS",
+                                            fontSize = 10.sp,
+                                            color = if (isDarkTheme) Color(0xFF94A3B8) else DayTextSecondary
+                                        )
+                                    }
+                                }
+                                val ptsDelta = (flameScore - maxSc).toInt()
+                                Text(
+                                    text = when {
+                                        isCurrent -> if (isAr) "الحالي" else "Active"
+                                        isDarkTrack && flameScore > maxSc -> if (isAr) "-$ptsDelta نقطة" else "-$ptsDelta pts"
+                                        else -> if (isAr) "تم تجاوزه" else "Passed"
+                                    },
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (isCurrent) rowAccent else if (isDarkTheme) Color(0xFF94A3B8) else DayTextSecondary
+                                )
+                            }
+                        }
+                    } else {
+                        val lightTitles = if (isAr) DeviationsManager.LIGHT_RANKS else DeviationsManager.LIGHT_RANKS_EN
+                        val step = (DeviationsManager.MAX_FLAME - 2001.0) / 20.0
+                        itemsIndexed(lightTitles) { idx, title ->
+                            val rankNum = idx + 1
+                            val minSc = (2001.0 + idx * step).toInt()
+                            val maxSc = (2001.0 + (idx + 1) * step).toInt()
+                            val isCurrent = !isDarkTrack && rankNum == lightRank.index
+                            val rowAccent = cyanAccent
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(
+                                        if (isCurrent) rowAccent.copy(alpha = if (isDarkTheme) 0.22f else 0.14f)
+                                        else if (isDarkTheme) Color(0x221E293B) else Color.White
+                                    )
+                                    .border(
+                                        1.dp,
+                                        if (isCurrent) rowAccent else if (isDarkTheme) Color(0x18FFFFFF) else Color(0xFFCBD5E1),
+                                        RoundedCornerShape(12.dp)
+                                    )
+                                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(28.dp)
+                                            .clip(CircleShape)
+                                            .background(if (isCurrent) rowAccent else if (isDarkTheme) Color(0x22FFFFFF) else Color(0xFFE2E8F0)),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = "$rankNum",
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Black,
+                                            color = if (isCurrent) Color.Black else if (isDarkTheme) Color.White else DayTextPrimary
+                                        )
+                                    }
+                                    Spacer(modifier = Modifier.width(12.dp))
+                                    Column {
+                                        Text(
+                                            text = title,
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 14.sp,
+                                            color = if (isCurrent) rowAccent else if (isDarkTheme) Color.White else DayTextPrimary
+                                        )
+                                        Text(
+                                            text = if (isAr) "$minSc - $maxSc نقطة" else "$minSc - $maxSc PTS",
+                                            fontSize = 10.sp,
+                                            color = if (isDarkTheme) Color(0xFF94A3B8) else DayTextSecondary
+                                        )
+                                    }
+                                }
+                                val needPts = (minSc - flameScore).toInt().coerceAtLeast(0)
+                                Text(
+                                    text = when {
+                                        isCurrent -> if (isAr) "الحالي" else "Active"
+                                        flameScore < minSc -> if (isAr) "+$needPts نقطة" else "+$needPts pts"
+                                        else -> "✓"
+                                    },
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (isCurrent) rowAccent else if (flameScore >= minSc) NeonEmerald else if (isDarkTheme) Color(0xFF94A3B8) else DayTextSecondary
+                                )
+                            }
+                        }
+                    }
+                }
+                Spacer(modifier = Modifier.height(16.dp))
+            }
+        }
+    }
+
     // INFO EXPLANATION DIALOG
     if (showInfoDialog) {
-        val dialogBodyColor = if (isDarkTheme) Color(0xFFCBD5E1) else DayTextSecondary
-        AlertDialog(
-            onDismissRequest = { showInfoDialog = false },
-            title = {
-                Text(
-                    text = stringResource(R.string.deviations_title),
-                    fontWeight = FontWeight.Black,
-                    fontFamily = PlusJakartaSans,
-                    color = if (isDarkTheme) Color.White else DayTextPrimary
-                )
-            },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        text = if (isAr) "نظام الانحرافات والشيفرة الجينية المزدوجة:" else "Deviations System & Dual Genetic Matrix:",
-                        fontWeight = FontWeight.Bold,
-                        color = cyanAccent,
-                        fontSize = 13.sp
-                    )
-                    Text(
-                        text = if (isAr) {
-                            "1. مسار الظلال (0 - 2000 نقطة): يقترب كيان الظل السيبراني كلما انخفضت النقاط نحو الصفر حتى يمسك بالـ DNA بالكامل عند الصفر مع 20 رتبة مظلمة تنتهي بـ «بافوميت»."
-                        } else {
-                            "1. Shadow Track (0 - 2,000 pts): The cyber-shadow entity closes in as your score drops toward 0, gripping the DNA completely across 20 dark ranks ending with Baphomet."
-                        },
-                        fontSize = 12.sp,
-                        color = dialogBodyColor
-                    )
-                    Text(
-                        text = if (isAr) {
-                            "2. مسار النور الملائكي (2001 - 20000 نقطة): يقترب الملاك السيبراني بأجنحته النورانية ويتحوّل الـ DNA إلى الأبيض الخالص عند بلوغ 20,000 نقطة مع 20 رتبة نورانية تنتهي بـ «جبريل»."
-                        } else {
-                            "2. Angelic Light Track (2,001 - 20,000 pts): The cyber-angel approaches with radiant wings and turns the DNA pure white at 20,000 pts across 20 light ranks ending with Gabriel."
-                        },
-                        fontSize = 12.sp,
-                        color = dialogBodyColor
-                    )
-                    Text(
-                        text = if (isAr) {
-                            "3. مقياس الطاقة البيولوجية و50 مستوى: يتأرجح بين الإستروجين والتيستوستيرون عبر 50 رتبة من «الأنثى المطلقة» إلى «هرقل»."
-                        } else {
-                            "3. Biological Energy & 50 Tiers: Shifts between Estrogen and Testosterone across 50 tiers from Absolute Feminine to Hercules."
-                        },
-                        fontSize = 12.sp,
-                        color = dialogBodyColor
-                    )
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { showInfoDialog = false }) {
-                    Text(if (isAr) "حسناً" else "OK", fontWeight = FontWeight.Bold, color = cyanAccent)
-                }
-            },
-            containerColor = if (isDarkTheme) Color(0xFF0F172A) else Color(0xFFF8FAFC),
-            tonalElevation = 8.dp
+        val infoMsg = if (isAr) {
+            "1. مسار الظلال (0 - 2000 نقطة): يقترب كيان الظل السيبراني كلما انخفضت النقاط نحو الصفر حتى يمسك بالـ DNA بالكامل مع 20 رتبة مظلمة تنتهي بـ «بافوميت».\n\n" +
+                "2. مسار النور الملائكي (2001 - 20000 نقطة): يقترب الملاك السيبراني بأجنحته النورانية ويتحوّل الـ DNA إلى الأبيض الخالص عند بلوغ 20,000 نقطة مع 20 رتبة تنتهي بـ «جبريل».\n\n" +
+                "3. مقياس الطاقة البيولوجية و50 مستوى: يتأرجح بين الإستروجين والتيستوستيرون من «الأنثى المطلقة» إلى «هرقل»."
+        } else {
+            "1. Shadow Track (0 - 2,000 pts): The cyber-shadow entity closes in as your score drops toward 0 across 20 dark ranks ending with Baphomet.\n\n" +
+                "2. Angelic Light Track (2,001 - 20,000 pts): The cyber-angel approaches with radiant wings across 20 light ranks ending with Gabriel.\n\n" +
+                "3. Biological Energy & 50 Tiers: Shifts between Estrogen and Testosterone across 50 tiers from Absolute Feminine to Hercules."
+        }
+        LuxuryGlassConfirmDialog(
+            title = stringResource(R.string.deviations_title),
+            message = infoMsg,
+            confirmLabel = if (isAr) "حسناً" else "OK",
+            icon = Icons.Default.Info,
+            accentColor = cyanAccent,
+            isDestructive = false,
+            isDarkTheme = isDarkTheme,
+            useDialogWindow = true,
+            onConfirm = { showInfoDialog = false },
+            onDismiss = { showInfoDialog = false }
         )
     }
 }

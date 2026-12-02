@@ -18,6 +18,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
@@ -26,8 +27,10 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
@@ -625,6 +628,7 @@ fun LiquidGlassApp(
                         onOpenRecords = { currentScreen = AppScreen.DASHBOARD },
                         onOpenAddStrike = { currentScreen = AppScreen.STRIKE },
                         onOpenRoadmap = { currentScreen = AppScreen.ROADMAP },
+                        onOpenTasks = { currentScreen = AppScreen.TASKS },
                         isDarkTheme = isDarkTheme
                     )
 
@@ -726,6 +730,7 @@ fun LiquidGlassApp(
                     AppScreen.PROFILE -> com.example.ui.screens.ProfileScreen(
                         viewModel = viewModel,
                         onNavigateBack = { currentScreen = AppScreen.HOME },
+                        onOpenInventory = { currentScreen = AppScreen.INVENTORY },
                         isDarkTheme = isDarkTheme
                     )
                 }
@@ -1127,16 +1132,24 @@ fun LiquidGlassTopBar(
                         },
                         label = "topbar_title_transition"
                     ) { animatedTitle ->
-                        Text(
-                            text = animatedTitle,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = cyanColor,
-                            fontFamily = com.example.ui.theme.CaveatHandwriting,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 13.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(cyanColor.copy(alpha = if (isDarkTheme) 0.14f else 0.10f))
+                                .border(0.75.dp, cyanColor.copy(alpha = 0.35f), RoundedCornerShape(8.dp))
+                                .padding(horizontal = 7.dp, vertical = 2.dp)
+                        ) {
+                            Text(
+                                text = animatedTitle,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = cyanColor,
+                                fontFamily = com.example.ui.theme.PlusJakartaSans,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 10.5.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     }
                 }
             }
@@ -1488,11 +1501,38 @@ private fun BottomNavItem(
             .testTag(testTag),
         contentAlignment = Alignment.Center
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = label,
-            tint = iconTint,
-            modifier = Modifier.size(23.dp)
-        )
+        Row(
+            modifier = Modifier
+                .clipToBounds()
+                .padding(horizontal = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = label,
+                tint = iconTint,
+                modifier = Modifier.size(21.dp)
+            )
+            AnimatedVisibility(
+                visible = isSelected,
+                enter = fadeIn(tween(150)) + expandHorizontally(tween(170)),
+                exit = fadeOut(tween(110)) + shrinkHorizontally(tween(140))
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(
+                        text = label,
+                        color = iconTint,
+                        fontFamily = com.example.ui.theme.PlusJakartaSans,
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 9.5.sp,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+        }
     }
 }

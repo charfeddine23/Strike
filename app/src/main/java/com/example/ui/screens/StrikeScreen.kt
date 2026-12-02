@@ -26,18 +26,29 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items as lazyRowItems
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AddLocationAlt
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Fingerprint
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.RadioButtonUnchecked
+import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -103,9 +114,20 @@ import com.example.ui.viewmodel.IndividualViewModel
 import com.example.util.BiometricAvailability
 import com.example.util.FingerprintAuthHelper
 import com.example.util.HapticHelper
+import com.example.util.SmartSearchMatcher
 import com.example.util.rememberFragmentActivity
 import java.text.NumberFormat
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
 import java.util.Locale
+
+private enum class StrikeFeedFilter {
+    ALL,
+    FIRST,
+    ROUTINE,
+    NO_LOCATION
+}
 
 @Composable
 fun StrikeScreen(
@@ -137,9 +159,55 @@ fun StrikeScreen(
     val totalAllTimeStrikes = maxOf(allTimeStrikesCount, allList.sumOf { it.strikeCount })
 
     var showStrikeTargetPicker by remember { mutableStateOf(false) }
-    var pendingTargetPersonForLocation by remember { mutableStateOf<Individual?>(null) }
+    var pendingTargetPersonForLocation by remember { mutableStateOf<Pair<Individual, Int>?>(null) }
     var editingStrikeEventLocation by remember { mutableStateOf<StrikeEvent?>(null) }
     var pendingDeleteEvent by remember { mutableStateOf<StrikeEvent?>(null) }
+    var feedFilter by remember { mutableStateOf(StrikeFeedFilter.ALL) }
+
+    val unpinnedCount = remember(allStrikeEvents) { allStrikeEvents.count { !it.hasLocation } }
+    val filteredStrikeEvents = remember(allStrikeEvents, feedFilter) {
+        when (feedFilter) {
+            StrikeFeedFilter.ALL -> allStrikeEvents
+            StrikeFeedFilter.FIRST -> allStrikeEvents.filter { it.isFirstStrike }
+            StrikeFeedFilter.ROUTINE -> allStrikeEvents.filter { !it.isFirstStrike }
+            StrikeFeedFilter.NO_LOCATION -> allStrikeEvents.filter { !it.hasLocation }
+        }
+    }
+    val todayDateStr = remember { SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date()) }
+    val yesterdayDateStr = remember {
+        Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR, -1) }.let {
+            SimpleDateFormat("yyyy-MM-dd", Locale.US).format(it.time)
+        }
+    }
+    val groupedStrikeEvents = remember(filteredStrikeEvents, todayDateStr, yesterdayDateStr, currentLang) {
+        val labelToday = when (currentLang) {
+            "ar" -> "اليوم"
+            "fr" -> "Aujourd'hui"
+            else -> "Today"
+        }
+        val labelYesterday = when (currentLang) {
+            "ar" -> "أمس"
+            "fr" -> "Hier"
+            else -> "Yesterday"
+        }
+        val labelEarlier = when (currentLang) {
+            "ar" -> "سابقاً"
+            "fr" -> "Plus tôt"
+            else -> "Earlier"
+        }
+        val bucketOrder = listOf(labelToday, labelYesterday, labelEarlier)
+        val grouped = filteredStrikeEvents.groupBy { ev ->
+            when (ev.date) {
+                todayDateStr -> labelToday
+                yesterdayDateStr -> labelYesterday
+                else -> labelEarlier
+            }
+        }
+        bucketOrder.mapNotNull { label ->
+            val rows = grouped[label].orEmpty()
+            if (rows.isEmpty()) null else label to rows
+        }
+    }
 
     val scaffoldPadding = LocalScaffoldContentPadding.current
 
@@ -274,11 +342,55 @@ fun StrikeScreen(
                         }
                     }
 
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    // Chronological Feed Quick Filter Strip
+                    val filterOptions = listOf(
+                        Triple(StrikeFeedFilter.ALL, if (isAr) "الكل (${allStrikeEvents.size})" else "All (${allStrikeEvents.size})", accentCyan),
+                        Triple(StrikeFeedFilter.FIRST, if (isAr) "أولى" else "First", NeonAmber),
+                        Triple(StrikeFeedFilter.ROUTINE, if (isAr) "روتينية" else "Routine", Color(0xFFD946EF)),
+                        Triple(StrikeFeedFilter.NO_LOCATION, if (isAr) "بدون موقع ($unpinnedCount)" else "Unpinned ($unpinnedCount)", NeonEmerald)
+                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        filterOptions.forEach { (option, labelText, pillAccent) ->
+                            val selected = feedFilter == option
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(
+                                        if (selected) pillAccent.copy(alpha = if (isDarkTheme) 0.22f else 0.15f)
+                                        else if (isDarkTheme) Color(0x1E1E293B) else Color(0xFFF1F5F9)
+                                    )
+                                    .border(
+                                        1.dp,
+                                        if (selected) pillAccent else pillAccent.copy(alpha = 0.30f),
+                                        RoundedCornerShape(10.dp)
+                                    )
+                                    .clickable { feedFilter = option }
+                                    .padding(horizontal = 10.dp, vertical = 6.dp)
+                                    .testTag("strike_feed_filter_${option.name.lowercase()}")
+                            ) {
+                                Text(
+                                    text = labelText,
+                                    fontSize = 11.sp,
+                                    fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.SemiBold,
+                                    color = if (selected) pillAccent else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                    }
+
                     Spacer(modifier = Modifier.height(6.dp))
                 }
             }
 
-            if (allStrikeEvents.isEmpty()) {
+            if (filteredStrikeEvents.isEmpty()) {
                 item {
                     LiquidGlassCard(
                         modifier = Modifier.fillMaxWidth(),
@@ -286,10 +398,18 @@ fun StrikeScreen(
                         darkTheme = isDarkTheme
                     ) {
                         Text(
-                            text = when (currentLang) {
-                                "ar" -> "اضغط على زر الضربة واختر الفرد لتسجيل أول ضربة تلقائياً بالتاريخ والوقت."
-                                "fr" -> "Appuyez sur Strike et choisissez un individu pour enregistrer votre premier strike."
-                                else -> "Tap the Strike button and select an individual to record your first strike."
+                            text = if (allStrikeEvents.isEmpty()) {
+                                when (currentLang) {
+                                    "ar" -> "اضغط على زر الضربة واختر الفرد لتسجيل أول ضربة تلقائياً بالتاريخ والوقت."
+                                    "fr" -> "Appuyez sur Strike et choisissez un individu pour enregistrer votre premier strike."
+                                    else -> "Tap the Strike button and select an individual to record your first strike."
+                                }
+                            } else {
+                                when (currentLang) {
+                                    "ar" -> "لا توجد ضربات مطابقة لهذا الفلتر."
+                                    "fr" -> "Aucun strike pour ce filtre."
+                                    else -> "No strikes match this filter."
+                                }
                             },
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             fontSize = 12.sp
@@ -297,22 +417,41 @@ fun StrikeScreen(
                     }
                 }
             } else {
-                items(
-                    items = allStrikeEvents,
-                    key = { "recent_${it.id}" },
-                    contentType = { "recent_strike_log" }
-                ) { event ->
-                    SwipeableStrikeLogItem(
-                        event = event,
-                        onRequestDelete = { targetEvent ->
-                            pendingDeleteEvent = targetEvent
-                        },
-                        onEditLocation = { targetEvent ->
-                            editingStrikeEventLocation = targetEvent
-                        },
-                        darkTheme = isDarkTheme,
-                        isAr = isAr
-                    )
+                groupedStrikeEvents.forEach { (groupLabel, groupEvents) ->
+                    item(key = "header_$groupLabel") {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = "$groupLabel (${groupEvents.size})",
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                fontFamily = PlusJakartaSans,
+                                color = accentCyan
+                            )
+                        }
+                    }
+                    items(
+                        items = groupEvents,
+                        key = { "recent_${it.id}" },
+                        contentType = { "recent_strike_log" }
+                    ) { event ->
+                        SwipeableStrikeLogItem(
+                            event = event,
+                            onRequestDelete = { targetEvent ->
+                                pendingDeleteEvent = targetEvent
+                            },
+                            onEditLocation = { targetEvent ->
+                                editingStrikeEventLocation = targetEvent
+                            },
+                            darkTheme = isDarkTheme,
+                            isAr = isAr
+                        )
+                    }
                 }
             }
 
@@ -321,25 +460,46 @@ fun StrikeScreen(
             }
         }
 
-        // Overlay 1: Select Individual -> proceeds to Strike Location Picker
+        // Overlay 1: 1-Step Smart Picker -> optional Location Picker or Instant Log
         if (showStrikeTargetPicker) {
+            val frequentTargets = remember(allList, lastStrikeMap) {
+                allList
+                    .sortedWith(
+                        compareByDescending<Individual> { lastStrikeMap[it.id] ?: it.updatedAt }
+                            .thenByDescending { it.strikeCount }
+                    )
+                    .take(6)
+            }
             StrikeTargetPickerDialog(
                 individuals = allList,
+                frequentIndividuals = frequentTargets,
                 getStatus = { person -> viewModel.getStatusForIndividual(person, lastStrikeMap) },
                 currentLang = currentLang,
                 isDarkTheme = isDarkTheme,
                 onDismiss = { showStrikeTargetPicker = false },
-                onConfirmStrike = { chosen ->
+                onConfirmStrike = { chosen, quantity, pinLocationNow ->
                     HapticHelper.triggerActionHaptic(context, isHapticFeedbackEnabled)
                     viewModel.selectStrikeIndividual(chosen.id)
                     showStrikeTargetPicker = false
-                    pendingTargetPersonForLocation = chosen
+                    if (pinLocationNow) {
+                        pendingTargetPersonForLocation = chosen to quantity
+                    } else {
+                        HapticHelper.triggerStrikeHaptic(context, isHapticFeedbackEnabled)
+                        viewModel.recordStrikesWithLocation(
+                            id = chosen.id,
+                            delta = quantity,
+                            isFirstStrike = !chosen.hasFirstStrikeLocation && chosen.strikeCount == 0,
+                            lat = null,
+                            lng = null,
+                            placeName = ""
+                        )
+                    }
                 }
             )
         }
 
         // Overlay 1b: Prompt for Strike Location & Category right after picking person, auto-adds to map on confirm
-        pendingTargetPersonForLocation?.let { targetPerson ->
+        pendingTargetPersonForLocation?.let { (targetPerson, targetQty) ->
             Dialog(
                 onDismissRequest = { pendingTargetPersonForLocation = null },
                 properties = DialogProperties(
@@ -388,7 +548,7 @@ fun StrikeScreen(
                         HapticHelper.triggerStrikeHaptic(context, isHapticFeedbackEnabled)
                         viewModel.recordStrikesWithLocation(
                             id = resolvedTarget.id,
-                            delta = 1,
+                            delta = targetQty,
                             isFirstStrike = isFirstStrike,
                             lat = lat,
                             lng = lng,
@@ -490,11 +650,12 @@ fun StrikeScreen(
 @Composable
 private fun StrikeTargetPickerDialog(
     individuals: List<Individual>,
+    frequentIndividuals: List<Individual>,
     getStatus: (Individual) -> StrikerStatus,
     currentLang: String,
     isDarkTheme: Boolean,
     onDismiss: () -> Unit,
-    onConfirmStrike: (Individual) -> Unit
+    onConfirmStrike: (chosen: Individual, quantity: Int, pinLocationNow: Boolean) -> Unit
 ) {
     val isAr = currentLang == "ar"
     val isFr = currentLang == "fr"
@@ -504,6 +665,14 @@ private fun StrikeTargetPickerDialog(
     val panelBg = if (isDarkTheme) Color(0xF80B1324) else Color(0xFFF8FAFC)
 
     var selectedId by remember { mutableStateOf<Long?>(null) }
+    var searchQuery by remember { mutableStateOf("") }
+    var quantity by remember { mutableStateOf(1) }
+    var pinLocationNow by remember { mutableStateOf(true) }
+
+    val filteredIndividuals = remember(individuals, searchQuery) {
+        if (searchQuery.isBlank()) individuals
+        else SmartSearchMatcher.filterAndRank(individuals, searchQuery).map { it.individual }
+    }
     val selectedCandidate = remember(selectedId, individuals) {
         individuals.firstOrNull { it.id == selectedId }
     }
@@ -536,7 +705,7 @@ private fun StrikeTargetPickerDialog(
                     Brush.linearGradient(listOf(accentCyan, accentViolet)),
                     RoundedCornerShape(24.dp)
                 )
-                .padding(20.dp)
+                .padding(18.dp)
                 .testTag("strike_target_picker_dialog")
         ) {
             Column(modifier = Modifier.fillMaxWidth()) {
@@ -569,22 +738,94 @@ private fun StrikeTargetPickerDialog(
                             },
                             fontFamily = PlusJakartaSans,
                             fontWeight = FontWeight.ExtraBold,
-                            fontSize = 16.sp,
+                            fontSize = 15.5.sp,
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
                             text = when {
-                                isAr -> "اختر الفرد ثم اضغط تأكيد لتسجيل الضربة"
-                                isFr -> "Choisissez une personne puis confirmez"
-                                else -> "Choose a person then confirm to record strike"
+                                isAr -> "اختر الهدف والكمية ثم أكّد"
+                                isFr -> "Choisissez la cible et la quantité"
+                                else -> "Pick target, quantity, and confirm"
                             },
-                            fontSize = 12.sp,
+                            fontSize = 11.5.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
 
-                Spacer(modifier = Modifier.height(14.dp))
+                Spacer(modifier = Modifier.height(10.dp))
+
+                if (frequentIndividuals.isNotEmpty()) {
+                    Text(
+                        text = when {
+                            isAr -> "الأكثر تكراراً مؤخراً"
+                            isFr -> "Récents & fréquents"
+                            else -> "Recent / Frequent"
+                        },
+                        fontSize = 10.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = accentAmber
+                    )
+                    Spacer(modifier = Modifier.height(5.dp))
+                    LazyRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        lazyRowItems(frequentIndividuals, key = { "freq_${it.id}" }) { person ->
+                            val isFreqSelected = selectedId == person.id
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(
+                                        if (isFreqSelected) accentCyan.copy(alpha = 0.24f)
+                                        else if (isDarkTheme) Color(0x1E1E293B) else Color(0xFFE2E8F0)
+                                    )
+                                    .border(
+                                        1.dp,
+                                        if (isFreqSelected) accentCyan else accentCyan.copy(alpha = 0.35f),
+                                        RoundedCornerShape(10.dp)
+                                    )
+                                    .clickable { selectedId = person.id }
+                                    .padding(horizontal = 10.dp, vertical = 6.dp)
+                            ) {
+                                Text(
+                                    text = "${person.fullName} (${person.strikeCount})",
+                                    fontSize = 11.sp,
+                                    fontWeight = if (isFreqSelected) FontWeight.ExtraBold else FontWeight.SemiBold,
+                                    color = if (isFreqSelected) accentCyan else MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(10.dp))
+                }
+
+                if (individuals.size > 3) {
+                    OutlinedTextField(
+                        value = searchQuery,
+                        onValueChange = { searchQuery = it },
+                        singleLine = true,
+                        leadingIcon = {
+                            Icon(imageVector = Icons.Default.Search, contentDescription = null, tint = accentCyan, modifier = Modifier.size(18.dp))
+                        },
+                        placeholder = {
+                            Text(
+                                text = when {
+                                    isAr -> "بحث سريع بالاسم…"
+                                    isFr -> "Recherche rapide…"
+                                    else -> "Quick search…"
+                                },
+                                fontSize = 12.sp
+                            )
+                        },
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 10.dp)
+                            .testTag("strike_picker_search_input")
+                    )
+                }
 
                 if (individuals.isEmpty()) {
                     Box(
@@ -611,11 +852,11 @@ private fun StrikeTargetPickerDialog(
                     LazyColumn(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(max = 320.dp)
+                            .heightIn(max = 260.dp)
                             .testTag("strike_target_picker_list"),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        items(individuals, key = { "pick_${it.id}" }) { person ->
+                        items(filteredIndividuals, key = { "pick_${it.id}" }) { person ->
                             val isSelected = selectedId == person.id
                             val status = getStatus(person)
                             val rowBg = if (isSelected) {
@@ -688,7 +929,82 @@ private fun StrikeTargetPickerDialog(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(12.dp))
+
+                // Quantity Stepper + Optional Pin-Location Switch
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(if (isDarkTheme) Color(0x1C1E293B) else Color(0xFFEFF6FF))
+                        .border(0.9.dp, accentCyan.copy(alpha = 0.30f), RoundedCornerShape(14.dp))
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            text = when {
+                                isAr -> "الكمية"
+                                isFr -> "Qté"
+                                else -> "Qty"
+                            },
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        IconButton(
+                            onClick = { if (quantity > 1) quantity -= 1 },
+                            enabled = quantity > 1,
+                            modifier = Modifier.size(32.dp)
+                        ) {
+                            Icon(imageVector = Icons.Default.Remove, contentDescription = "-", tint = accentCyan, modifier = Modifier.size(16.dp))
+                        }
+                        Text(
+                            text = "${quantity}×",
+                            fontSize = 13.5.sp,
+                            fontWeight = FontWeight.Black,
+                            fontFamily = PlusJakartaSans,
+                            color = accentAmber
+                        )
+                        IconButton(
+                            onClick = { if (quantity < 20) quantity += 1 },
+                            modifier = Modifier.size(32.dp)
+                        ) {
+                            Icon(imageVector = Icons.Default.Add, contentDescription = "+", tint = accentCyan, modifier = Modifier.size(16.dp))
+                        }
+                    }
+
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            text = when {
+                                isAr -> "تحديد الموقع"
+                                isFr -> "Localiser"
+                                else -> "Pin Map"
+                            },
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (pinLocationNow) accentCyan else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Switch(
+                            checked = pinLocationNow,
+                            onCheckedChange = { pinLocationNow = it },
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = Color.White,
+                                checkedTrackColor = accentCyan
+                            ),
+                            modifier = Modifier.testTag("strike_picker_pin_location_switch")
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(14.dp))
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -715,7 +1031,7 @@ private fun StrikeTargetPickerDialog(
 
                     Button(
                         onClick = {
-                            selectedCandidate?.let { onConfirmStrike(it) }
+                            selectedCandidate?.let { onConfirmStrike(it, quantity, pinLocationNow) }
                         },
                         enabled = selectedCandidate != null,
                         modifier = Modifier
@@ -735,10 +1051,18 @@ private fun StrikeTargetPickerDialog(
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = when {
-                                isAr -> "تأكيد السترايك"
-                                isFr -> "Confirmer"
-                                else -> "Confirm Strike"
+                            text = if (quantity > 1) {
+                                when {
+                                    isAr -> "تأكيد +$quantity"
+                                    isFr -> "Confirmer +$quantity"
+                                    else -> "Confirm +$quantity"
+                                }
+                            } else {
+                                when {
+                                    isAr -> "تأكيد السترايك"
+                                    isFr -> "Confirmer"
+                                    else -> "Confirm Strike"
+                                }
                             },
                             fontWeight = FontWeight.ExtraBold
                         )

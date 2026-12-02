@@ -33,6 +33,8 @@ import androidx.compose.material.icons.filled.Landscape
 import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.Park
+import androidx.compose.material.icons.filled.Shield
+import androidx.compose.material.icons.filled.TaskAlt
 import androidx.compose.material.icons.filled.Timeline
 import androidx.compose.material.icons.filled.Whatshot
 import androidx.compose.material3.Icon
@@ -57,6 +59,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.data.flame.FlameManager
 import com.example.data.roadmap.RoadmapManager
 import com.example.data.roadmap.TaskPools
 import com.example.ui.components.DnaHeaderIcon
@@ -85,6 +88,7 @@ import com.example.ui.theme.PlusJakartaSans
 import com.example.ui.viewmodel.IndividualViewModel
 import com.example.util.HapticHelper
 import java.text.NumberFormat
+import java.util.Calendar
 import java.util.Locale
 
 @Composable
@@ -98,6 +102,7 @@ fun HomeScreen(
     onOpenRecords: () -> Unit,
     onOpenAddStrike: () -> Unit,
     onOpenRoadmap: () -> Unit,
+    onOpenTasks: () -> Unit = {},
     modifier: Modifier = Modifier,
     isDarkTheme: Boolean = LocalAppDarkTheme.current
 ) {
@@ -114,6 +119,37 @@ fun HomeScreen(
     val allTimeStrikesCount by viewModel.allTimeStrikesCount.collectAsStateWithLifecycle()
     val personA by viewModel.personA.collectAsStateWithLifecycle()
     val personB by viewModel.personB.collectAsStateWithLifecycle()
+    val isStreakShieldActive by viewModel.isStreakShieldActive.collectAsStateWithLifecycle()
+    val activeShieldExpiresAt by viewModel.activeShieldExpiresAt.collectAsStateWithLifecycle()
+    val available1DayShields by viewModel.available1DayShields.collectAsStateWithLifecycle()
+    val available48hShields by viewModel.available48hShields.collectAsStateWithLifecycle()
+    val availableManualShields by viewModel.availableManualShields.collectAsStateWithLifecycle()
+    val dailyTasks by viewModel.dailyTasks.collectAsStateWithLifecycle()
+    val completedTaskIds by viewModel.completedTaskIds.collectAsStateWithLifecycle()
+
+    val todayStrikesCount = remember(allStrikeEvents) {
+        val cal = Calendar.getInstance().apply {
+            set(Calendar.HOUR_OF_DAY, 0)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }
+        val todayStart = cal.timeInMillis
+        allStrikeEvents.count { it.timestamp >= todayStart }
+    }
+    val readyShieldsCount = available1DayShields + available48hShields + availableManualShields
+    val activeShieldRemMillis = remember(isStreakShieldActive, activeShieldExpiresAt) {
+        if (isStreakShieldActive) FlameManager.getActiveShieldRemainingMillis() else 0L
+    }
+    val completedDailyCount = remember(dailyTasks, completedTaskIds) {
+        dailyTasks.count { completedTaskIds.contains(it.id) }
+    }
+    val lastStrikeTarget = remember(allStrikeEvents, allIndividuals) {
+        val latestEventTarget = allStrikeEvents.firstOrNull()?.individualId?.let { targetId ->
+            allIndividuals.firstOrNull { it.id == targetId }
+        }
+        latestEventTarget ?: allIndividuals.maxByOrNull { it.updatedAt }
+    }
 
     val totalAllTimeStrikes = maxOf(allTimeStrikesCount, allIndividuals.sumOf { it.strikeCount })
     val mappedPointsCount = remember(allIndividuals, allStrikeEvents) {
@@ -204,7 +240,7 @@ fun HomeScreen(
                         .fillMaxWidth()
                         .padding(vertical = 2.dp)
                         .testTag("home_flame_dna_row"),
-                    horizontalArrangement = Arrangement.spacedBy(22.dp, Alignment.CenterHorizontally),
+                    horizontalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterHorizontally),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     GlowingFlameHeaderIcon(
@@ -212,14 +248,14 @@ fun HomeScreen(
                         onClick = onOpenFlame,
                         onLongClick2s = onLongPressFlame,
                         isDarkTheme = isDarkTheme,
-                        iconSize = 148.dp
+                        iconSize = 134.dp
                     )
 
                     DnaHeaderIcon(
                         onClick = onOpenDeviations,
                         isDarkTheme = isDarkTheme,
                         isHapticEnabled = isHapticEnabled,
-                        iconSize = 148.dp
+                        iconSize = 134.dp
                     )
                 }
             }
@@ -411,6 +447,80 @@ fun HomeScreen(
                             }
                         }
                     }
+                }
+            }
+
+            // 1.5 TODAY PULSE STRIP (Today's strikes, active/ready shield, daily tasks)
+            item {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("home_today_pulse_strip"),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    HomePulseTile(
+                        icon = Icons.Default.Bolt,
+                        label = when {
+                            isAr -> "ضربات اليوم"
+                            isFr -> "Aujourd'hui"
+                            else -> "Today"
+                        },
+                        value = "$todayStrikesCount",
+                        accent = amberAccent,
+                        isDarkTheme = isDarkTheme,
+                        onClick = {
+                            HapticHelper.triggerActionHaptic(context, isHapticEnabled)
+                            onOpenAddStrike()
+                        },
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("home_pulse_today_strikes")
+                    )
+
+                    HomePulseTile(
+                        icon = Icons.Default.Shield,
+                        label = when {
+                            isStreakShieldActive && isAr -> "درع نشط"
+                            isStreakShieldActive -> "Shield On"
+                            isAr -> "دروع جاهزة"
+                            isFr -> "Boucliers"
+                            else -> "Shields"
+                        },
+                        value = if (isStreakShieldActive && activeShieldRemMillis > 0L) {
+                            FlameManager.formatRemaining(activeShieldRemMillis)
+                        } else {
+                            "$readyShieldsCount"
+                        },
+                        accent = if (isStreakShieldActive) emeraldAccent else cyanAccent,
+                        isDarkTheme = isDarkTheme,
+                        onClick = {
+                            HapticHelper.triggerActionHaptic(context, isHapticEnabled)
+                            onOpenFlame()
+                        },
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("home_pulse_shield")
+                    )
+
+                    HomePulseTile(
+                        icon = Icons.Default.TaskAlt,
+                        label = when {
+                            isAr -> "مهام اليوم"
+                            isFr -> "Quotidien"
+                            else -> "Daily Tasks"
+                        },
+                        value = "$completedDailyCount/${dailyTasks.size}",
+                        accent = violetAccent,
+                        isDarkTheme = isDarkTheme,
+                        onClick = {
+                            HapticHelper.triggerActionHaptic(context, isHapticEnabled)
+                            onOpenTasks()
+                        },
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("home_pulse_tasks")
+                    )
                 }
             }
 
@@ -938,26 +1048,130 @@ fun HomeScreen(
                             }
                         }
 
-                        Spacer(modifier = Modifier.width(10.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
 
-                        Box(
-                            modifier = Modifier
-                                .size(38.dp)
-                                .clip(CircleShape)
-                                .background(amberAccent.copy(alpha = if (isDarkTheme) 0.20f else 0.14f))
-                                .border(1.dp, amberAccent.copy(alpha = 0.65f), CircleShape),
-                            contentAlignment = Alignment.Center
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                                contentDescription = null,
-                                tint = amberAccent,
-                                modifier = Modifier.size(18.dp)
-                            )
+                            if (lastStrikeTarget != null) {
+                                Box(
+                                    modifier = Modifier
+                                        .minimumInteractiveComponentSize()
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .background(
+                                            Brush.linearGradient(
+                                                listOf(
+                                                    emeraldAccent.copy(alpha = if (isDarkTheme) 0.24f else 0.16f),
+                                                    cyanAccent.copy(alpha = if (isDarkTheme) 0.18f else 0.12f)
+                                                )
+                                            )
+                                        )
+                                        .border(
+                                            1.dp,
+                                            emeraldAccent.copy(alpha = 0.72f),
+                                            RoundedCornerShape(14.dp)
+                                        )
+                                        .clickable {
+                                            HapticHelper.triggerStrikeHaptic(context, isHapticEnabled)
+                                            viewModel.incrementStrikeForId(lastStrikeTarget.id, 1)
+                                        }
+                                        .padding(horizontal = 10.dp, vertical = 8.dp)
+                                        .testTag("home_quick_last_strike_btn"),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = "+1 ${lastStrikeTarget.fullName.take(7)}",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        fontFamily = PlusJakartaSans,
+                                        color = emeraldAccent,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+
+                            Box(
+                                modifier = Modifier
+                                    .size(38.dp)
+                                    .clip(CircleShape)
+                                    .background(amberAccent.copy(alpha = if (isDarkTheme) 0.20f else 0.14f))
+                                    .border(1.dp, amberAccent.copy(alpha = 0.65f), CircleShape),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                                    contentDescription = null,
+                                    tint = amberAccent,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
                         }
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun HomePulseTile(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    value: String,
+    accent: Color,
+    isDarkTheme: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val bg = if (isDarkTheme) Color(0xDC0B1526) else Color(0xF8FFFFFF)
+    val labelColor = if (isDarkTheme) Color(0xFF94A3B8) else DayTextSecondary
+
+    Row(
+        modifier = modifier
+            .minimumInteractiveComponentSize()
+            .clip(RoundedCornerShape(16.dp))
+            .background(bg)
+            .border(1.dp, accent.copy(alpha = if (isDarkTheme) 0.48f else 0.55f), RoundedCornerShape(16.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(7.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(28.dp)
+                .clip(RoundedCornerShape(9.dp))
+                .background(accent.copy(alpha = if (isDarkTheme) 0.18f else 0.13f)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = label,
+                tint = accent,
+                modifier = Modifier.size(15.dp)
+            )
+        }
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = value,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Black,
+                fontFamily = PlusJakartaSans,
+                color = accent,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = label,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = labelColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
         }
     }
 }

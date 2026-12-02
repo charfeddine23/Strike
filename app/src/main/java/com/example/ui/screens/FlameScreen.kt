@@ -123,6 +123,7 @@ import com.example.data.flame.FlameLogEntry
 import com.example.ui.components.FlameVisualStage
 import com.example.ui.components.FlameVisualizer
 import com.example.ui.components.LiquidGlassCard
+import com.example.ui.components.LuxuryGlassConfirmDialog
 import com.example.ui.components.getFlameColors
 import com.example.ui.components.getFlameStage
 import com.example.ui.theme.DayCyan
@@ -252,44 +253,23 @@ fun FlameScreen(
 
     // Clear confirmation dialog
     if (showClearConfirmDialog) {
-        AlertDialog(
-            onDismissRequest = { showClearConfirmDialog = false },
-            title = {
-                Text(
-                    text = stringResource(R.string.flame_clear_confirm_title),
-                    fontWeight = FontWeight.Bold,
-                    fontFamily = PlusJakartaSans
-                )
+        LuxuryGlassConfirmDialog(
+            title = stringResource(R.string.flame_clear_confirm_title),
+            message = stringResource(R.string.flame_clear_confirm_msg),
+            confirmLabel = stringResource(R.string.flame_clear_action),
+            cancelLabel = stringResource(R.string.flame_cancel_action),
+            icon = Icons.Default.DeleteOutline,
+            accentColor = roseAccent,
+            isDestructive = true,
+            isDarkTheme = isDarkTheme,
+            useDialogWindow = true,
+            confirmTestTag = "flame_clear_confirm_btn",
+            onConfirm = {
+                viewModel.clearFlameLogs()
+                HapticHelper.triggerActionHaptic(context, isHapticEnabled)
+                showClearConfirmDialog = false
             },
-            text = {
-                Text(
-                    text = stringResource(R.string.flame_clear_confirm_msg),
-                    fontSize = 13.sp
-                )
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        viewModel.clearFlameLogs()
-                        HapticHelper.triggerActionHaptic(context, isHapticEnabled)
-                        showClearConfirmDialog = false
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = NeonRose),
-                    modifier = Modifier.testTag("flame_clear_confirm_btn")
-                ) {
-                    Text(
-                        text = stringResource(R.string.flame_clear_action),
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showClearConfirmDialog = false }) {
-                    Text(text = stringResource(R.string.flame_cancel_action))
-                }
-            },
-            containerColor = if (isDarkTheme) Color(0xFF0F172A) else Color(0xFFF8FAFC),
-            tonalElevation = 8.dp
+            onDismiss = { showClearConfirmDialog = false }
         )
     }
 
@@ -479,6 +459,68 @@ fun FlameScreen(
                         isDarkTheme = isDarkTheme,
                         modifier = Modifier.fillMaxWidth()
                     )
+
+                    Spacer(modifier = Modifier.height(14.dp))
+
+                    // Visible Quick Control Dock (discoverable shortcut for Simulator, Start Date, and Girl Deduction tuning)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("flame_control_dock"),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        FlameDockPillButton(
+                            icon = Icons.Default.Bolt,
+                            label = when (currentLang) {
+                                "ar" -> "المحاكي"
+                                "fr" -> "Simulateur"
+                                else -> "Simulator"
+                            },
+                            accent = cyanAccent,
+                            isDarkTheme = isDarkTheme,
+                            testTag = "flame_dock_simulator_btn",
+                            onClick = {
+                                HapticHelper.triggerActionHaptic(context, isHapticEnabled)
+                                view.playSoundEffect(SoundEffectConstants.CLICK)
+                                showSettingsModal = true
+                            },
+                            modifier = Modifier.weight(1f)
+                        )
+                        FlameDockPillButton(
+                            icon = Icons.Default.Schedule,
+                            label = when (currentLang) {
+                                "ar" -> "البداية"
+                                "fr" -> "Début"
+                                else -> "Start Date"
+                            },
+                            accent = amberAccent,
+                            isDarkTheme = isDarkTheme,
+                            testTag = "flame_dock_startdate_btn",
+                            onClick = {
+                                HapticHelper.triggerActionHaptic(context, isHapticEnabled)
+                                view.playSoundEffect(SoundEffectConstants.CLICK)
+                                showStartDateDialog = true
+                            },
+                            modifier = Modifier.weight(1f)
+                        )
+                        FlameDockPillButton(
+                            icon = Icons.Default.Tune,
+                            label = when (currentLang) {
+                                "ar" -> "ضبط Girl"
+                                "fr" -> "Ajuster"
+                                else -> "Tune Girl"
+                            },
+                            accent = roseAccent,
+                            isDarkTheme = isDarkTheme,
+                            testTag = "flame_dock_girl_tune_btn",
+                            onClick = {
+                                HapticHelper.triggerActionHaptic(context, isHapticEnabled)
+                                view.playSoundEffect(SoundEffectConstants.CLICK)
+                                showGirlAdjustmentDialog = true
+                            },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
                 }
             }
         }
@@ -902,6 +944,17 @@ fun FlameScreen(
                                 .background(roseAccent)
                         )
                     }
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    FlameTrendSparklineCard(
+                        flameLogs = flameLogs,
+                        currentScore = flameScore,
+                        currentLang = currentLang,
+                        accentCyan = cyanAccent,
+                        accentStage = stageBadgeColor,
+                        isDarkTheme = isDarkTheme
+                    )
                 }
             }
         }
@@ -2265,3 +2318,185 @@ private fun FlameAuditLogItemCard(
         }
     }
 }
+
+@Composable
+private fun FlameDockPillButton(
+    icon: ImageVector,
+    label: String,
+    accent: Color,
+    isDarkTheme: Boolean,
+    testTag: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier
+            .height(48.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(accent.copy(alpha = if (isDarkTheme) 0.14f else 0.10f))
+            .border(1.dp, accent.copy(alpha = if (isDarkTheme) 0.45f else 0.35f), RoundedCornerShape(14.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 8.dp)
+            .testTag(testTag),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = label,
+            tint = accent,
+            modifier = Modifier.size(15.dp)
+        )
+        Spacer(modifier = Modifier.width(5.dp))
+        Text(
+            text = label,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.ExtraBold,
+            fontFamily = PlusJakartaSans,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1
+        )
+    }
+}
+
+@Composable
+private fun FlameTrendSparklineCard(
+    flameLogs: List<FlameLogEntry>,
+    currentScore: Double,
+    currentLang: String,
+    accentCyan: Color,
+    accentStage: Color,
+    isDarkTheme: Boolean
+) {
+    val scores = remember(flameLogs, currentScore) {
+        val logScores = flameLogs.take(20).reversed().map { it.resultingScore }
+        when {
+            logScores.size >= 2 -> logScores
+            logScores.size == 1 -> listOf(logScores.first(), currentScore)
+            else -> listOf(currentScore, currentScore)
+        }
+    }
+    val minVal = remember(scores) { scores.minOrNull() ?: 0.0 }
+    val maxVal = remember(scores) { scores.maxOrNull() ?: 0.0 }
+
+    val sparkBg = if (isDarkTheme) Color(0x160F172A) else Color(0xFFF1F5F9)
+    val sparkBorder = if (isDarkTheme) accentCyan.copy(alpha = 0.25f) else Color(0xFFCBD5E1)
+    val titleLabel = when (currentLang) {
+        "ar" -> "مسار تطور الشعلة"
+        "fr" -> "Courbe d'évolution"
+        else -> "Flame Trajectory"
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(sparkBg)
+            .border(1.dp, sparkBorder, RoundedCornerShape(14.dp))
+            .padding(10.dp)
+            .testTag("flame_trend_sparkline_card")
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = titleLabel,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                fontFamily = PlusJakartaSans,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Text(
+                text = "${String.format(Locale.US, "%.0f", minVal)} — ${String.format(Locale.US, "%.0f", maxVal)}",
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Bold,
+                fontFamily = PlusJakartaSans,
+                color = accentStage
+            )
+        }
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        Canvas(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(62.dp)
+        ) {
+            val w = size.width
+            val h = size.height
+            val padX = 6.dp.toPx()
+            val padY = 8.dp.toPx()
+            val usableW = (w - padX * 2f).coerceAtLeast(1f)
+            val usableH = (h - padY * 2f).coerceAtLeast(1f)
+            val span = (maxVal - minVal).coerceAtLeast(1.0)
+
+            // Subtle baseline grid lines
+            for (g in 0..2) {
+                val gy = padY + (g / 2f) * usableH
+                drawLine(
+                    color = (if (isDarkTheme) Color.White else Color.Black).copy(alpha = 0.08f),
+                    start = Offset(padX, gy),
+                    end = Offset(w - padX, gy),
+                    strokeWidth = 1f
+                )
+            }
+
+            val pts = scores.mapIndexed { index, value ->
+                val x = if (scores.size <= 1) padX + usableW / 2f
+                else padX + (index.toFloat() / (scores.size - 1)) * usableW
+                val normY = if (maxVal - minVal < 0.5) 0.5f else ((value - minVal) / span).toFloat()
+                val y = padY + (1f - normY) * usableH
+                Offset(x, y)
+            }
+
+            val linePath = Path()
+            val fillPath = Path()
+            pts.forEachIndexed { idx, pt ->
+                if (idx == 0) {
+                    linePath.moveTo(pt.x, pt.y)
+                    fillPath.moveTo(pt.x, h - padY)
+                    fillPath.lineTo(pt.x, pt.y)
+                } else {
+                    val prev = pts[idx - 1]
+                    val midX = (prev.x + pt.x) / 2f
+                    linePath.cubicTo(midX, prev.y, midX, pt.y, pt.x, pt.y)
+                    fillPath.cubicTo(midX, prev.y, midX, pt.y, pt.x, pt.y)
+                }
+            }
+            fillPath.lineTo(pts.last().x, h - padY)
+            fillPath.close()
+
+            drawPath(
+                path = fillPath,
+                brush = Brush.verticalGradient(
+                    colors = listOf(
+                        accentStage.copy(alpha = 0.34f),
+                        accentCyan.copy(alpha = 0.08f),
+                        Color.Transparent
+                    )
+                )
+            )
+            drawPath(
+                path = linePath,
+                brush = Brush.horizontalGradient(listOf(accentCyan, accentStage)),
+                style = Stroke(width = 2.4.dp.toPx(), cap = StrokeCap.Round)
+            )
+
+            // End marker dot
+            val last = pts.last()
+            drawCircle(
+                color = accentStage.copy(alpha = 0.30f),
+                radius = 7.dp.toPx(),
+                center = last
+            )
+            drawCircle(
+                color = accentStage,
+                radius = 3.5.dp.toPx(),
+                center = last
+            )
+        }
+    }
+}
+

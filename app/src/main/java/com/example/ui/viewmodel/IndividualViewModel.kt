@@ -59,6 +59,13 @@ enum class SortOrder {
     SCORE_DESC // BOOST * strikes
 }
 
+enum class RecordStatusFilter {
+    ALL,
+    ACTIVE,
+    DORMANT,
+    UNPINNED
+}
+
 data class YearlyStrikeStat(
     val year: Int,
     val totalStrikes: Int,
@@ -201,6 +208,9 @@ class IndividualViewModel(
     private val _filterType = MutableStateFlow("ALL")
     val filterType: StateFlow<String> = _filterType.asStateFlow()
 
+    private val _statusFilter = MutableStateFlow(RecordStatusFilter.ALL)
+    val statusFilter: StateFlow<RecordStatusFilter> = _statusFilter.asStateFlow()
+
     private val _sortOrder = MutableStateFlow(SortOrder.SCORE_DESC)
     val sortOrder: StateFlow<SortOrder> = _sortOrder.asStateFlow()
 
@@ -208,21 +218,39 @@ class IndividualViewModel(
         allIndividuals,
         _searchQuery,
         _filterType,
-        _sortOrder
-    ) { list, query, filter, sort ->
-        val typeFiltered = list.filter { item ->
-            filter == "ALL" || item.type.equals(filter, ignoreCase = true)
+        _statusFilter,
+        _sortOrder,
+        individualLastStrikeMap
+    ) { values ->
+        @Suppress("UNCHECKED_CAST")
+        val list = values[0] as List<Individual>
+        val query = values[1] as String
+        val filter = values[2] as String
+        val statusFilterVal = values[3] as RecordStatusFilter
+        val sort = values[4] as SortOrder
+        @Suppress("UNCHECKED_CAST")
+        val lastMap = values[5] as Map<Long, Long>
+
+        val typeAndStatusFiltered = list.filter { item ->
+            val typeOk = filter == "ALL" || item.type.equals(filter, ignoreCase = true)
+            if (!typeOk) return@filter false
+            when (statusFilterVal) {
+                RecordStatusFilter.ALL -> true
+                RecordStatusFilter.ACTIVE -> getStatusForIndividual(item, lastMap) == StrikerStatus.ACTIVE
+                RecordStatusFilter.DORMANT -> getStatusForIndividual(item, lastMap) != StrikerStatus.ACTIVE
+                RecordStatusFilter.UNPINNED -> !item.hasFirstStrikeLocation
+            }
         }
         if (query.isBlank()) {
             when (sort) {
-                SortOrder.NAME_ASC -> typeFiltered.sortedBy { it.fullName.lowercase() }
-                SortOrder.STRIKES_DESC -> typeFiltered.sortedByDescending { it.strikeCount }
-                SortOrder.BOOST_DESC -> typeFiltered.sortedByDescending { it.boost }
-                SortOrder.SIZE_DESC -> typeFiltered.sortedByDescending { it.size }
-                SortOrder.SCORE_DESC -> typeFiltered.sortedByDescending { it.totalScore }
+                SortOrder.NAME_ASC -> typeAndStatusFiltered.sortedBy { it.fullName.lowercase() }
+                SortOrder.STRIKES_DESC -> typeAndStatusFiltered.sortedByDescending { it.strikeCount }
+                SortOrder.BOOST_DESC -> typeAndStatusFiltered.sortedByDescending { it.boost }
+                SortOrder.SIZE_DESC -> typeAndStatusFiltered.sortedByDescending { it.size }
+                SortOrder.SCORE_DESC -> typeAndStatusFiltered.sortedByDescending { it.totalScore }
             }
         } else {
-            SmartSearchMatcher.filterAndRank(typeFiltered, query).map { it.individual }
+            SmartSearchMatcher.filterAndRank(typeAndStatusFiltered, query).map { it.individual }
         }
     }.stateIn(
         scope = viewModelScope,
@@ -1022,9 +1050,14 @@ class IndividualViewModel(
         _filterType.value = type
     }
 
+    fun setStatusFilter(filter: RecordStatusFilter) {
+        _statusFilter.value = filter
+    }
+
     fun resetFilters() {
         _searchQuery.value = ""
         _filterType.value = "ALL"
+        _statusFilter.value = RecordStatusFilter.ALL
     }
 
     fun setSortOrder(order: SortOrder) {
@@ -1639,6 +1672,100 @@ class IndividualViewModel(
                     "fr" -> "Lieu du premier strike effacé"
                     else -> "First-strike location cleared"
                 }
+            }
+            emitMessage(msg)
+        }
+    }
+
+    fun updateIndividualScoreCategory(
+        individualId: Long,
+        categoryKey: String,
+        selectedButtons: Set<String>
+    ) {
+        val lang = currentLanguage.value
+        val key = categoryKey.uppercase(Locale.US)
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) {
+                val existing = repository.getIndividualById(individualId) ?: return@withContext
+                val updated = when (key) {
+                    "S" -> {
+                        val valid = selectedButtons.filter { it in Individual.S_SCORE_BUTTONS }.toSet()
+                        existing.copy(
+                            sScore = valid.size.toDouble(),
+                            sTags = Individual.encodeScoreTags(valid, Individual.S_SCORE_BUTTONS)
+                        )
+                    }
+                    "C" -> {
+                        val valid = selectedButtons.filter { it in Individual.C_SCORE_BUTTONS }.toSet()
+                        existing.copy(
+                            cScore = valid.size.toDouble(),
+                            cTags = Individual.encodeScoreTags(valid, Individual.C_SCORE_BUTTONS)
+                        )
+                    }
+                    "F" -> {
+                        val valid = selectedButtons.filter { it in Individual.F_SCORE_BUTTONS }.toSet()
+                        existing.copy(
+                            fScore = valid.size.toDouble(),
+                            fTags = Individual.encodeScoreTags(valid, Individual.F_SCORE_BUTTONS)
+                        )
+                    }
+                    else -> existing
+                }
+                repository.save(updated)
+            }
+            val msg = when (lang) {
+                "ar" -> "تم تحديث نقاط الفئة $key بنجاح"
+                "fr" -> "Score $key mis à jour"
+                else -> "$key score updated"
+            }
+            emitMessage(msg)
+        }
+    }
+
+    fun updateIndividualDimensions(
+        individualId: Long,
+        length: Double,
+        width: Double
+    ) {
+        if (!length.isFinite() || length <= 0.0 || !width.isFinite() || width <= 0.0) return
+        val lang = currentLanguage.value
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) {
+                val existing = repository.getIndividualById(individualId) ?: return@withContext
+                repository.save(
+                    existing.copy(
+                        length = length,
+                        width = width
+                    )
+                )
+            }
+            val msg = when (lang) {
+                "ar" -> "تم تحديث الأبعاد وحساب الحجم وBOOST تلقائياً"
+                "fr" -> "Dimensions et BOOST mis à jour"
+                else -> "Dimensions and BOOST updated"
+            }
+            emitMessage(msg)
+        }
+    }
+
+    fun updateIndividualPhone(
+        individualId: Long,
+        phoneNumber: String
+    ) {
+        val lang = currentLanguage.value
+        val cleaned = phoneNumber.trim()
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) {
+                val existing = repository.getIndividualById(individualId) ?: return@withContext
+                repository.save(existing.copy(phoneNumber = cleaned))
+            }
+            val msg = when {
+                cleaned.isBlank() && lang == "ar" -> "تم مسح رقم الهاتف"
+                cleaned.isBlank() && lang == "fr" -> "Numéro supprimé"
+                cleaned.isBlank() -> "Phone number cleared"
+                lang == "ar" -> "تم حفظ رقم الهاتف"
+                lang == "fr" -> "Numéro enregistré"
+                else -> "Phone number saved"
             }
             emitMessage(msg)
         }

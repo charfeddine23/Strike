@@ -69,6 +69,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.flame.FlameManager
 import com.example.data.profile.ProfileManager
 import com.example.data.profile.ProfileMasterInventory
+import com.example.ui.components.LuxuryGlassConfirmDialog
 import com.example.ui.components.getAvatarVector
 import com.example.ui.screens.inventory.AvatarsSubPage
 import com.example.ui.screens.inventory.InventoryCategoryTile
@@ -218,6 +219,8 @@ fun InventoryScreen(
                     InventoryHubContent(
                         currentLang = currentLang,
                         isDarkTheme = isDarkTheme,
+                        shieldActuallyActive = shieldActuallyActive,
+                        shieldRemainingMillis = remainingMillis,
                         totalManualShields = shields24h + shields48h + shields72h,
                         totalKeys = woodenKeys + bronzeKeys + silverKeys,
                         totalPotions = pulseElixirCount + shadowSerumCount + gabrielDropletCount + cryoInfusionCount + eternalRebirthCount,
@@ -344,60 +347,23 @@ fun InventoryScreen(
     // Guiding Tooltip Hint Dialog (1 second)
     if (showLongPressGuideDialog) {
         val guideViolet = if (isDarkTheme) NeonViolet else DayPurple
-        val guideCyan = if (isDarkTheme) NeonCyan else DayCyan
-        AlertDialog(
-            onDismissRequest = { showLongPressGuideDialog = false },
-            containerColor = if (isDarkTheme) Color(0xF50F172A) else Color(0xFFF8FAFC),
-            icon = {
-                Box(
-                    modifier = Modifier
-                        .size(48.dp)
-                        .clip(CircleShape)
-                        .background(guideViolet.copy(alpha = 0.16f))
-                        .border(1.2.dp, guideViolet.copy(alpha = 0.7f), CircleShape),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.TouchApp,
-                        contentDescription = null,
-                        tint = guideViolet,
-                        modifier = Modifier.size(26.dp)
-                    )
-                }
-            },
-            title = {
-                Text(
-                    text = locText(currentLang, "دليل الاستخدام", "Guide d'utilisation", "Usage Guide"),
-                    fontWeight = FontWeight.ExtraBold,
-                    color = if (isDarkTheme) Color.White else DayTextPrimary,
-                    fontFamily = PlusJakartaSans
-                )
-            },
-            text = {
-                Text(
-                    text = locText(
-                        currentLang,
-                        "اضغط لمدة ثانية واحدة متواصلة على أي عنصر لمعرفة الشرح وكيفية الحصول عليه.",
-                        "Maintenez la pression pendant 1 seconde sur n'importe quel élément pour afficher son explication et comment l'obtenir.",
-                        "Press and hold any item for 1 second to view its explanation and how to obtain it."
-                    ),
-                    fontSize = 14.sp,
-                    color = if (isDarkTheme) Color(0xFFE2E8F0) else DayTextSecondary,
-                    lineHeight = 22.sp
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = { showLongPressGuideDialog = false },
-                    modifier = Modifier.testTag("inventory_guide_ok_btn")
-                ) {
-                    Text(
-                        text = locText(currentLang, "حسناً", "Compris", "Got It"),
-                        color = guideCyan,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-            }
+        LuxuryGlassConfirmDialog(
+            title = locText(currentLang, "دليل الاستخدام", "Guide d'utilisation", "Usage Guide"),
+            message = locText(
+                currentLang,
+                "اضغط لمدة ثانية واحدة متواصلة على أي عنصر لمعرفة الشرح وكيفية الحصول عليه.",
+                "Maintenez la pression pendant 1 seconde sur n'importe quel élément pour afficher son explication et comment l'obtenir.",
+                "Press and hold any item for 1 second to view its explanation and how to obtain it."
+            ),
+            confirmLabel = locText(currentLang, "حسناً", "Compris", "Got It"),
+            icon = Icons.Default.TouchApp,
+            accentColor = guideViolet,
+            isDestructive = false,
+            isDarkTheme = isDarkTheme,
+            useDialogWindow = false,
+            confirmTestTag = "inventory_guide_ok_btn",
+            onConfirm = { showLongPressGuideDialog = false },
+            onDismiss = { showLongPressGuideDialog = false }
         )
     }
 }
@@ -406,6 +372,8 @@ fun InventoryScreen(
 private fun InventoryHubContent(
     currentLang: String,
     isDarkTheme: Boolean,
+    shieldActuallyActive: Boolean,
+    shieldRemainingMillis: Long,
     totalManualShields: Int,
     totalKeys: Int,
     totalPotions: Int,
@@ -420,6 +388,7 @@ private fun InventoryHubContent(
     onShowTooltip: (InventoryTooltipSpec) -> Unit
 ) {
     val scaffoldPadding = LocalScaffoldContentPadding.current
+    val cyanAccent = if (isDarkTheme) NeonCyan else DayCyan
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
@@ -430,8 +399,86 @@ private fun InventoryHubContent(
             top = scaffoldPadding.calculateTopPadding() + 12.dp,
             bottom = scaffoldPadding.calculateBottomPadding() + 16.dp
         ),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        // Active / Equipped Loadout Summary Strip
+        item {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(if (isDarkTheme) Color(0xCC0D172B) else Color(0xF5FFFFFF))
+                    .border(1.dp, cyanAccent.copy(alpha = 0.35f), RoundedCornerShape(16.dp))
+                    .padding(horizontal = 12.dp, vertical = 10.dp)
+                    .testTag("inv_active_loadout_strip"),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(CircleShape)
+                            .background(NeonViolet.copy(alpha = 0.18f))
+                            .border(1.dp, NeonViolet.copy(alpha = 0.65f), CircleShape),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = getAvatarVector(equippedAvatarIconName),
+                            contentDescription = equippedAvatarName,
+                            tint = NeonViolet,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = equippedTitleName,
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            fontFamily = PlusJakartaSans,
+                            color = if (isDarkTheme) Color.White else DayTextPrimary,
+                            maxLines = 1
+                        )
+                        Text(
+                            text = equippedAvatarName,
+                            fontSize = 10.5.sp,
+                            color = cardSecondaryTextColor(isDarkTheme),
+                            maxLines = 1
+                        )
+                    }
+                }
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(
+                            if (shieldActuallyActive) NeonEmerald.copy(alpha = 0.16f)
+                            else cyanAccent.copy(alpha = 0.12f)
+                        )
+                        .border(
+                            1.dp,
+                            if (shieldActuallyActive) NeonEmerald.copy(alpha = 0.6f) else cyanAccent.copy(alpha = 0.35f),
+                            RoundedCornerShape(10.dp)
+                        )
+                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                ) {
+                    Text(
+                        text = if (shieldActuallyActive) {
+                            FlameManager.formatRemaining(shieldRemainingMillis)
+                        } else {
+                            locText(currentLang, "جاهز", "Prêt", "Ready")
+                        },
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = if (shieldActuallyActive) NeonEmerald else cyanAccent
+                    )
+                }
+            }
+        }
+
         // Subtle 1-second long-press hint row
         item {
             Row(

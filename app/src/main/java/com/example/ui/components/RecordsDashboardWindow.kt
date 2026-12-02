@@ -10,6 +10,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -61,11 +62,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -352,6 +357,30 @@ fun RecordsDashboardExpandablePanel(
                                 )
                             }
 
+                            // Type Distribution Stacked Bar (M / G / TS / FG)
+                            if (allList.isNotEmpty()) {
+                                TypeDistributionStackedBarCard(
+                                    allList = allList,
+                                    isDarkTheme = isDarkTheme,
+                                    isAr = isAr
+                                )
+                            }
+
+                            // Top-3 Leaderboard Podium
+                            val topThree = remember(allList) {
+                                allList.sortedWith(
+                                    compareByDescending<Individual> { it.totalScore }
+                                        .thenByDescending { it.strikeCount }
+                                ).take(3)
+                            }
+                            if (topThree.isNotEmpty()) {
+                                TopThreePodiumCard(
+                                    leaders = topThree,
+                                    isDarkTheme = isDarkTheme,
+                                    isAr = isAr
+                                )
+                            }
+
                             // Yearly Strikes Dashboard Card -> opens complete Yearly Analytics inside Dashboard
                             LiquidGlassCard(
                                 modifier = Modifier
@@ -525,6 +554,13 @@ fun RecordsDashboardExpandablePanel(
                                     }
                                 }
                             } else {
+                                item {
+                                    YearlyDistributionBarChartCard(
+                                        yearlyStats = yearlyStats,
+                                        isDarkTheme = isDarkTheme,
+                                        isAr = isAr
+                                    )
+                                }
                                 items(
                                     items = yearlyStats,
                                     key = { "year_${it.year}" },
@@ -764,6 +800,276 @@ fun YearlyStatCard(
                     color = if (darkTheme) NeonEmerald else DayEmerald,
                     fontWeight = FontWeight.SemiBold
                 )
+            }
+        }
+    }
+}
+
+@Composable
+private fun TypeDistributionStackedBarCard(
+    allList: List<Individual>,
+    isDarkTheme: Boolean,
+    isAr: Boolean
+) {
+    val total = allList.size.coerceAtLeast(1)
+    val segments = listOf(
+        Triple("M", allList.count { it.type == "M" }, if (isDarkTheme) NeonCyan else DayCyan),
+        Triple("G", allList.count { it.type == "G" }, if (isDarkTheme) NeonViolet else DayPurple),
+        Triple("TS", allList.count { it.type == "TS" }, if (isDarkTheme) NeonEmerald else DayEmerald),
+        Triple("FG", allList.count { it.type == "FG" }, if (isDarkTheme) NeonAmber else DayOrange)
+    )
+
+    LiquidGlassCard(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("dashboard_type_distribution_card"),
+        shape = RoundedCornerShape(16.dp),
+        darkTheme = isDarkTheme
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = if (isAr) "توزيع الأنواع" else "Type Distribution",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = "${allList.size}",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    fontFamily = PlusJakartaSans,
+                    color = if (isDarkTheme) NeonCyan else DayCyan
+                )
+            }
+
+            // Stacked horizontal bar
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(10.dp)
+                    .clip(CircleShape)
+                    .background(if (isDarkTheme) Color(0x331E293B) else Color(0xFFE2E8F0)),
+                horizontalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                segments.filter { it.second > 0 }.forEach { (_, count, color) ->
+                    val weightFrac = (count.toFloat() / total.toFloat()).coerceAtLeast(0.04f)
+                    Box(
+                        modifier = Modifier
+                            .weight(weightFrac)
+                            .height(10.dp)
+                            .background(color)
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                segments.forEach { (label, count, color) ->
+                    val pct = ((count * 100f) / total).toInt()
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(8.dp)
+                                .clip(CircleShape)
+                                .background(color)
+                        )
+                        Text(
+                            text = "$label $count ($pct%)",
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            fontFamily = PlusJakartaSans,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TopThreePodiumCard(
+    leaders: List<Individual>,
+    isDarkTheme: Boolean,
+    isAr: Boolean
+) {
+    val rankColors = listOf(
+        if (isDarkTheme) NeonAmber else DayOrange,
+        if (isDarkTheme) NeonCyan else DayCyan,
+        if (isDarkTheme) NeonEmerald else DayEmerald
+    )
+
+    LiquidGlassCard(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("dashboard_top3_podium_card"),
+        shape = RoundedCornerShape(16.dp),
+        darkTheme = isDarkTheme
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.EmojiEvents,
+                    contentDescription = null,
+                    tint = rankColors[0],
+                    modifier = Modifier.size(16.dp)
+                )
+                Text(
+                    text = if (isAr) "منصة المتصدرين Top 3" else "Top 3 Leaderboard Podium",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                leaders.forEachIndexed { idx, person ->
+                    val color = rankColors.getOrElse(idx) { rankColors.last() }
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(color.copy(alpha = if (isDarkTheme) 0.14f else 0.10f))
+                            .border(1.dp, color.copy(alpha = 0.45f), RoundedCornerShape(12.dp))
+                            .padding(horizontal = 8.dp, vertical = 8.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(3.dp)
+                    ) {
+                        Text(
+                            text = "#${idx + 1}",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Black,
+                            fontFamily = PlusJakartaSans,
+                            color = color
+                        )
+                        Text(
+                            text = person.fullName,
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            textAlign = TextAlign.Center
+                        )
+                        Text(
+                            text = "${person.totalScore.toInt()} pts • ${person.strikeCount}⚡",
+                            fontSize = 9.5.sp,
+                            fontFamily = PlusJakartaSans,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun YearlyDistributionBarChartCard(
+    yearlyStats: List<YearlyStrikeStat>,
+    isDarkTheme: Boolean,
+    isAr: Boolean
+) {
+    val chronological = remember(yearlyStats) { yearlyStats.sortedBy { it.year }.takeLast(7) }
+    if (chronological.isEmpty()) return
+
+    val maxVal = remember(chronological) { chronological.maxOf { it.totalStrikes }.coerceAtLeast(1) }
+    val cyan = if (isDarkTheme) NeonCyan else DayCyan
+    val emerald = if (isDarkTheme) NeonEmerald else DayEmerald
+
+    LiquidGlassCard(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("dashboard_yearly_chart_card"),
+        shape = RoundedCornerShape(16.dp),
+        darkTheme = isDarkTheme
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text(
+                text = if (isAr) "المنحنى السنوي للضربات" else "Yearly Strikes Overview",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.ExtraBold,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+
+            Canvas(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(92.dp)
+            ) {
+                val n = chronological.size
+                val slotW = size.width / n.toFloat()
+                val barW = (slotW * 0.46f).coerceIn(10.dp.toPx(), 28.dp.toPx())
+                val chartH = size.height - 8.dp.toPx()
+
+                drawLine(
+                    color = if (isDarkTheme) Color(0x3094A3B8) else Color(0x4064748B),
+                    start = Offset(0f, chartH),
+                    end = Offset(size.width, chartH),
+                    strokeWidth = 1.dp.toPx()
+                )
+
+                chronological.forEachIndexed { idx, stat ->
+                    val frac = stat.totalStrikes.toFloat() / maxVal.toFloat()
+                    val h = (chartH * frac).coerceAtLeast(4.dp.toPx())
+                    val left = slotW * idx + (slotW - barW) / 2f
+                    drawRoundRect(
+                        brush = Brush.verticalGradient(listOf(cyan, emerald)),
+                        topLeft = Offset(left, chartH - h),
+                        size = Size(barW, h),
+                        cornerRadius = CornerRadius(5.dp.toPx(), 5.dp.toPx())
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceAround
+            ) {
+                chronological.forEach { stat ->
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(
+                            text = "${stat.totalStrikes}",
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            fontFamily = PlusJakartaSans,
+                            color = emerald
+                        )
+                        Text(
+                            text = "${stat.year}",
+                            fontSize = 9.5.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
             }
         }
     }

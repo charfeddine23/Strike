@@ -45,6 +45,8 @@ import androidx.compose.material.icons.filled.CloudSync
 import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Fingerprint
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.InstallMobile
@@ -70,7 +72,6 @@ import com.example.util.BiometricAvailability
 import com.example.util.CallNotificationHelper
 import com.example.util.FingerprintAuthHelper
 import com.example.util.rememberFragmentActivity
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -314,6 +315,10 @@ private fun SettingsPanelBody(
     var pendingRestoreUri by remember { mutableStateOf<Uri?>(null) }
     var showRestoreConfirmDialog by remember { mutableStateOf(false) }
     var showResetAllLevelsConfirmDialog by remember { mutableStateOf(false) }
+    var secDetectionMapExpanded by remember { mutableStateOf(true) }
+    var secSecurityExpanded by remember { mutableStateOf(true) }
+    var secAppearanceExpanded by remember { mutableStateOf(true) }
+    var secSystemExpanded by remember { mutableStateOf(true) }
     val isDarkTheme = LocalAppDarkTheme.current
 
     val permissionsToRequest = remember {
@@ -428,58 +433,85 @@ private fun SettingsPanelBody(
             }
         }
 
-                if (onOpenHeatmap != null) {
+        SettingsAccordionSection(
+            title = when (currentLang) {
+                "ar" -> "الخريطة وكشف المكالمات"
+                "fr" -> "Carte & Détection d'appels"
+                else -> "Map & Call Detection"
+            },
+            icon = Icons.Default.Whatshot,
+            accentColor = activeCyan,
+            expanded = secDetectionMapExpanded,
+            onToggle = { secDetectionMapExpanded = !secDetectionMapExpanded },
+            isDarkTheme = isDarkTheme,
+            testTag = "settings_accordion_map"
+        ) {
+            if (onOpenHeatmap != null) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(cardBg)
+                        .border(1.dp, activeCyan.copy(alpha = 0.5f), RoundedCornerShape(16.dp))
+                        .clickable {
+                            onDismiss()
+                            onOpenHeatmap()
+                        }
+                        .padding(14.dp)
+                        .testTag("settings_open_heatmap_btn"),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(cardBg)
-                            .border(1.dp, activeCyan.copy(alpha = 0.5f), RoundedCornerShape(16.dp))
-                            .clickable {
-                                onDismiss()
-                                onOpenHeatmap()
-                            }
-                            .padding(14.dp)
-                            .testTag("settings_open_heatmap_btn"),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
+                        modifier = Modifier.weight(1f)
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Whatshot,
-                                contentDescription = null,
-                                tint = NeonAmber,
-                                modifier = Modifier.size(24.dp)
+                        Icon(
+                            imageVector = Icons.Default.Whatshot,
+                            contentDescription = null,
+                            tint = NeonAmber,
+                            modifier = Modifier.size(24.dp)
+                        )
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Column {
+                            Text(
+                                text = when (currentLang) {
+                                    "ar" -> "الخريطة الحرارية للضربة الأولى"
+                                    "fr" -> "Carte Thermique Premier Strike"
+                                    else -> "First-Strike Heatmap"
+                                },
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 14.sp,
+                                color = titleColor
                             )
-                            Spacer(modifier = Modifier.width(10.dp))
-                            Column {
-                                Text(
-                                    text = when (currentLang) {
-                                        "ar" -> "الخريطة الحرارية للضربة الأولى"
-                                        "fr" -> "Carte Thermique Premier Strike"
-                                        else -> "First-Strike Heatmap"
-                                    },
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 14.sp,
-                                    color = titleColor
-                                )
-                                Text(
-                                    text = when (currentLang) {
-                                        "ar" -> "عرض الخريطة الكاملة ومواقع الضربات"
-                                        "fr" -> "Ouvrir la vue carte plein écran"
-                                        else -> "Open full-screen geospatial heatmap"
-                                    },
-                                    fontSize = 11.sp,
-                                    color = descColor
-                                )
-                            }
+                            Text(
+                                text = when (currentLang) {
+                                    "ar" -> "عرض الخريطة الكاملة ومواقع الضربات"
+                                    "fr" -> "Ouvrir la vue carte plein écran"
+                                    else -> "Open full-screen geospatial heatmap"
+                                },
+                                fontSize = 11.sp,
+                                color = descColor
+                            )
                         }
                     }
                 }
+            }
+        }
 
+        SettingsAccordionSection(
+            title = when (currentLang) {
+                "ar" -> "الأمان والخصوصية"
+                "fr" -> "Sécurité & Confidentialité"
+                else -> "Security & Privacy"
+            },
+            icon = Icons.Default.Security,
+            accentColor = sensitiveRed,
+            expanded = secSecurityExpanded,
+            onToggle = { secSecurityExpanded = !secSecurityExpanded },
+            isDarkTheme = isDarkTheme,
+            testTag = "settings_accordion_security"
+        ) {
                 // 1. Fingerprint Authentication Section (قفل التطبيق ببصمة الإصبع)
                 Column(
                     modifier = Modifier
@@ -681,7 +713,21 @@ private fun SettingsPanelBody(
                         )
                     }
                 }
+        }
 
+        SettingsAccordionSection(
+            title = when (currentLang) {
+                "ar" -> "المظهر والتفاعل"
+                "fr" -> "Apparence & Interactions"
+                else -> "Appearance & Interaction"
+            },
+            icon = Icons.Default.Language,
+            accentColor = activeTurquoise,
+            expanded = secAppearanceExpanded,
+            onToggle = { secAppearanceExpanded = !secAppearanceExpanded },
+            isDarkTheme = isDarkTheme,
+            testTag = "settings_accordion_appearance"
+        ) {
                 // 3. Haptic Feedback Setting (الاهتزاز اللمسي للضربات)
                 Column(
                     modifier = Modifier
@@ -1012,7 +1058,21 @@ private fun SettingsPanelBody(
                         }
                     }
                 }
+        }
 
+        SettingsAccordionSection(
+            title = when (currentLang) {
+                "ar" -> "النظام والنسخ الاحتياطي"
+                "fr" -> "Système & Sauvegarde"
+                else -> "System & Backup"
+            },
+            icon = Icons.Default.CloudSync,
+            accentColor = activeCyan,
+            expanded = secSystemExpanded,
+            onToggle = { secSystemExpanded = !secSystemExpanded },
+            isDarkTheme = isDarkTheme,
+            testTag = "settings_accordion_system"
+        ) {
                 // 4. Version Information (معلومات الإصدار)
                 Column(
                     modifier = Modifier
@@ -1703,6 +1763,7 @@ private fun SettingsPanelBody(
                         )
                     }
                 }
+        }
 
                 // About Info Footer
                 Row(
@@ -1727,141 +1788,126 @@ private fun SettingsPanelBody(
 
     // Modal Dialog to Confirm Restore Option (Merge vs Replace)
     pendingRestoreUri?.takeIf { showRestoreConfirmDialog }?.let { uri ->
-        AlertDialog(
-            onDismissRequest = {
+        LuxuryGlassConfirmDialog(
+            title = stringResource(R.string.restore_dialog_title),
+            message = stringResource(R.string.restore_dialog_msg),
+            confirmLabel = stringResource(R.string.restore_merge),
+            cancelLabel = stringResource(R.string.cancel),
+            secondaryActionLabel = stringResource(R.string.restore_replace),
+            icon = Icons.Default.CloudSync,
+            accentColor = activeCyan,
+            isDarkTheme = isDarkTheme,
+            useDialogWindow = true,
+            dialogTestTag = "restore_confirm_dialog",
+            confirmTestTag = "restore_merge_btn",
+            secondaryActionTestTag = "restore_replace_btn",
+            cancelTestTag = "restore_cancel_btn",
+            onSecondaryAction = {
+                viewModel.importBackup(context, uri, replaceExisting = true)
                 showRestoreConfirmDialog = false
                 pendingRestoreUri = null
             },
-            containerColor = if (isDarkTheme) CosmicDarkSurface else Color.White,
-            title = {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = Icons.Default.CloudSync,
-                        contentDescription = null,
-                        tint = activeCyan
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = stringResource(R.string.restore_dialog_title),
-                        fontWeight = FontWeight.Bold,
-                        color = titleColor
-                    )
-                }
+            onConfirm = {
+                viewModel.importBackup(context, uri, replaceExisting = false)
+                showRestoreConfirmDialog = false
+                pendingRestoreUri = null
             },
-            text = {
-                Text(
-                    text = stringResource(R.string.restore_dialog_msg),
-                    fontSize = 13.sp,
-                    color = descColor
-                )
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        viewModel.importBackup(context, uri, replaceExisting = false)
-                        showRestoreConfirmDialog = false
-                        pendingRestoreUri = null
-                    },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = primaryActionTeal
-                    )
-                ) {
-                    Text(
-                        text = stringResource(R.string.restore_merge),
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color.White
-                    )
-                }
-            },
-            dismissButton = {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TextButton(
-                        onClick = {
-                            showRestoreConfirmDialog = false
-                            pendingRestoreUri = null
-                        }
-                    ) {
-                        Text(stringResource(R.string.cancel), color = descColor)
-                    }
-
-                    OutlinedButton(
-                        onClick = {
-                            viewModel.importBackup(context, uri, replaceExisting = true)
-                            showRestoreConfirmDialog = false
-                            pendingRestoreUri = null
-                        },
-                        colors = ButtonDefaults.outlinedButtonColors(
-                            contentColor = sensitiveRed
-                        ),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, sensitiveRed.copy(alpha = 0.5f))
-                    ) {
-                        Text(
-                            text = stringResource(R.string.restore_replace),
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = sensitiveRed
-                        )
-                    }
-                }
+            onDismiss = {
+                showRestoreConfirmDialog = false
+                pendingRestoreUri = null
             }
         )
     }
 
     // Modal Dialog to Confirm Total Reset of All Game Levels to Zero
     if (showResetAllLevelsConfirmDialog) {
-        AlertDialog(
-            onDismissRequest = { showResetAllLevelsConfirmDialog = false },
-            containerColor = if (isDarkTheme) CosmicDarkSurface else Color.White,
-            title = {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = Icons.Default.Refresh,
-                        contentDescription = null,
-                        tint = sensitiveRed
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = stringResource(R.string.reset_all_levels_confirm_title),
-                        fontWeight = FontWeight.Bold,
-                        color = titleColor
-                    )
-                }
+        LuxuryGlassConfirmDialog(
+            title = stringResource(R.string.reset_all_levels_confirm_title),
+            message = stringResource(R.string.reset_all_levels_confirm_msg),
+            confirmLabel = stringResource(R.string.reset_all_levels_confirm_action),
+            cancelLabel = stringResource(R.string.cancel),
+            icon = Icons.Default.Refresh,
+            isDestructive = true,
+            isDarkTheme = isDarkTheme,
+            useDialogWindow = true,
+            dialogTestTag = "reset_all_levels_dialog",
+            confirmTestTag = "confirm_reset_all_levels_btn",
+            cancelTestTag = "cancel_reset_all_levels_btn",
+            onConfirm = {
+                showResetAllLevelsConfirmDialog = false
+                viewModel.resetAllGameLevelsToZero()
+                onDismiss()
             },
-            text = {
-                Text(
-                    text = stringResource(R.string.reset_all_levels_confirm_msg),
-                    fontSize = 13.sp,
-                    color = descColor
-                )
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        showResetAllLevelsConfirmDialog = false
-                        viewModel.resetAllGameLevelsToZero()
-                        onDismiss()
-                    },
-                    modifier = Modifier.testTag("confirm_reset_all_levels_btn"),
-                    colors = ButtonDefaults.buttonColors(containerColor = sensitiveRed)
-                ) {
-                    Text(
-                        text = stringResource(R.string.reset_all_levels_confirm_action),
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color.White
-                    )
-                }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = { showResetAllLevelsConfirmDialog = false },
-                    modifier = Modifier.testTag("cancel_reset_all_levels_btn")
-                ) {
-                    Text(stringResource(R.string.cancel), color = descColor)
-                }
-            }
+            onDismiss = { showResetAllLevelsConfirmDialog = false }
         )
     }
+}
 
+@Composable
+private fun SettingsAccordionSection(
+    title: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    accentColor: Color,
+    expanded: Boolean,
+    onToggle: () -> Unit,
+    isDarkTheme: Boolean,
+    testTag: String,
+    content: @Composable () -> Unit
+) {
+    val headerBg = if (isDarkTheme) Color(0x1C1E293B) else Color(0xE8FFFFFF)
+    val headerBorder = accentColor.copy(alpha = if (isDarkTheme) 0.35f else 0.40f)
+    val titleColor = if (isDarkTheme) Color(0xFFF8FAFC) else Color(0xFF0B132B)
+
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .minimumInteractiveComponentSize()
+                .clip(RoundedCornerShape(14.dp))
+                .background(headerBg)
+                .border(1.dp, headerBorder, RoundedCornerShape(14.dp))
+                .clickable(onClick = onToggle)
+                .padding(horizontal = 12.dp, vertical = 9.dp)
+                .testTag(testTag),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = accentColor,
+                    modifier = Modifier.size(18.dp)
+                )
+                Text(
+                    text = title,
+                    fontSize = 12.5.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    fontFamily = PlusJakartaSans,
+                    color = titleColor
+                )
+            }
+            Icon(
+                imageVector = if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                contentDescription = null,
+                tint = accentColor,
+                modifier = Modifier.size(18.dp)
+            )
+        }
+
+        AnimatedVisibility(visible = expanded) {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                content()
+            }
+        }
+    }
 }
