@@ -13,6 +13,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.core.app.ApplicationProvider
 import com.example.data.flame.FlameManager
@@ -26,6 +27,7 @@ import com.example.ui.components.getFlameStage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.RuleChain
@@ -126,16 +128,31 @@ class FlameControlsAndHeaderTest {
 
         composeRule.onNodeWithTag("deflame_points_badge", useUnmergedTree = true).assertTextContains("-8", substring = true)
 
-        // 3 boosted taps: 100 -> 92 -> 84 -> 76
+        // Tapping Deflame prompts confirmation; cancelling keeps score intact
         composeRule.onNodeWithTag("btn_deflame").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("deflame_confirm_dialog").assertIsDisplayed()
+        composeRule.onNodeWithTag("deflame_cancel_btn").performClick()
+        composeRule.waitForIdle()
+        assertEquals(100.0, FlameManager.flameScore.value, 0.001)
+        assertEquals(3, ProfileManager.pulseElixirUsesLeft.value)
+
+        // 3 confirmed boosted taps: 100 -> 92 -> 84 -> 76
+        composeRule.onNodeWithTag("btn_deflame").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("deflame_confirm_btn").performClick()
         composeRule.waitForIdle()
         assertEquals(92.0, FlameManager.flameScore.value, 0.001)
 
         composeRule.onNodeWithTag("btn_deflame").performClick()
         composeRule.waitForIdle()
+        composeRule.onNodeWithTag("deflame_confirm_btn").performClick()
+        composeRule.waitForIdle()
         assertEquals(84.0, FlameManager.flameScore.value, 0.001)
 
         composeRule.onNodeWithTag("btn_deflame").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("deflame_confirm_btn").performClick()
         composeRule.waitForIdle()
         assertEquals(76.0, FlameManager.flameScore.value, 0.001)
 
@@ -165,18 +182,86 @@ class FlameControlsAndHeaderTest {
         assertEquals(10.0, FlameManager.girlDeductionPoints.value, 0.001)
         composeRule.onNodeWithTag("girl_points_badge", useUnmergedTree = true).assertTextContains("-10", substring = true)
 
-        // Next tap deducts the newly configured 10 points (100 -> 90 -> 80)
+        // Tapping Girl prompts confirmation; cancelling keeps score intact
         composeRule.onNodeWithTag("btn_girl").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("girl_confirm_dialog").assertIsDisplayed()
+        composeRule.onNodeWithTag("girl_cancel_btn").performClick()
+        composeRule.waitForIdle()
+        assertEquals(100.0, FlameManager.flameScore.value, 0.001)
+
+        // Confirmed taps deduct the newly configured 10 points (100 -> 90 -> 80)
+        composeRule.onNodeWithTag("btn_girl").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("girl_confirm_btn").performClick()
         composeRule.waitForIdle()
         assertEquals(90.0, FlameManager.flameScore.value, 0.001)
 
         composeRule.onNodeWithTag("btn_girl").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("girl_confirm_btn").performClick()
         composeRule.waitForIdle()
         assertEquals(80.0, FlameManager.flameScore.value, 0.001)
 
         // Verify persistence across re-initialization
         FlameManager.resetForTesting(ctx)
         assertEquals(10.0, FlameManager.girlDeductionPoints.value, 0.001)
+    }
+
+    @Test
+    fun girlButtonLongPress_doesNotOpenGirlCooldownSettings_whileTuneButtonDoes() {
+        val ctx = ApplicationProvider.getApplicationContext<Context>()
+        FlameManager.setScore(ctx, 100.0, reason = "SIMULATION")
+
+        openFlameScreen()
+        scrollToManualControls()
+
+        // Long-pressing btn_girl must NOT open Girl Cooldown adjustment dialog
+        composeRule.onNodeWithTag("btn_girl").performTouchInput { longClick() }
+        composeRule.waitForIdle()
+        assertEquals(0, composeRule.onAllNodesWithTag("adjustment_apply_btn").fetchSemanticsNodes().size)
+
+        // Dock Tune Girl button still opens Girl Cooldown adjustment dialog
+        composeRule.onNodeWithTag("flame_lazy_column").performScrollToNode(hasTestTag("flame_dock_girl_tune_btn"))
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("flame_dock_girl_tune_btn").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("adjustment_apply_btn").assertIsDisplayed()
+    }
+
+    @Test
+    fun simulatorMode_previewsScoreWhileOpen_andRestoresOriginalScoreOnClose() {
+        val ctx = ApplicationProvider.getApplicationContext<Context>()
+        FlameManager.setScore(ctx, 250.0, reason = "TEST_BASELINE")
+        val initialPeak = FlameManager.peakScore.value
+        val initialGained = FlameManager.totalPointsGained.value
+
+        openFlameScreen()
+
+        // Open Simulator sheet
+        composeRule.onNodeWithTag("flame_dock_simulator_btn").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("flame_settings_sheet").assertIsDisplayed()
+        composeRule.onNodeWithTag("sheet_simulator_restore_notice").assertIsDisplayed()
+
+        // Preview a high simulated score (25,000)
+        composeRule.onNodeWithTag("sheet_flame_score_input").performTextInput("25000")
+        composeRule.onNodeWithTag("sheet_apply_score_btn").performClick()
+        composeRule.waitForIdle()
+
+        assertEquals(25_000.0, FlameManager.flameScore.value, 0.001)
+        assertEquals(initialPeak, FlameManager.peakScore.value, 0.001)
+        assertEquals(initialGained, FlameManager.totalPointsGained.value, 0.001)
+
+        // Close simulator -> exact pre-simulation score (250.0) is restored
+        composeRule.onNodeWithTag("sheet_close_simulator_btn").performClick()
+        composeRule.waitForIdle()
+        Shadows.shadowOf(Looper.getMainLooper()).idle()
+
+        assertFalse(FlameManager.isSimulating.value)
+        assertEquals(250.0, FlameManager.flameScore.value, 0.001)
+        assertEquals(initialPeak, FlameManager.peakScore.value, 0.001)
+        assertEquals(initialGained, FlameManager.totalPointsGained.value, 0.001)
     }
 
     @Test

@@ -11,11 +11,9 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.horizontalScroll
@@ -76,6 +74,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -157,7 +156,7 @@ private enum class FlameLogFilter {
     SIMULATOR
 }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FlameScreen(
     viewModel: IndividualViewModel,
@@ -201,6 +200,9 @@ fun FlameScreen(
     var selectedFilter by remember { mutableStateOf(FlameLogFilter.ALL) }
     var showClearConfirmDialog by remember { mutableStateOf(false) }
     var showGirlAdjustmentDialog by remember { mutableStateOf(false) }
+    var showDeflameConfirmDialog by remember { mutableStateOf(false) }
+    var showGirlConfirmDialog by remember { mutableStateOf(false) }
+    val preSimulationScore by viewModel.preSimulationFlameScore.collectAsStateWithLifecycle()
 
     val animatedScore by animateFloatAsState(
         targetValue = flameScore.toFloat(),
@@ -273,17 +275,86 @@ fun FlameScreen(
         )
     }
 
-    // Flame Settings & Simulator Modal BottomSheet (opened by 2-second hold on the flame)
+    // Deflame confirmation dialog
+    if (showDeflameConfirmDialog) {
+        val pulseBonus = if (pulseElixirUsesLeft > 0) 5.0 else 0.0
+        val effectiveDeflame = 3.0 + pulseBonus
+        val projectedScore = (flameScore - effectiveDeflame).coerceAtLeast(0.0)
+        val deflameConfirmAccent = if (pulseBonus > 0.0) {
+            if (isDarkTheme) NeonCyan else DayPurple
+        } else {
+            if (isDarkTheme) Color(0xFF38BDF8) else DayCyan
+        }
+        val ptsText = if (effectiveDeflame % 1.0 == 0.0) "${effectiveDeflame.toLong()}" else String.format(Locale.US, "%.1f", effectiveDeflame)
+        val currentText = String.format(Locale.US, "%.1f", flameScore)
+        val projectedText = String.format(Locale.US, "%.1f", projectedScore)
+        LuxuryGlassConfirmDialog(
+            title = stringResource(R.string.deflame_confirm_title),
+            message = stringResource(R.string.deflame_confirm_msg, ptsText, currentText, projectedText),
+            confirmLabel = stringResource(R.string.deflame_confirm_action),
+            cancelLabel = stringResource(R.string.flame_cancel_action),
+            icon = Icons.Default.AcUnit,
+            accentColor = deflameConfirmAccent,
+            isDestructive = false,
+            isDarkTheme = isDarkTheme,
+            useDialogWindow = true,
+            dialogTestTag = "deflame_confirm_dialog",
+            confirmTestTag = "deflame_confirm_btn",
+            cancelTestTag = "deflame_cancel_btn",
+            onConfirm = {
+                viewModel.deflame(3.0)
+                HapticHelper.triggerActionHaptic(context, isHapticEnabled)
+                showDeflameConfirmDialog = false
+            },
+            onDismiss = { showDeflameConfirmDialog = false }
+        )
+    }
+
+    // Girl Cooldown confirmation dialog
+    if (showGirlConfirmDialog) {
+        val effectiveGirl = girlDeductionPoints.coerceAtLeast(0.1)
+        val projectedScore = (flameScore - effectiveGirl).coerceAtLeast(0.0)
+        val girlConfirmAccent = if (isDarkTheme) Color(0xFFFB7185) else DayRose
+        val ptsText = if (effectiveGirl % 1.0 == 0.0) "${effectiveGirl.toLong()}" else String.format(Locale.US, "%.1f", effectiveGirl)
+        val currentText = String.format(Locale.US, "%.1f", flameScore)
+        val projectedText = String.format(Locale.US, "%.1f", projectedScore)
+        LuxuryGlassConfirmDialog(
+            title = stringResource(R.string.girl_confirm_title),
+            message = stringResource(R.string.girl_confirm_msg, ptsText, currentText, projectedText),
+            confirmLabel = stringResource(R.string.girl_confirm_action),
+            cancelLabel = stringResource(R.string.flame_cancel_action),
+            icon = Icons.Default.Favorite,
+            accentColor = girlConfirmAccent,
+            isDestructive = false,
+            isDarkTheme = isDarkTheme,
+            useDialogWindow = true,
+            dialogTestTag = "girl_confirm_dialog",
+            confirmTestTag = "girl_confirm_btn",
+            cancelTestTag = "girl_cancel_btn",
+            onConfirm = {
+                viewModel.girl()
+                HapticHelper.triggerActionHaptic(context, isHapticEnabled)
+                showGirlConfirmDialog = false
+            },
+            onDismiss = { showGirlConfirmDialog = false }
+        )
+    }
+
+    // Flame Settings & Simulator Modal BottomSheet (opened via Simulator button)
     if (showSettingsModal) {
         FlameSettingsAndSimulatorSheet(
             viewModel = viewModel,
             currentScore = flameScore,
+            preSimulationScore = preSimulationScore,
             stageBadgeColor = stageBadgeColor,
             isStreakShieldActive = isStreakShieldActive,
             isHapticEnabled = isHapticEnabled,
             isDarkTheme = isDarkTheme,
             currentLang = currentLang,
-            onDismiss = { showSettingsModal = false },
+            onDismiss = {
+                viewModel.endFlameSimulation()
+                showSettingsModal = false
+            },
             onClearLogs = { showClearConfirmDialog = true }
         )
     }
@@ -297,7 +368,7 @@ fun FlameScreen(
         )
     }
 
-    // Girl Points Adjustment Dialog (Opened on long press of the Girl button; saves points for subsequent taps)
+    // Girl Points Adjustment Dialog (Opened via Tune Girl button; saves points for subsequent taps)
     if (showGirlAdjustmentDialog) {
         DeflameAdjustmentDialog(
             currentFlameScore = flameScore,
@@ -482,6 +553,7 @@ fun FlameScreen(
                             onClick = {
                                 HapticHelper.triggerActionHaptic(context, isHapticEnabled)
                                 view.playSoundEffect(SoundEffectConstants.CLICK)
+                                viewModel.startFlameSimulation()
                                 showSettingsModal = true
                             },
                             modifier = Modifier.weight(1f)
@@ -566,7 +638,7 @@ fun FlameScreen(
                             .clickable {
                                 HapticHelper.triggerActionHaptic(context, isHapticEnabled)
                                 view.playSoundEffect(SoundEffectConstants.CLICK)
-                                viewModel.deflame(3.0)
+                                showDeflameConfirmDialog = true
                             }
                             .testTag("btn_deflame"),
                         shape = RoundedCornerShape(18.dp),
@@ -640,23 +712,16 @@ fun FlameScreen(
                         }
                     }
 
-                    // "Girl" Button (Normal tap: deducts configured points; Long press: configure points for next taps)
+                    // "Girl" Button (Tap prompts confirmation before deducting configured points)
                     LiquidGlassCard(
                         modifier = Modifier
                             .weight(1f)
                             .clip(RoundedCornerShape(18.dp))
-                            .combinedClickable(
-                                onClick = {
-                                    HapticHelper.triggerActionHaptic(context, isHapticEnabled)
-                                    view.playSoundEffect(SoundEffectConstants.CLICK)
-                                    viewModel.girl()
-                                },
-                                onLongClick = {
-                                    HapticHelper.triggerStageTransitionHaptic(context, isHapticEnabled)
-                                    view.playSoundEffect(SoundEffectConstants.CLICK)
-                                    showGirlAdjustmentDialog = true
-                                }
-                            )
+                            .clickable {
+                                HapticHelper.triggerActionHaptic(context, isHapticEnabled)
+                                view.playSoundEffect(SoundEffectConstants.CLICK)
+                                showGirlConfirmDialog = true
+                            }
                             .testTag("btn_girl"),
                         shape = RoundedCornerShape(18.dp),
                         darkTheme = isDarkTheme
@@ -691,27 +756,18 @@ fun FlameScreen(
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Spacer(modifier = Modifier.height(2.dp))
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Box(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(6.dp))
-                                        .background(girlColor.copy(alpha = 0.14f))
-                                        .padding(horizontal = 6.dp, vertical = 2.dp)
-                                ) {
-                                    Text(
-                                        text = if (isAr) "-$girlFormatted نقطة" else "-$girlFormatted PTS",
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Black,
-                                        color = girlColor,
-                                        modifier = Modifier.testTag("girl_points_badge")
-                                    )
-                                }
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Icon(
-                                    imageVector = Icons.Default.Tune,
-                                    contentDescription = if (isAr) "تعديل النقاط (ضغط مطوّل)" else "Adjust points (Hold)",
-                                    tint = girlColor,
-                                    modifier = Modifier.size(12.dp)
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .background(girlColor.copy(alpha = 0.14f))
+                                    .padding(horizontal = 6.dp, vertical = 2.dp)
+                            ) {
+                                Text(
+                                    text = if (isAr) "-$girlFormatted نقطة" else "-$girlFormatted PTS",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Black,
+                                    color = girlColor,
+                                    modifier = Modifier.testTag("girl_points_badge")
                                 )
                             }
                         }
@@ -1228,6 +1284,7 @@ fun FlameScreen(
 private fun FlameSettingsAndSimulatorSheet(
     viewModel: IndividualViewModel,
     currentScore: Double,
+    preSimulationScore: Double?,
     stageBadgeColor: Color,
     isStreakShieldActive: Boolean,
     isHapticEnabled: Boolean,
@@ -1246,6 +1303,12 @@ private fun FlameSettingsAndSimulatorSheet(
 
     var customScoreInput by remember { mutableStateOf("") }
     var inputError by remember { mutableStateOf<String?>(null) }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            viewModel.endFlameSimulation()
+        }
+    }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -1315,6 +1378,7 @@ private fun FlameSettingsAndSimulatorSheet(
                         .size(32.dp)
                         .clip(CircleShape)
                         .background(if (isDarkTheme) Color(0x15FFFFFF) else Color(0x140284C7))
+                        .testTag("sheet_close_simulator_btn")
                 ) {
                     Icon(
                         imageVector = Icons.Default.Close,
@@ -1366,6 +1430,25 @@ private fun FlameSettingsAndSimulatorSheet(
                         )
                     }
 
+                    val restoredDisplay = String.format(Locale.US, "%.1f", preSimulationScore ?: currentScore)
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 8.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(accentCyan.copy(alpha = if (isDarkTheme) 0.12f else 0.09f))
+                            .border(1.dp, accentCyan.copy(alpha = 0.35f), RoundedCornerShape(10.dp))
+                            .padding(horizontal = 10.dp, vertical = 6.dp)
+                            .testTag("sheet_simulator_restore_notice")
+                    ) {
+                        Text(
+                            text = stringResource(R.string.flame_simulator_restore_notice, restoredDisplay),
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = accentCyan
+                        )
+                    }
+
                     Spacer(modifier = Modifier.height(10.dp))
 
                     // Direct Numeric Input (Unlimited up to Infinity)
@@ -1404,7 +1487,7 @@ private fun FlameSettingsAndSimulatorSheet(
                                 onDone = {
                                     val num = customScoreInput.toDoubleOrNull()
                                     if (num != null && num.isFinite() && num >= 0.0) {
-                                        viewModel.setFlameScore(num)
+                                        viewModel.previewFlameSimulation(num)
                                         HapticHelper.triggerActionHaptic(context, isHapticEnabled)
                                         view.playSoundEffect(SoundEffectConstants.CLICK)
                                         focusManager.clearFocus()
@@ -1432,7 +1515,7 @@ private fun FlameSettingsAndSimulatorSheet(
                             onClick = {
                                 val num = customScoreInput.toDoubleOrNull()
                                 if (num != null && num.isFinite() && num >= 0.0) {
-                                    viewModel.setFlameScore(num)
+                                    viewModel.previewFlameSimulation(num)
                                     HapticHelper.triggerActionHaptic(context, isHapticEnabled)
                                     view.playSoundEffect(SoundEffectConstants.CLICK)
                                     focusManager.clearFocus()
@@ -1475,7 +1558,7 @@ private fun FlameSettingsAndSimulatorSheet(
                     Slider(
                         value = currentScore.toFloat().coerceIn(0f, sliderMax),
                         onValueChange = {
-                            viewModel.setFlameScore(it.toDouble())
+                            viewModel.previewFlameSimulation(it.toDouble())
                             customScoreInput = String.format(Locale.US, "%.0f", it)
                         },
                         valueRange = 0f..sliderMax,
@@ -1523,7 +1606,7 @@ private fun FlameSettingsAndSimulatorSheet(
                                         RoundedCornerShape(8.dp)
                                     )
                                     .clickable {
-                                        viewModel.setFlameScore(value)
+                                        viewModel.previewFlameSimulation(value)
                                         HapticHelper.triggerActionHaptic(context, isHapticEnabled)
                                         view.playSoundEffect(SoundEffectConstants.CLICK)
                                         customScoreInput = value.toInt().toString()

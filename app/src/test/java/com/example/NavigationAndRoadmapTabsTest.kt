@@ -182,13 +182,9 @@ class NavigationAndRoadmapTabsTest {
         val subtitleText = ctx.getString(R.string.deviations_subtitle)
         assertEquals(0, composeRule.onAllNodesWithText(subtitleText, substring = false).fetchSemanticsNodes().size)
 
-        // Track identification badge sits strictly below the 3D DNA canvas
+        // Track identification badge container must be removed; warning bar & info button sit below DNA canvas
         val dnaBounds = composeRule.onNodeWithTag("deviations_dna_canvas").assertIsDisplayed().getBoundsInRoot()
-        val trackBounds = composeRule.onNodeWithTag("deviations_track_badge").assertIsDisplayed().getBoundsInRoot()
-        assertTrue(
-            "Expected Track badge (${trackBounds.top}) to sit below DNA canvas (${dnaBounds.bottom})",
-            trackBounds.top >= dnaBounds.bottom
-        )
+        assertEquals(0, composeRule.onAllNodesWithTag("deviations_track_badge").fetchSemanticsNodes().size)
 
         // Sanctified / Warning status bar and Info button sit strictly below the 3D DNA canvas
         val warningBounds = composeRule.onNodeWithTag("deviations_warning_bar").assertIsDisplayed().getBoundsInRoot()

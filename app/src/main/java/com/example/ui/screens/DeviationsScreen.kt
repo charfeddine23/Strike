@@ -380,41 +380,6 @@ fun DeviationsScreen(
 
                     Spacer(modifier = Modifier.height(14.dp))
 
-                    // Track Identification Badge with Dynamic Glow (below 3D DNA)
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(
-                                if (isDarkTrack) roseAccent.copy(alpha = if (isDarkTheme) 0.22f else 0.14f)
-                                else cyanAccent.copy(alpha = if (isDarkTheme) 0.22f else 0.14f)
-                            )
-                            .border(1.2.dp, if (isDarkTrack) roseAccent else cyanAccent, RoundedCornerShape(12.dp))
-                            .padding(horizontal = 14.dp, vertical = 6.dp)
-                            .testTag("deviations_track_badge")
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                imageVector = if (isDarkTrack) Icons.Default.Warning else Icons.Default.AutoAwesome,
-                                contentDescription = null,
-                                tint = if (isDarkTrack) roseAccent else cyanAccent,
-                                modifier = Modifier.size(15.dp)
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = if (isDarkTrack) {
-                                    "${stringResource(R.string.deviations_dark_track)} • ${darkRank.index}/20"
-                                } else {
-                                    "${stringResource(R.string.deviations_light_track)} • ${lightRank.index}/20"
-                                },
-                                fontWeight = FontWeight.ExtraBold,
-                                fontSize = 11.sp,
-                                color = if (isDarkTrack) roseAccent else cyanAccent
-                            )
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(12.dp))
-
                     // LUXURY CELESTIAL / SHADOW TRANSMISSION BAR + INFO BUTTON (below 3D DNA)
                     val isSanctified = !isDarkTrack && flameScore >= 19990.0
                     val infoAccent = when {

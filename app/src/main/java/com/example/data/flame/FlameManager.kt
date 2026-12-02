@@ -151,6 +151,12 @@ object FlameManager {
     private val _totalPointsExtinguished = MutableStateFlow(0.0)
     val totalPointsExtinguished: StateFlow<Double> = _totalPointsExtinguished.asStateFlow()
 
+    private val _isSimulating = MutableStateFlow(false)
+    val isSimulating: StateFlow<Boolean> = _isSimulating.asStateFlow()
+
+    private val _preSimulationScore = MutableStateFlow<Double?>(null)
+    val preSimulationScore: StateFlow<Double?> = _preSimulationScore.asStateFlow()
+
     private var isInitialized = false
 
     private fun getPrefs(context: Context): SharedPreferences {
@@ -342,6 +348,8 @@ object FlameManager {
 
     @Synchronized
     fun resetForTesting(context: Context) {
+        _preSimulationScore.value = null
+        _isSimulating.value = false
         isInitialized = false
         init(context)
     }
@@ -370,6 +378,8 @@ object FlameManager {
     fun resetAllLevelsToZero(context: Context) {
         init(context)
         val today = todayString()
+        _preSimulationScore.value = null
+        _isSimulating.value = false
         _flameScore.value = 0.0
         _peakScore.value = 0.0
         _totalPointsGained.value = 0.0
@@ -639,6 +649,42 @@ object FlameManager {
     }
 
     const val MAX_SCORE = Double.MAX_VALUE
+
+    @Synchronized
+    fun beginSimulation(context: Context): Double {
+        init(context)
+        val existingBaseline = _preSimulationScore.value
+        if (_isSimulating.value && existingBaseline != null) {
+            return existingBaseline
+        }
+        val baseline = _flameScore.value
+        _preSimulationScore.value = baseline
+        _isSimulating.value = true
+        return baseline
+    }
+
+    @Synchronized
+    fun previewSimulatedScore(context: Context, simulatedScore: Double): Double {
+        init(context)
+        if (!_isSimulating.value || _preSimulationScore.value == null) {
+            beginSimulation(context)
+        }
+        val clamped = sanitizeScore(simulatedScore)
+        _flameScore.value = clamped
+        return clamped
+    }
+
+    @Synchronized
+    fun endSimulation(context: Context): Double {
+        init(context)
+        val baseline = _preSimulationScore.value
+        if (_isSimulating.value && baseline != null) {
+            _flameScore.value = baseline
+        }
+        _preSimulationScore.value = null
+        _isSimulating.value = false
+        return _flameScore.value
+    }
 
     @Synchronized
     fun setScore(context: Context, newScore: Double, reason: String = "SIMULATION", details: String = ""): Double {
@@ -1647,7 +1693,7 @@ object FlameManager {
         init(context)
         val prefs = getPrefs(context)
         return JSONObject().apply {
-            put("score", _flameScore.value)
+            put("score", _preSimulationScore.value ?: _flameScore.value)
             put("peakScore", _peakScore.value)
             put("totalPointsGained", _totalPointsGained.value)
             put("totalPointsExtinguished", _totalPointsExtinguished.value)
@@ -1743,6 +1789,8 @@ object FlameManager {
                 .sortedByDescending { it.timestamp }
         }
 
+        _preSimulationScore.value = null
+        _isSimulating.value = false
         _flameScore.value = finalScore
         _peakScore.value = finalPeak
         _totalPointsGained.value = finalGained

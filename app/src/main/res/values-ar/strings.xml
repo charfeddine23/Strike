@@ -206,4 +206,11 @@
     <string name="screenshot_protection_desc">حظر تصوير الشاشة وتسجيلها لحماية خصوصيتك داخل التطبيق</string>
     <string name="striker_profile_title">ملف الضارب</string>
     <string name="open_profile">فتح الملف</string>
+    <string name="deflame_confirm_title">تأكيد خفض الشعلة (Deflame)؟</string>
+    <string name="deflame_confirm_msg">سيتم خصم %1$s نقطة من نقاط الشعلة (%2$s ← %3$s نقطة).</string>
+    <string name="deflame_confirm_action">تأكيد</string>
+    <string name="girl_confirm_title">تأكيد تبريد Girl؟</string>
+    <string name="girl_confirm_msg">سيتم خصم %1$s نقطة من نقاط الشعلة (%2$s ← %3$s نقطة).</string>
+    <string name="girl_confirm_action">تأكيد</string>
+    <string name="flame_simulator_restore_notice">وضع المعاينة نشط • سيتم استعادة النقاط الأصلية (%1$s نقطة) عند الإغلاق</string>
 </resources>

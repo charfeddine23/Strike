@@ -403,6 +403,8 @@ class IndividualViewModel(
     val peakFlameScore: StateFlow<Double> = FlameManager.peakScore
     val totalPointsGained: StateFlow<Double> = FlameManager.totalPointsGained
     val totalPointsExtinguished: StateFlow<Double> = FlameManager.totalPointsExtinguished
+    val isFlameSimulating: StateFlow<Boolean> = FlameManager.isSimulating
+    val preSimulationFlameScore: StateFlow<Double?> = FlameManager.preSimulationScore
 
     // 500-Station Wavy Roadmap & XP Progression Engine State
     val totalXp: StateFlow<Long> = RoadmapManager.totalXp
@@ -557,7 +559,23 @@ class IndividualViewModel(
         }
     }
 
+    fun startFlameSimulation() {
+        FlameManager.beginSimulation(getApplication())
+    }
+
+    fun previewFlameSimulation(score: Double) {
+        FlameManager.previewSimulatedScore(getApplication(), score)
+    }
+
+    fun endFlameSimulation() {
+        FlameManager.endSimulation(getApplication())
+    }
+
     fun setFlameScore(score: Double) {
+        if (FlameManager.isSimulating.value) {
+            FlameManager.previewSimulatedScore(getApplication(), score)
+            return
+        }
         val label = if (currentLanguage.value == "ar") "محاكي النقاط التفاعلي" else "Interactive Score Simulator"
         FlameManager.setScore(getApplication(), score, "SIMULATION", label)
     }

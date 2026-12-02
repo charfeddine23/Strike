@@ -206,4 +206,11 @@
     <string name="screenshot_protection_desc">Empêcher les captures et l\'enregistrement d\'écran dans l\'application</string>
     <string name="striker_profile_title">Dossier Striker</string>
     <string name="open_profile">Ouvrir le profil</string>
+    <string name="deflame_confirm_title">Confirmer Déflammer ?</string>
+    <string name="deflame_confirm_msg">Déduire %1$s pts de votre score de flamme (%2$s → %3$s pts) ?</string>
+    <string name="deflame_confirm_action">Confirmer</string>
+    <string name="girl_confirm_title">Confirmer Refroidissement Girl ?</string>
+    <string name="girl_confirm_msg">Déduire %1$s pts de votre score de flamme (%2$s → %3$s pts) ?</string>
+    <string name="girl_confirm_action">Confirmer</string>
+    <string name="flame_simulator_restore_notice">Aperçu actif • Le score initial (%1$s pts) sera restauré à la fermeture</string>
 </resources>

@@ -206,4 +206,11 @@
     <string name="screenshot_protection_desc">Prevent screenshots and screen recording inside the app</string>
     <string name="striker_profile_title">Striker Dossier</string>
     <string name="open_profile">Open profile</string>
+    <string name="deflame_confirm_title">Confirm Deflame?</string>
+    <string name="deflame_confirm_msg">Deduct %1$s pts from your Flame score (%2$s → %3$s pts)?</string>
+    <string name="deflame_confirm_action">Confirm</string>
+    <string name="girl_confirm_title">Confirm Girl Cooldown?</string>
+    <string name="girl_confirm_msg">Deduct %1$s pts from your Flame score (%2$s → %3$s pts)?</string>
+    <string name="girl_confirm_action">Confirm</string>
+    <string name="flame_simulator_restore_notice">Preview mode active • Score (%1$s pts) restores on close</string>
 </resources>
