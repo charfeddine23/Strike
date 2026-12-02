@@ -628,7 +628,6 @@ fun LiquidGlassApp(
                         onOpenRecords = { currentScreen = AppScreen.DASHBOARD },
                         onOpenAddStrike = { currentScreen = AppScreen.STRIKE },
                         onOpenRoadmap = { currentScreen = AppScreen.ROADMAP },
-                        onOpenTasks = { currentScreen = AppScreen.TASKS },
                         isDarkTheme = isDarkTheme
                     )
 

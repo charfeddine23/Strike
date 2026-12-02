@@ -973,7 +973,7 @@ fun FirstStrikeHeatmapScreen(
             }
         }
 
-        // 2. Floating Top Overlay Buttons (Search Individuals on Left, Layers/View Mode on Right)
+        // 2. Floating Top Overlay Buttons (Search Individuals on Left, Filter Strip in Center, Know My Location on Right)
         Row(
             modifier = Modifier
                 .align(Alignment.TopCenter)
@@ -1102,33 +1102,26 @@ fun FirstStrikeHeatmapScreen(
                 }
             }
 
-            // Right: Floating Layers Switcher Trigger
+            // Right: Floating Know My Location Trigger
             IconButton(
-                onClick = {
-                    showLayersMenu = !showLayersMenu
-                    if (showLayersMenu) showPeopleSearchMenu = false
-                },
+                onClick = triggerKnowMyLocation,
                 modifier = Modifier
                     .minimumInteractiveComponentSize()
                     .size(48.dp)
                     .clip(CircleShape)
                     .background(glassBg)
-                    .border(
-                        width = if (showLayersMenu) 1.4.dp else 1.dp,
-                        color = if (showLayersMenu) accentCyan else glassBorder,
-                        shape = CircleShape
-                    )
-                    .testTag("heatmap_layers_btn")
+                    .border(1.dp, glassBorder, CircleShape)
+                    .testTag("heatmap_know_location_btn")
             ) {
                 Icon(
-                    imageVector = Icons.Default.Layers,
+                    imageVector = Icons.Default.MyLocation,
                     contentDescription = when {
-                        isAr -> "طبقات الخريطة"
-                        isFr -> "Couches de carte"
-                        else -> "Map Layers"
+                        isAr -> "موقعي الحالي"
+                        isFr -> "Ma position"
+                        else -> "Know My Location"
                     },
                     tint = accentCyan,
-                    modifier = Modifier.size(22.dp)
+                    modifier = Modifier.size(21.dp)
                 )
             }
         }
@@ -1432,7 +1425,7 @@ fun FirstStrikeHeatmapScreen(
             }
         }
 
-        // 3. Top-Right Floating Stack: Location Icon Button directly below Layers/View Mode Button + Popover
+        // 3. Top-Right Floating Stack: Layers/View Mode Button directly below Know My Location Button + Popover
         Column(
             modifier = Modifier
                 .align(Alignment.TopEnd)
@@ -1443,24 +1436,31 @@ fun FirstStrikeHeatmapScreen(
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             IconButton(
-                onClick = triggerKnowMyLocation,
+                onClick = {
+                    showLayersMenu = !showLayersMenu
+                    if (showLayersMenu) showPeopleSearchMenu = false
+                },
                 modifier = Modifier
                     .minimumInteractiveComponentSize()
                     .size(48.dp)
                     .clip(CircleShape)
                     .background(glassBg)
-                    .border(1.dp, glassBorder, CircleShape)
-                    .testTag("heatmap_know_location_btn")
+                    .border(
+                        width = if (showLayersMenu) 1.4.dp else 1.dp,
+                        color = if (showLayersMenu) accentCyan else glassBorder,
+                        shape = CircleShape
+                    )
+                    .testTag("heatmap_layers_btn")
             ) {
                 Icon(
-                    imageVector = Icons.Default.MyLocation,
+                    imageVector = Icons.Default.Layers,
                     contentDescription = when {
-                        isAr -> "موقعي الحالي"
-                        isFr -> "Ma position"
-                        else -> "Know My Location"
+                        isAr -> "طبقات الخريطة"
+                        isFr -> "Couches de carte"
+                        else -> "Map Layers"
                     },
                     tint = accentCyan,
-                    modifier = Modifier.size(21.dp)
+                    modifier = Modifier.size(22.dp)
                 )
             }
 
@@ -1698,103 +1698,6 @@ fun FirstStrikeHeatmapScreen(
                                 color = Color(0xFF4ADE80)
                             )
                         }
-                    }
-                }
-            }
-        }
-
-        // 3b. Horizontal Swipeable Hotspot Carousel cleanly docked above bottom HUD
-        if (hotspots.isNotEmpty() && !showPeopleSearchMenu && !showLayersMenu && selectedHotspot == null && selectedStrikePoint == null) {
-            LazyRow(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .windowInsetsPadding(WindowInsets.navigationBars)
-                    .padding(bottom = 96.dp)
-                    .testTag("heatmap_hotspot_carousel"),
-                contentPadding = PaddingValues(horizontal = 14.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                items(hotspots, key = { it.id }) { hotspot ->
-                    val lead = hotspot.individuals.firstOrNull()
-                    val cardAccent = if (hotspot.hasFirstStrikes) NeonAmber else accentCyan
-                    val isHotFocused = lead != null && focusedStrikePerson?.id == lead.id
-                    Column(
-                        modifier = Modifier
-                            .width(178.dp)
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(glassBg)
-                            .border(
-                                width = if (isHotFocused) 1.4.dp else 1.dp,
-                                color = if (isHotFocused) accentCyan else cardAccent.copy(alpha = 0.45f),
-                                shape = RoundedCornerShape(16.dp)
-                            )
-                            .clickable {
-                                activeController.hasAutoFramed = true
-                                activeController.focusedStrikePerson = lead
-                                activeController.focusedStrikePoint = hotspot.points.firstOrNull()
-                                selectedStrikePoint = hotspot.points.firstOrNull()
-                                selectedHotspot = hotspot
-                                selectedAnchorLatLng = hotspot.lat to hotspot.lng
-                                selectedAnchorFallbackPx = Offset(containerWidthPx / 2f, containerHeightPx / 2f)
-                                mapLibreRef?.let { map ->
-                                    MapStyleHelper.animateCameraTo(
-                                        mapLibreMap = map,
-                                        lat = hotspot.lat,
-                                        lng = hotspot.lng,
-                                        zoom = 15.2,
-                                        durationMs = 700
-                                    )
-                                }
-                            }
-                            .padding(horizontal = 12.dp, vertical = 9.dp)
-                            .testTag("heatmap_carousel_item_${hotspot.id}")
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = hotspot.placeName,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                fontFamily = PlusJakartaSans,
-                                color = textPrimary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f)
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Box(
-                                modifier = Modifier
-                                    .size(8.dp)
-                                    .clip(CircleShape)
-                                    .background(cardAccent)
-                            )
-                        }
-                        Spacer(modifier = Modifier.height(3.dp))
-                        val peopleNames = hotspot.individuals.take(2).joinToString(", ") { it.fullName }
-                        Text(
-                            text = if (peopleNames.isNotBlank()) peopleNames else "—",
-                            fontSize = 10.5.sp,
-                            color = textSecondary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Spacer(modifier = Modifier.height(4.dp))
-                        val strikesTotal = hotspot.firstStrikeCount + hotspot.routineStrikeCount
-                        Text(
-                            text = when {
-                                isAr -> "${hotspot.individuals.size} أفراد • $strikesTotal نقطة"
-                                isFr -> "${hotspot.individuals.size} pers. • $strikesTotal pts"
-                                else -> "${hotspot.individuals.size} people • $strikesTotal pts"
-                            },
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = cardAccent,
-                            maxLines = 1
-                        )
                     }
                 }
             }
