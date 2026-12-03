@@ -4,6 +4,7 @@ import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
@@ -12,6 +13,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -45,8 +47,6 @@ import androidx.compose.material.icons.filled.CloudSync
 import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.ExpandLess
-import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Fingerprint
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.InstallMobile
@@ -66,6 +66,7 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.filled.Vibration
 import androidx.compose.material.icons.filled.Whatshot
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import com.example.BuildConfig
 import com.example.data.update.AppUpdateManager
@@ -91,10 +92,12 @@ import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -135,10 +138,21 @@ import com.example.ui.theme.NeonViolet
 import com.example.ui.theme.PlusJakartaSans
 import com.example.ui.viewmodel.IndividualViewModel
 
+private enum class SettingsSubPage {
+    MAIN,
+    CALL_DETECTION,
+    SECURITY_PRIVACY,
+    PREFERENCES_LANGUAGE,
+    UPDATES_VERSION,
+    BACKUP_RESTORE,
+    RESET_LEVELS
+}
+
 /**
  * Right-Anchored Partial-Width Slide-Out Settings Drawer:
  * Slides out smoothly from the physical right edge of the screen, covers ~82% width (max 350dp)
  * with a dimmed scrim on the left, preserving full RTL/LTR direction inside the panel.
+ * Clicking any setting enters its dedicated sub-page cleanly instead of accordions.
  */
 @Composable
 fun SettingsSideDrawer(
@@ -150,9 +164,20 @@ fun SettingsSideDrawer(
     onOpenAppearance: () -> Unit = {}
 ) {
     val appLayoutDirection = LocalLayoutDirection.current
+    var currentSubPage by remember { mutableStateOf(SettingsSubPage.MAIN) }
+
+    LaunchedEffect(visible) {
+        if (!visible) {
+            currentSubPage = SettingsSubPage.MAIN
+        }
+    }
 
     BackHandler(enabled = visible) {
-        onDismiss()
+        if (currentSubPage != SettingsSubPage.MAIN) {
+            currentSubPage = SettingsSubPage.MAIN
+        } else {
+            onDismiss()
+        }
     }
 
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
@@ -279,6 +304,8 @@ fun SettingsSideDrawer(
                             CompositionLocalProvider(LocalLayoutDirection provides appLayoutDirection) {
                                 SettingsPanelBody(
                                     viewModel = viewModel,
+                                    currentSubPage = currentSubPage,
+                                    onSelectSubPage = { currentSubPage = it },
                                     onDismiss = onDismiss,
                                     onLockAppNow = onLockAppNow,
                                     onOpenHeatmap = onOpenHeatmap,
@@ -301,6 +328,8 @@ fun SettingsSideDrawer(
 @Composable
 private fun SettingsPanelBody(
     viewModel: IndividualViewModel,
+    currentSubPage: SettingsSubPage,
+    onSelectSubPage: (SettingsSubPage) -> Unit,
     onDismiss: () -> Unit,
     onLockAppNow: () -> Unit,
     onOpenHeatmap: (() -> Unit)? = null,
@@ -338,10 +367,6 @@ private fun SettingsPanelBody(
     var pendingRestoreUri by remember { mutableStateOf<Uri?>(null) }
     var showRestoreConfirmDialog by remember { mutableStateOf(false) }
     var showResetAllLevelsConfirmDialog by remember { mutableStateOf(false) }
-    var secDetectionMapExpanded by remember { mutableStateOf(true) }
-    var secSecurityExpanded by remember { mutableStateOf(true) }
-    var secAppearanceExpanded by remember { mutableStateOf(true) }
-    var secSystemExpanded by remember { mutableStateOf(true) }
     val isDarkTheme = LocalAppDarkTheme.current
 
     val permissionsToRequest = remember {
@@ -410,42 +435,97 @@ private fun SettingsPanelBody(
                 .border(1.dp, cardBorder, RoundedCornerShape(cornerDp.dp))
         }
 
+    val subPageTitle = when (currentSubPage) {
+        SettingsSubPage.MAIN -> stringResource(R.string.settings)
+        SettingsSubPage.CALL_DETECTION -> stringResource(R.string.call_detection_title)
+        SettingsSubPage.SECURITY_PRIVACY -> when (currentLang) {
+            "ar" -> "الأمان والخصوصية"
+            "fr" -> "Sécurité & Confidentialité"
+            else -> "Security & Privacy"
+        }
+        SettingsSubPage.PREFERENCES_LANGUAGE -> stringResource(R.string.settings_preferences_section)
+        SettingsSubPage.UPDATES_VERSION -> stringResource(R.string.version_information)
+        SettingsSubPage.BACKUP_RESTORE -> stringResource(R.string.backup_and_restore)
+        SettingsSubPage.RESET_LEVELS -> stringResource(R.string.reset_all_levels_btn)
+    }
+
     Column(
-        modifier = modifier.verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        modifier = modifier,
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        // Header
+        // Header (shows Back arrow on any sub-page to return to main Settings list)
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    modifier = Modifier
-                        .size(38.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(activeCyan.copy(alpha = 0.15f))
-                        .border(1.dp, activeCyan, RoundedCornerShape(12.dp)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Settings,
-                        contentDescription = null,
-                        tint = activeCyan,
-                        modifier = Modifier.size(20.dp)
-                    )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.weight(1f)
+            ) {
+                if (currentSubPage != SettingsSubPage.MAIN) {
+                    IconButton(
+                        onClick = { onSelectSubPage(SettingsSubPage.MAIN) },
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .size(38.dp)
+                            .then(
+                                if (glassConfig.customGlassEnabled) {
+                                    Modifier.liquidGlassSurface(
+                                        shape = CircleShape,
+                                        accentColor = activeCyan,
+                                        isDarkTheme = isDarkTheme,
+                                        isButton = true,
+                                        cornerRadiusOverrideDp = 19.dp
+                                    )
+                                } else {
+                                    Modifier
+                                        .clip(CircleShape)
+                                        .background(activeCyan.copy(alpha = 0.15f))
+                                        .border(1.dp, activeCyan.copy(alpha = 0.55f), CircleShape)
+                                }
+                            )
+                            .testTag("settings_subpage_back_btn")
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = stringResource(R.string.cancel),
+                            tint = activeCyan,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(activeCyan.copy(alpha = 0.15f))
+                            .border(1.dp, activeCyan, RoundedCornerShape(12.dp)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Settings,
+                            contentDescription = null,
+                            tint = activeCyan,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
                 }
                 Spacer(modifier = Modifier.width(10.dp))
-                Column {
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = stringResource(R.string.settings),
+                        text = subPageTitle,
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.ExtraBold,
-                        color = titleColor
+                        color = titleColor,
+                        maxLines = 1
                     )
                     Text(
-                        text = stringResource(R.string.app_name),
+                        text = if (currentSubPage == SettingsSubPage.MAIN) {
+                            stringResource(R.string.app_name)
+                        } else {
+                            stringResource(R.string.settings)
+                        },
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
                         color = activeCyan
@@ -471,161 +551,274 @@ private fun SettingsPanelBody(
             }
         }
 
-        // Dedicated Appearance Hub Button (Theme Mode + Custom Liquid Glass + AGSL Lab)
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .minimumInteractiveComponentSize()
-                .then(
-                    if (glassConfig.customGlassEnabled) {
-                        Modifier.liquidGlassSurface(
-                            accentColor = activeViolet,
-                            secondaryColor = activeCyan,
-                            isDarkTheme = isDarkTheme,
-                            isButton = true,
-                            cornerRadiusOverrideDp = 16.dp
-                        )
-                    } else {
-                        Modifier
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(cardBg)
-                            .border(1.2.dp, activeViolet.copy(alpha = 0.55f), RoundedCornerShape(16.dp))
-                    }
-                )
-                .clickable {
-                    onDismiss()
-                    onOpenAppearance()
+        AnimatedContent(
+            targetState = currentSubPage,
+            transitionSpec = {
+                if (targetState != SettingsSubPage.MAIN) {
+                    (slideInHorizontally(tween(180)) { it / 3 } + fadeIn(tween(160))) togetherWith
+                        (slideOutHorizontally(tween(150)) { -it / 4 } + fadeOut(tween(140)))
+                } else {
+                    (slideInHorizontally(tween(180)) { -it / 3 } + fadeIn(tween(160))) togetherWith
+                        (slideOutHorizontally(tween(150)) { it / 4 } + fadeOut(tween(140)))
                 }
-                .padding(14.dp)
-                .testTag("settings_open_appearance_btn"),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.weight(1f)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(38.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(activeViolet.copy(alpha = 0.16f))
-                        .border(1.dp, activeViolet.copy(alpha = 0.5f), RoundedCornerShape(12.dp)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Palette,
-                        contentDescription = null,
-                        tint = activeViolet,
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
-                Spacer(modifier = Modifier.width(10.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Text(
-                            text = stringResource(R.string.settings_appearance_btn),
-                            fontWeight = FontWeight.ExtraBold,
-                            fontSize = 14.5.sp,
-                            color = titleColor
-                        )
-                        Icon(
-                            imageVector = when (themeMode) {
-                                AppThemeMode.LIGHT -> Icons.Default.LightMode
-                                AppThemeMode.DARK -> Icons.Default.DarkMode
-                                AppThemeMode.SYSTEM -> Icons.Default.BrightnessAuto
-                            },
-                            contentDescription = null,
-                            tint = activeCyan,
-                            modifier = Modifier.size(14.dp)
-                        )
-                    }
-                    Text(
-                        text = if (glassConfig.customGlassEnabled) {
-                            "${stringResource(R.string.settings_appearance_desc)} • ${stringResource(R.string.custom_glass_active_badge)}"
-                        } else {
-                            stringResource(R.string.settings_appearance_desc)
-                        },
-                        fontSize = 11.sp,
-                        color = descColor
-                    )
-                }
-            }
-            Icon(
-                imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                contentDescription = null,
-                tint = activeViolet,
-                modifier = Modifier.size(18.dp)
-            )
-        }
-
-        SettingsAccordionSection(
-            title = when (currentLang) {
-                "ar" -> "الخريطة وكشف المكالمات"
-                "fr" -> "Carte & Détection d'appels"
-                else -> "Map & Call Detection"
             },
-            icon = Icons.Default.Whatshot,
-            accentColor = activeCyan,
-            expanded = secDetectionMapExpanded,
-            onToggle = { secDetectionMapExpanded = !secDetectionMapExpanded },
-            isDarkTheme = isDarkTheme,
-            testTag = "settings_accordion_map"
-        ) {
-            if (onOpenHeatmap != null) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .then(glassOrCard(accent = activeCyan, isBtn = true))
-                        .clickable {
-                            onDismiss()
-                            onOpenHeatmap()
+            modifier = Modifier.weight(1f),
+            label = "settings_subpage_transition"
+        ) { page ->
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                when (page) {
+                    SettingsSubPage.MAIN -> {
+                        // 1. Dedicated Appearance Hub Entry (Theme Mode + Custom Liquid Glass + AGSL Lab)
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .minimumInteractiveComponentSize()
+                                .then(
+                                    if (glassConfig.customGlassEnabled) {
+                                        Modifier.liquidGlassSurface(
+                                            accentColor = activeViolet,
+                                            secondaryColor = activeCyan,
+                                            isDarkTheme = isDarkTheme,
+                                            isButton = true,
+                                            cornerRadiusOverrideDp = 16.dp
+                                        )
+                                    } else {
+                                        Modifier
+                                            .clip(RoundedCornerShape(16.dp))
+                                            .background(cardBg)
+                                            .border(1.2.dp, activeViolet.copy(alpha = 0.55f), RoundedCornerShape(16.dp))
+                                    }
+                                )
+                                .clickable {
+                                    onDismiss()
+                                    onOpenAppearance()
+                                }
+                                .padding(14.dp)
+                                .testTag("settings_open_appearance_btn"),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(38.dp)
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(activeViolet.copy(alpha = 0.16f))
+                                        .border(1.dp, activeViolet.copy(alpha = 0.5f), RoundedCornerShape(12.dp)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Palette,
+                                        contentDescription = null,
+                                        tint = activeViolet,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                                Spacer(modifier = Modifier.width(10.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Text(
+                                            text = stringResource(R.string.settings_appearance_btn),
+                                            fontWeight = FontWeight.ExtraBold,
+                                            fontSize = 14.5.sp,
+                                            color = titleColor
+                                        )
+                                        Icon(
+                                            imageVector = when (themeMode) {
+                                                AppThemeMode.LIGHT -> Icons.Default.LightMode
+                                                AppThemeMode.DARK -> Icons.Default.DarkMode
+                                                AppThemeMode.SYSTEM -> Icons.Default.BrightnessAuto
+                                            },
+                                            contentDescription = null,
+                                            tint = activeCyan,
+                                            modifier = Modifier.size(14.dp)
+                                        )
+                                    }
+                                    Text(
+                                        text = stringResource(R.string.settings_appearance_desc),
+                                        fontSize = 11.sp,
+                                        color = descColor
+                                    )
+                                }
+                            }
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                                contentDescription = null,
+                                tint = activeViolet,
+                                modifier = Modifier.size(18.dp)
+                            )
                         }
-                        .padding(14.dp)
-                        .testTag("settings_open_heatmap_btn"),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Whatshot,
-                            contentDescription = null,
-                            tint = NeonAmber,
-                            modifier = Modifier.size(24.dp)
-                        )
-                        Spacer(modifier = Modifier.width(10.dp))
-                        Column {
-                            Text(
-                                text = when (currentLang) {
+
+                        // 2. First-Strike Heatmap Direct Entry
+                        if (onOpenHeatmap != null) {
+                            SettingsNavRow(
+                                title = when (currentLang) {
                                     "ar" -> "الخريطة الحرارية للضربة الأولى"
                                     "fr" -> "Carte Thermique Premier Strike"
                                     else -> "First-Strike Heatmap"
                                 },
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 14.sp,
-                                color = titleColor
-                            )
-                            Text(
-                                text = when (currentLang) {
+                                subtitle = when (currentLang) {
                                     "ar" -> "عرض الخريطة الكاملة ومواقع الضربات"
                                     "fr" -> "Ouvrir la vue carte plein écran"
                                     else -> "Open full-screen geospatial heatmap"
                                 },
-                                fontSize = 11.sp,
-                                color = descColor
+                                icon = Icons.Default.Whatshot,
+                                accentColor = NeonAmber,
+                                isDarkTheme = isDarkTheme,
+                                cardBg = cardBg,
+                                cardBorder = cardBorder,
+                                titleColor = titleColor,
+                                descColor = descColor,
+                                onClick = {
+                                    onDismiss()
+                                    onOpenHeatmap()
+                                },
+                                testTag = "settings_open_heatmap_btn"
+                            )
+                        }
+
+                        // 3. Call Detection & Alerts Sub-Page Entry
+                        SettingsNavRow(
+                            title = stringResource(R.string.call_detection_title),
+                            subtitle = if (callPermissionsGranted) {
+                                stringResource(R.string.call_permissions_active)
+                            } else {
+                                stringResource(R.string.call_detection_desc)
+                            },
+                            icon = Icons.Default.PhoneInTalk,
+                            accentColor = activeCyan,
+                            isDarkTheme = isDarkTheme,
+                            cardBg = cardBg,
+                            cardBorder = cardBorder,
+                            titleColor = titleColor,
+                            descColor = descColor,
+                            onClick = { onSelectSubPage(SettingsSubPage.CALL_DETECTION) },
+                            testTag = "settings_nav_call_detection"
+                        )
+
+                        // 4. Security & Privacy (Fingerprint + Non-Screenshot Protection) Sub-Page Entry
+                        SettingsNavRow(
+                            title = when (currentLang) {
+                                "ar" -> "الأمان والخصوصية"
+                                "fr" -> "Sécurité & Confidentialité"
+                                else -> "Security & Privacy"
+                            },
+                            subtitle = when (currentLang) {
+                                "ar" -> "البصمة وحماية لقطات الشاشة"
+                                "fr" -> "Empreinte & protection d'écran"
+                                else -> "Fingerprint lock & screenshot protection"
+                            },
+                            icon = Icons.Default.Security,
+                            accentColor = sensitiveRed,
+                            isDarkTheme = isDarkTheme,
+                            cardBg = cardBg,
+                            cardBorder = cardBorder,
+                            titleColor = titleColor,
+                            descColor = descColor,
+                            onClick = { onSelectSubPage(SettingsSubPage.SECURITY_PRIVACY) },
+                            testTag = "settings_nav_security"
+                        )
+
+                        // 5. Language & Haptics Sub-Page Entry
+                        SettingsNavRow(
+                            title = stringResource(R.string.settings_preferences_section),
+                            subtitle = "${currentLang.uppercase(Locale.US)} • ${stringResource(R.string.haptic_feedback_title)}",
+                            icon = Icons.Default.Language,
+                            accentColor = activeTurquoise,
+                            isDarkTheme = isDarkTheme,
+                            cardBg = cardBg,
+                            cardBorder = cardBorder,
+                            titleColor = titleColor,
+                            descColor = descColor,
+                            onClick = { onSelectSubPage(SettingsSubPage.PREFERENCES_LANGUAGE) },
+                            testTag = "settings_nav_preferences"
+                        )
+
+                        // 6. Version & Updates Sub-Page Entry
+                        SettingsNavRow(
+                            title = stringResource(R.string.version_information),
+                            subtitle = "v${BuildConfig.VERSION_NAME} (#${BuildConfig.VERSION_CODE})",
+                            icon = Icons.Default.SystemUpdate,
+                            accentColor = activeCyan,
+                            isDarkTheme = isDarkTheme,
+                            cardBg = cardBg,
+                            cardBorder = cardBorder,
+                            titleColor = titleColor,
+                            descColor = descColor,
+                            onClick = { onSelectSubPage(SettingsSubPage.UPDATES_VERSION) },
+                            testTag = "settings_nav_updates"
+                        )
+
+                        // 7. Cloud Backup & Restore Sub-Page Entry
+                        SettingsNavRow(
+                            title = stringResource(R.string.backup_and_restore),
+                            subtitle = "Google Drive",
+                            icon = Icons.Default.CloudSync,
+                            accentColor = primaryActionTeal,
+                            isDarkTheme = isDarkTheme,
+                            cardBg = cardBg,
+                            cardBorder = cardBorder,
+                            titleColor = titleColor,
+                            descColor = descColor,
+                            onClick = { onSelectSubPage(SettingsSubPage.BACKUP_RESTORE) },
+                            testTag = "settings_nav_backup"
+                        )
+
+                        // 8. Total Game Levels Reset Sub-Page Entry
+                        SettingsNavRow(
+                            title = stringResource(R.string.reset_all_levels_btn),
+                            subtitle = when (currentLang) {
+                                "ar" -> "إعادة التقدّم والمفاتيح إلى الصفر"
+                                "fr" -> "Réinitialiser la progression à 0"
+                                else -> "Reset levels and roadmap to 0"
+                            },
+                            icon = Icons.Default.Refresh,
+                            accentColor = sensitiveRed,
+                            isDarkTheme = isDarkTheme,
+                            cardBg = cardBg,
+                            cardBorder = cardBorder,
+                            titleColor = titleColor,
+                            descColor = descColor,
+                            onClick = { onSelectSubPage(SettingsSubPage.RESET_LEVELS) },
+                            testTag = "settings_nav_reset"
+                        )
+
+                        // About Info Footer
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 4.dp),
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Info,
+                                contentDescription = null,
+                                tint = Color(0x6094A3B8),
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = "Obsidian v${BuildConfig.VERSION_NAME} • Developed by Charfeddine Kahlessenane",
+                                fontSize = 10.sp,
+                                color = Color(0x8094A3B8)
                             )
                         }
                     }
-                }
-            }
 
-            // Striker Call Detection & Alerts (moved here alongside Map)
+                    SettingsSubPage.CALL_DETECTION -> {
+                        // Striker Call Detection & Alerts
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -728,22 +921,10 @@ private fun SettingsPanelBody(
                     }
                 }
             }
-        }
+                    }
 
-        SettingsAccordionSection(
-            title = when (currentLang) {
-                "ar" -> "الأمان والخصوصية"
-                "fr" -> "Sécurité & Confidentialité"
-                else -> "Security & Privacy"
-            },
-            icon = Icons.Default.Security,
-            accentColor = sensitiveRed,
-            expanded = secSecurityExpanded,
-            onToggle = { secSecurityExpanded = !secSecurityExpanded },
-            isDarkTheme = isDarkTheme,
-            testTag = "settings_accordion_security"
-        ) {
-                // 1. Fingerprint Authentication Section (قفل التطبيق ببصمة الإصبع)
+                    SettingsSubPage.SECURITY_PRIVACY -> {
+                        // 1. Fingerprint Authentication Section (قفل التطبيق ببصمة الإصبع)
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -940,18 +1121,10 @@ private fun SettingsPanelBody(
                         )
                     }
                 }
-        }
+            }
 
-        SettingsAccordionSection(
-            title = stringResource(R.string.settings_preferences_section),
-            icon = Icons.Default.Language,
-            accentColor = activeTurquoise,
-            expanded = secAppearanceExpanded,
-            onToggle = { secAppearanceExpanded = !secAppearanceExpanded },
-            isDarkTheme = isDarkTheme,
-            testTag = "settings_accordion_preferences"
-        ) {
-                // Haptic Feedback Setting
+                    SettingsSubPage.PREFERENCES_LANGUAGE -> {
+                        // Haptic Feedback Setting
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1076,22 +1249,10 @@ private fun SettingsPanelBody(
                         }
                     }
                 }
-        }
+            }
 
-        SettingsAccordionSection(
-            title = when (currentLang) {
-                "ar" -> "النظام والنسخ الاحتياطي"
-                "fr" -> "Système & Sauvegarde"
-                else -> "System & Backup"
-            },
-            icon = Icons.Default.CloudSync,
-            accentColor = activeCyan,
-            expanded = secSystemExpanded,
-            onToggle = { secSystemExpanded = !secSystemExpanded },
-            isDarkTheme = isDarkTheme,
-            testTag = "settings_accordion_system"
-        ) {
-                // 4. Version Information (معلومات الإصدار)
+                    SettingsSubPage.UPDATES_VERSION -> {
+                        // Version Information & In-App Auto-Update
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1619,8 +1780,10 @@ private fun SettingsPanelBody(
                         }
                     }
                 }
+            }
 
-                // 5. Cloud Backup & Restore (Google Drive)
+                    SettingsSubPage.BACKUP_RESTORE -> {
+                        // Cloud Backup & Restore (Google Drive)
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1733,8 +1896,10 @@ private fun SettingsPanelBody(
                         }
                     }
                 }
+            }
 
-                // 6. Total Game Levels Reset (تصفير كل المستويات إلى الصفر)
+                    SettingsSubPage.RESET_LEVELS -> {
+                        // Total Game Levels Reset (تصفير كل المستويات إلى الصفر)
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1788,26 +1953,9 @@ private fun SettingsPanelBody(
                         )
                     }
                 }
-        }
-
-                // About Info Footer
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-            Icon(
-                imageVector = Icons.Default.Info,
-                contentDescription = null,
-                tint = Color(0x6094A3B8),
-                modifier = Modifier.size(14.dp)
-            )
-            Spacer(modifier = Modifier.width(6.dp))
-            Text(
-                text = "Obsidian v${BuildConfig.VERSION_NAME} • Developed by Charfeddine Kahlessenane",
-                fontSize = 10.sp,
-                color = Color(0x8094A3B8)
-            )
+                    }
+                }
+            }
         }
     }
 
@@ -1869,83 +2017,89 @@ private fun SettingsPanelBody(
 }
 
 @Composable
-private fun SettingsAccordionSection(
+private fun SettingsNavRow(
     title: String,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    subtitle: String,
+    icon: ImageVector,
     accentColor: Color,
-    expanded: Boolean,
-    onToggle: () -> Unit,
     isDarkTheme: Boolean,
-    testTag: String,
-    content: @Composable () -> Unit
+    cardBg: Color,
+    cardBorder: Color,
+    titleColor: Color,
+    descColor: Color,
+    onClick: () -> Unit,
+    testTag: String
 ) {
-    val headerBg = if (isDarkTheme) Color(0x1C1E293B) else Color(0xE8FFFFFF)
-    val headerBorder = accentColor.copy(alpha = if (isDarkTheme) 0.35f else 0.40f)
-    val titleColor = if (isDarkTheme) Color(0xFFF8FAFC) else Color(0xFF0B132B)
     val glassConfig = LocalLiquidGlassConfig.current
-
-    Column(
-        modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .minimumInteractiveComponentSize()
+            .then(
+                if (glassConfig.customGlassEnabled) {
+                    Modifier.liquidGlassSurface(
+                        accentColor = accentColor,
+                        isDarkTheme = isDarkTheme,
+                        isButton = true,
+                        cornerRadiusOverrideDp = 16.dp
+                    )
+                } else {
+                    Modifier
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(cardBg)
+                        .border(1.dp, accentColor.copy(alpha = if (isDarkTheme) 0.32f else 0.35f).let {
+                            if (isDarkTheme) it else cardBorder
+                        }, RoundedCornerShape(16.dp))
+                }
+            )
+            .clickable(onClick = onClick)
+            .padding(14.dp)
+            .testTag(testTag),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
     ) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .minimumInteractiveComponentSize()
-                .then(
-                    if (glassConfig.customGlassEnabled) {
-                        Modifier.liquidGlassSurface(
-                            accentColor = accentColor,
-                            isDarkTheme = isDarkTheme,
-                            isButton = true,
-                            cornerRadiusOverrideDp = 14.dp
-                        )
-                    } else {
-                        Modifier
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(headerBg)
-                            .border(1.dp, headerBorder, RoundedCornerShape(14.dp))
-                    }
-                )
-                .clickable(onClick = onToggle)
-                .padding(horizontal = 12.dp, vertical = 9.dp)
-                .testTag(testTag),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+            modifier = Modifier.weight(1f)
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            Box(
+                modifier = Modifier
+                    .size(38.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(accentColor.copy(alpha = 0.15f))
+                    .border(1.dp, accentColor.copy(alpha = 0.45f), RoundedCornerShape(12.dp)),
+                contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
                     tint = accentColor,
-                    modifier = Modifier.size(18.dp)
+                    modifier = Modifier.size(20.dp)
                 )
+            }
+            Spacer(modifier = Modifier.width(10.dp))
+            Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = title,
-                    fontSize = 12.5.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    fontFamily = PlusJakartaSans,
-                    color = titleColor
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 13.5.sp,
+                    color = titleColor,
+                    maxLines = 1
+                )
+                Text(
+                    text = subtitle,
+                    fontSize = 11.sp,
+                    color = descColor,
+                    maxLines = 1
                 )
             }
-            Icon(
-                imageVector = if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-                contentDescription = null,
-                tint = accentColor,
-                modifier = Modifier.size(18.dp)
-            )
         }
-
-        AnimatedVisibility(visible = expanded) {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                content()
-            }
-        }
+        Spacer(modifier = Modifier.width(8.dp))
+        Icon(
+            imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+            contentDescription = null,
+            tint = accentColor,
+            modifier = Modifier.size(18.dp)
+        )
     }
 }

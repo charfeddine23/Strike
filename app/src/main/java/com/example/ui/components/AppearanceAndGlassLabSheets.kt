@@ -445,43 +445,13 @@ fun AppearanceSettingsSheet(
                         }
                         Spacer(modifier = Modifier.width(12.dp))
                         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                Text(
-                                    text = stringResource(R.string.custom_glass_toggle_title),
-                                    fontFamily = PlusJakartaSans,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    fontSize = 14.5.sp,
-                                    color = titleColor
-                                )
-                                Box(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .background(
-                                            (if (glassConfig.customGlassEnabled) activeEmerald else descColor)
-                                                .copy(alpha = 0.16f)
-                                        )
-                                        .border(
-                                            0.8.dp,
-                                            (if (glassConfig.customGlassEnabled) activeEmerald else descColor)
-                                                .copy(alpha = 0.55f),
-                                            RoundedCornerShape(8.dp)
-                                        )
-                                        .padding(horizontal = 6.dp, vertical = 2.dp)
-                                ) {
-                                    Text(
-                                        text = stringResource(
-                                            if (glassConfig.customGlassEnabled) R.string.custom_glass_active_badge
-                                            else R.string.custom_glass_off_badge
-                                        ),
-                                        fontSize = 10.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = if (glassConfig.customGlassEnabled) activeEmerald else descColor
-                                    )
-                                }
-                            }
+                            Text(
+                                text = stringResource(R.string.custom_glass_toggle_title),
+                                fontFamily = PlusJakartaSans,
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 14.5.sp,
+                                color = titleColor
+                            )
                             Text(
                                 text = stringResource(R.string.custom_glass_toggle_desc),
                                 fontSize = 11.5.sp,
@@ -754,9 +724,8 @@ fun LiquidGlassLabSheet(
                 .navigationBarsPadding()
                 .widthIn(max = 680.dp)
                 .align(Alignment.TopCenter)
-                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 14.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             // Lab Header + Synced Custom Glass Enable Switch
             Row(
@@ -821,12 +790,12 @@ fun LiquidGlassLabSheet(
                 )
             }
 
-            // Live Interactive AGSL Refraction Stage
+            // Live Interactive AGSL Refraction Stage (pinned at top so slider edits are always visible)
             var stageSizePx by remember { mutableStateOf(IntSize.Zero) }
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(226.dp)
+                    .height(220.dp)
                     .clip(RoundedCornerShape(24.dp))
                     .border(
                         1.2.dp,
@@ -839,7 +808,7 @@ fun LiquidGlassLabSheet(
                     .testTag("lab_refraction_stage")
             ) {
                 val stageWpx = if (stageSizePx.width > 0) stageSizePx.width.toFloat() else with(density) { 360.dp.toPx() }
-                val stageHpx = if (stageSizePx.height > 0) stageSizePx.height.toFloat() else with(density) { 226.dp.toPx() }
+                val stageHpx = if (stageSizePx.height > 0) stageSizePx.height.toFloat() else with(density) { 220.dp.toPx() }
                 val cardWidthDp = 152.dp
                 val cardSpacingDp = 14.dp
                 val cardStridePx = with(density) { (cardWidthDp + cardSpacingDp).toPx() }
@@ -1035,10 +1004,11 @@ fun LiquidGlassLabSheet(
                 }
             }
 
-            // Optics & Shader Controls Bottom Sheet / Panel
-            Column(
+            // Optics & Shader Controls Bottom Sheet / Panel (independently scrollable below pinned preview)
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .weight(1f)
                     .liquidGlassSurface(
                         accentColor = activeCyan,
                         secondaryColor = activeViolet,
@@ -1046,10 +1016,15 @@ fun LiquidGlassLabSheet(
                         configOverride = glassConfig,
                         forceGlass = true
                     )
-                    .padding(16.dp)
-                    .testTag("lab_optics_controls_panel"),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                    .testTag("lab_optics_controls_panel")
             ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState())
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -1204,6 +1179,7 @@ fun LiquidGlassLabSheet(
                     onValueChange = { v -> viewModel.updateLiquidGlassConfig { it.copy(dispersion = v) } },
                     testTag = "lab_slider_dispersion"
                 )
+                }
             }
         }
     }

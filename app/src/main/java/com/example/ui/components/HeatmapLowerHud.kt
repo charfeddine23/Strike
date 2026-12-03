@@ -35,6 +35,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.ui.theme.LocalLiquidGlassConfig
 import com.example.ui.theme.NeonEmerald
 import com.example.ui.theme.PlusJakartaSans
 
@@ -50,6 +51,7 @@ fun ElevatedSwipeUpBeaconPill(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val glassConfig = LocalLiquidGlassConfig.current
     val infiniteTransition = rememberInfiniteTransition(label = "elevated_swipe_up_beacon")
     val waveProgress by infiniteTransition.animateFloat(
         initialValue = 0f,
@@ -79,12 +81,6 @@ fun ElevatedSwipeUpBeaconPill(
         label = "swipe_shimmer_sweep"
     )
 
-    val pillBg = if (isMapDark) {
-        Brush.verticalGradient(listOf(Color(0xE8111E36), Color(0xF2070E1C)))
-    } else {
-        Brush.verticalGradient(listOf(Color(0xF8FFFFFF), Color(0xEEEDF3FC)))
-    }
-
     val borderSweep = Brush.horizontalGradient(
         colorStops = arrayOf(
             0.0f to accentCyan.copy(alpha = 0.28f),
@@ -104,8 +100,16 @@ fun ElevatedSwipeUpBeaconPill(
             .graphicsLayer {
                 translationY = ((floatProgress - 0.5f) * -4.dp.toPx())
             }
-            .clip(RoundedCornerShape(50))
-            .background(pillBg)
+            .liquidGlassSurface(
+                shape = RoundedCornerShape(50),
+                accentColor = accentCyan,
+                secondaryColor = NeonEmerald,
+                isDarkTheme = isMapDark,
+                isButton = true,
+                configOverride = glassConfig,
+                cornerRadiusOverrideDp = 24.dp,
+                forceGlass = true
+            )
             .border(1.25.dp, borderSweep, RoundedCornerShape(50))
             .clickable(onClick = onClick)
             .minimumInteractiveComponentSize()

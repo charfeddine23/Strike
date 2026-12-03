@@ -235,8 +235,15 @@ class NavigationAndRoadmapTabsTest {
             (composeRule.activity.window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE) != 0
         )
 
-        // Open Settings side drawer and disable Non-Screenshot toggle
+        // Open Settings side drawer: accordions are replaced with tap-to-enter setting items
         composeRule.onNodeWithTag("top_bar_settings_btn").performClick()
+        composeRule.waitForIdle()
+        assertEquals(0, composeRule.onAllNodesWithTag("settings_accordion_map").fetchSemanticsNodes().size)
+        assertEquals(0, composeRule.onAllNodesWithTag("settings_accordion_security").fetchSemanticsNodes().size)
+        assertEquals(0, composeRule.onAllNodesWithTag("settings_accordion_preferences").fetchSemanticsNodes().size)
+        assertEquals(0, composeRule.onAllNodesWithTag("settings_accordion_system").fetchSemanticsNodes().size)
+
+        composeRule.onNodeWithTag("settings_nav_security").performScrollTo().performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("screenshot_blocking_switch").performScrollTo().performClick()
         composeRule.waitForIdle()
@@ -256,6 +263,11 @@ class NavigationAndRoadmapTabsTest {
             "Expected FLAG_SECURE re-enabled when switch is turned back on",
             (composeRule.activity.window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE) != 0
         )
+
+        // Back button returns from Security sub-page to main Settings menu
+        composeRule.onNodeWithTag("settings_subpage_back_btn").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("settings_nav_security").assertIsDisplayed()
     }
 
     @Test

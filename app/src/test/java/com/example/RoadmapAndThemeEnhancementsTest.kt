@@ -194,10 +194,14 @@ class RoadmapAndThemeEnhancementsTest {
             composeRule.onAllNodesWithTag("appearance_settings_sheet").fetchSemanticsNodes().isNotEmpty()
         }
 
-        // Enable Custom Liquid Glass Mode across the app
+        // Enable Custom Liquid Glass Mode across the app (no "Glass Active" / "Standard" badge)
+        assertEquals(0, composeRule.onAllNodesWithText("Glass Active", substring = true).fetchSemanticsNodes().size)
+        assertEquals(0, composeRule.onAllNodesWithText("Standard", substring = true).fetchSemanticsNodes().size)
         composeRule.onNodeWithTag("custom_glass_enabled_switch").performScrollTo().performClick()
         composeRule.waitForIdle()
         assertTrue(SecurityPreferences(ctx).liquidGlassConfig.customGlassEnabled)
+        assertEquals(0, composeRule.onAllNodesWithText("Glass Active", substring = true).fetchSemanticsNodes().size)
+        assertEquals(0, composeRule.onAllNodesWithText("مفعّل", substring = true).fetchSemanticsNodes().size)
 
         // Open Liquid Glass Lab (AGSL)
         composeRule.onNodeWithTag("open_liquid_glass_lab_btn").performScrollTo().performClick()
@@ -207,11 +211,13 @@ class RoadmapAndThemeEnhancementsTest {
         }
         composeRule.waitForIdle()
 
-        composeRule.onNodeWithTag("lab_refraction_stage").assertIsDisplayed()
+        val pinnedStageBoundsBefore = composeRule.onNodeWithTag("lab_refraction_stage")
+            .assertIsDisplayed()
+            .getBoundsInRoot()
         composeRule.onNodeWithTag("lab_preview_glass_card").assertIsDisplayed()
         composeRule.onNodeWithTag("lab_optics_controls_panel").assertIsDisplayed()
 
-        // Adjust the 4 new real-time AGSL optical refraction sliders
+        // Adjust the 4 new real-time AGSL optical refraction sliders inside scrollable controls panel
         composeRule.onNodeWithTag("lab_slider_edge_falloff")
             .performScrollTo()
             .performSemanticsAction(SemanticsActions.SetProgress) { it(0.50f) }
@@ -225,6 +231,14 @@ class RoadmapAndThemeEnhancementsTest {
             .performScrollTo()
             .performSemanticsAction(SemanticsActions.SetProgress) { it(0.24f) }
         composeRule.waitForIdle()
+
+        // Preview stage remains pinned in place at top even after scrolling to bottom slider
+        val pinnedStageBoundsAfter = composeRule.onNodeWithTag("lab_refraction_stage")
+            .assertIsDisplayed()
+            .getBoundsInRoot()
+        composeRule.onNodeWithTag("lab_preview_glass_card").assertIsDisplayed()
+        assertEquals(pinnedStageBoundsBefore.top.value, pinnedStageBoundsAfter.top.value, 0.5f)
+        assertEquals(pinnedStageBoundsBefore.bottom.value, pinnedStageBoundsAfter.bottom.value, 0.5f)
 
         val updated = SecurityPreferences(ctx).liquidGlassConfig
         assertEquals(0.50f, updated.edgeFalloff, 0.01f)

@@ -119,6 +119,7 @@ import com.example.ui.components.ElevatedSwipeUpBeaconPill
 import com.example.ui.components.FirstStrikeLocationPickerDialog
 import com.example.ui.components.GlassTypeBadge
 import com.example.ui.components.hasLocationPermission
+import com.example.ui.components.liquidGlassSurface
 import com.example.ui.components.resolveBestLocation
 import com.example.ui.map.FirstStrikeHotspot
 import com.example.ui.map.HeatmapDisplayMode
@@ -130,9 +131,11 @@ import com.example.ui.map.isRobolectricRuntime
 import com.example.ui.theme.DayCyan
 import com.example.ui.theme.DayTextPrimary
 import com.example.ui.theme.LocalAppDarkTheme
+import com.example.ui.theme.LocalLiquidGlassConfig
 import com.example.ui.theme.NeonAmber
 import com.example.ui.theme.NeonCyan
 import com.example.ui.theme.NeonEmerald
+import com.example.ui.theme.NeonViolet
 import com.example.ui.theme.PlusJakartaSans
 import com.example.ui.viewmodel.IndividualViewModel
 import kotlin.math.abs
@@ -783,8 +786,7 @@ fun FirstStrikeHeatmapScreen(
     }
 
     val isMapDark = mapVisualTheme == MapVisualTheme.OBSIDIAN_DARK
-    val glassBg = if (isMapDark) Color(0xE80A1120) else Color(0xEBFFFFFF)
-    val glassBorder = if (isMapDark) Color(0x4538BDF8) else Color(0x660284C7)
+    val glassConfig = LocalLiquidGlassConfig.current
     val accentCyan = if (isMapDark || isAppDarkTheme) NeonCyan else DayCyan
     val textPrimary = if (isMapDark) Color(0xFFF8FAFC) else DayTextPrimary
     val textSecondary = if (isMapDark) Color(0xFF94A3B8) else Color(0xFF475569)
@@ -973,17 +975,17 @@ fun FirstStrikeHeatmapScreen(
             }
         }
 
-        // 2. Floating Top Overlay Buttons (Search Individuals on Left, Filter Strip in Center, Layers/View Mode on Right)
+        // 2. Floating Top Overlay Buttons (Search Individuals on Left, Filter Strip in Center)
         Row(
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .fillMaxWidth()
                 .windowInsetsPadding(WindowInsets.statusBars)
-                .padding(horizontal = 14.dp, vertical = 12.dp),
+                .padding(top = 12.dp, start = 14.dp, end = 72.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            // Left: Floating People Search & Pin Button
+            // Left: Floating People Search & Pin Button (AGSL Liquid Glass)
             IconButton(
                 onClick = {
                     showPeopleSearchMenu = !showPeopleSearchMenu
@@ -992,12 +994,20 @@ fun FirstStrikeHeatmapScreen(
                 modifier = Modifier
                     .minimumInteractiveComponentSize()
                     .size(48.dp)
-                    .clip(CircleShape)
-                    .background(glassBg)
-                    .border(
-                        width = if (showPeopleSearchMenu) 1.4.dp else 1.dp,
-                        color = if (showPeopleSearchMenu) accentCyan else glassBorder,
-                        shape = CircleShape
+                    .liquidGlassSurface(
+                        shape = CircleShape,
+                        accentColor = accentCyan,
+                        secondaryColor = NeonViolet,
+                        isDarkTheme = isMapDark,
+                        isButton = true,
+                        configOverride = glassConfig,
+                        cornerRadiusOverrideDp = 24.dp,
+                        forceGlass = true
+                    )
+                    .then(
+                        if (showPeopleSearchMenu) {
+                            Modifier.border(1.4.dp, accentCyan, CircleShape)
+                        } else Modifier
                     )
                     .testTag("heatmap_search_btn")
             ) {
@@ -1017,7 +1027,6 @@ fun FirstStrikeHeatmapScreen(
             LazyRow(
                 modifier = Modifier
                     .weight(1f)
-                    .padding(horizontal = 8.dp)
                     .testTag("heatmap_filter_strip"),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically
@@ -1032,8 +1041,7 @@ fun FirstStrikeHeatmapScreen(
                         },
                         selected = allSelected,
                         accent = accentCyan,
-                        glassBg = glassBg,
-                        glassBorder = glassBorder,
+                        isDark = isMapDark,
                         textPrimary = textPrimary,
                         onClick = {
                             selectedStrikeKindFilter = HeatmapStrikeKindFilter.ALL
@@ -1051,8 +1059,7 @@ fun FirstStrikeHeatmapScreen(
                         },
                         selected = selectedStrikeKindFilter == HeatmapStrikeKindFilter.FIRST_ONLY,
                         accent = NeonAmber,
-                        glassBg = glassBg,
-                        glassBorder = glassBorder,
+                        isDark = isMapDark,
                         textPrimary = textPrimary,
                         onClick = {
                             selectedStrikeKindFilter = if (selectedStrikeKindFilter == HeatmapStrikeKindFilter.FIRST_ONLY) {
@@ -1073,8 +1080,7 @@ fun FirstStrikeHeatmapScreen(
                         },
                         selected = selectedStrikeKindFilter == HeatmapStrikeKindFilter.ROUTINE_ONLY,
                         accent = Color(0xFFEF4444),
-                        glassBg = glassBg,
-                        glassBorder = glassBorder,
+                        isDark = isMapDark,
                         textPrimary = textPrimary,
                         onClick = {
                             selectedStrikeKindFilter = if (selectedStrikeKindFilter == HeatmapStrikeKindFilter.ROUTINE_ONLY) {
@@ -1091,8 +1097,7 @@ fun FirstStrikeHeatmapScreen(
                         label = typeCode,
                         selected = selectedTypeFilter == typeCode,
                         accent = NeonEmerald,
-                        glassBg = glassBg,
-                        glassBorder = glassBorder,
+                        isDark = isMapDark,
                         textPrimary = textPrimary,
                         onClick = {
                             selectedTypeFilter = if (selectedTypeFilter == typeCode) "ALL" else typeCode
@@ -1100,36 +1105,6 @@ fun FirstStrikeHeatmapScreen(
                         testTag = "heatmap_filter_type_$typeCode"
                     )
                 }
-            }
-
-            // Right: Floating Layers / Map Mode Switcher Trigger
-            IconButton(
-                onClick = {
-                    showLayersMenu = !showLayersMenu
-                    if (showLayersMenu) showPeopleSearchMenu = false
-                },
-                modifier = Modifier
-                    .minimumInteractiveComponentSize()
-                    .size(48.dp)
-                    .clip(CircleShape)
-                    .background(glassBg)
-                    .border(
-                        width = if (showLayersMenu) 1.4.dp else 1.dp,
-                        color = if (showLayersMenu) accentCyan else glassBorder,
-                        shape = CircleShape
-                    )
-                    .testTag("heatmap_layers_btn")
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Layers,
-                    contentDescription = when {
-                        isAr -> "طبقات الخريطة"
-                        isFr -> "Couches de carte"
-                        else -> "Map Layers"
-                    },
-                    tint = accentCyan,
-                    modifier = Modifier.size(22.dp)
-                )
             }
         }
 
@@ -1147,9 +1122,15 @@ fun FirstStrikeHeatmapScreen(
                 modifier = Modifier
                     .widthIn(max = 316.dp)
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(22.dp))
-                    .background(glassBg)
-                    .border(1.1.dp, glassBorder, RoundedCornerShape(22.dp))
+                    .liquidGlassSurface(
+                        accentColor = accentCyan,
+                        secondaryColor = NeonViolet,
+                        isDarkTheme = isMapDark,
+                        isButton = false,
+                        configOverride = glassConfig,
+                        cornerRadiusOverrideDp = 22.dp,
+                        forceGlass = true
+                    )
                     .padding(12.dp)
                     .testTag("heatmap_all_strikes_panel"),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -1186,7 +1167,18 @@ fun FirstStrikeHeatmapScreen(
                     }
                     IconButton(
                         onClick = { showPeopleSearchMenu = false },
-                        modifier = Modifier.size(48.dp)
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .size(36.dp)
+                            .liquidGlassSurface(
+                                shape = CircleShape,
+                                accentColor = accentCyan,
+                                isDarkTheme = isMapDark,
+                                isButton = true,
+                                configOverride = glassConfig,
+                                cornerRadiusOverrideDp = 18.dp,
+                                forceGlass = true
+                            )
                     ) {
                         Icon(
                             imageVector = Icons.Default.Close,
@@ -1201,12 +1193,13 @@ fun FirstStrikeHeatmapScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(if (isMapDark) Color(0x281E293B) else Color(0xFFF1F5F9))
-                            .border(
-                                0.8.dp,
-                                if (isMapDark) Color(0x3338BDF8) else Color(0xFFCBD5E1),
-                                RoundedCornerShape(14.dp)
+                            .liquidGlassSurface(
+                                accentColor = accentCyan,
+                                isDarkTheme = isMapDark,
+                                isButton = false,
+                                configOverride = glassConfig,
+                                cornerRadiusOverrideDp = 14.dp,
+                                forceGlass = true
                             )
                             .padding(horizontal = 10.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -1293,12 +1286,6 @@ fun FirstStrikeHeatmapScreen(
                             val isFocused = focusedStrikePerson?.id == person.id ||
                                 (focusedStrikePoint != null && focusedStrikePoint.individualId == person.id)
                             val rowAccent = if (hasPinnedLocation) NeonAmber else accentCyan
-                            val itemBg = when {
-                                isFocused -> accentCyan.copy(alpha = if (isMapDark) 0.18f else 0.14f)
-                                isMapDark -> Color(0xFF131F36)
-                                else -> Color(0xFFF1F5F9)
-                            }
-                            val itemBorder = if (isFocused) accentCyan else rowAccent.copy(alpha = 0.34f)
                             val placeLabel = when {
                                 person.firstStrikePlaceName.isNotBlank() -> person.firstStrikePlaceName
                                 primaryPt?.placeName?.isNotBlank() == true -> primaryPt.placeName
@@ -1311,9 +1298,20 @@ fun FirstStrikeHeatmapScreen(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(14.dp))
-                                    .background(itemBg)
-                                    .border(1.dp, itemBorder, RoundedCornerShape(14.dp))
+                                    .liquidGlassSurface(
+                                        accentColor = if (isFocused) accentCyan else rowAccent,
+                                        secondaryColor = NeonViolet,
+                                        isDarkTheme = isMapDark,
+                                        isButton = true,
+                                        configOverride = glassConfig,
+                                        cornerRadiusOverrideDp = 14.dp,
+                                        forceGlass = true
+                                    )
+                                    .then(
+                                        if (isFocused) {
+                                            Modifier.border(1.2.dp, accentCyan, RoundedCornerShape(14.dp))
+                                        } else Modifier
+                                    )
                                     .clickable {
                                         if (hasPinnedLocation && targetLat != null && targetLng != null) {
                                             activeController.hasAutoFramed = true
@@ -1334,7 +1332,7 @@ fun FirstStrikeHeatmapScreen(
                                         }
                                     }
                                     .minimumInteractiveComponentSize()
-                                    .padding(start = 10.dp, end = 4.dp, top = 6.dp, bottom = 6.dp)
+                                    .padding(start = 10.dp, end = 6.dp, top = 6.dp, bottom = 6.dp)
                                     .testTag("heatmap_strike_list_item_${person.id}"),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween
@@ -1394,7 +1392,7 @@ fun FirstStrikeHeatmapScreen(
                                     }
                                 }
 
-                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                     if (hasPinnedLocation) {
                                         Icon(
                                             imageVector = Icons.Default.NearMe,
@@ -1410,7 +1408,17 @@ fun FirstStrikeHeatmapScreen(
                                     IconButton(
                                         onClick = { personForLocationPicker = person },
                                         modifier = Modifier
-                                            .size(48.dp)
+                                            .minimumInteractiveComponentSize()
+                                            .size(38.dp)
+                                            .liquidGlassSurface(
+                                                shape = CircleShape,
+                                                accentColor = if (hasPinnedLocation) accentCyan else NeonAmber,
+                                                isDarkTheme = isMapDark,
+                                                isButton = true,
+                                                configOverride = glassConfig,
+                                                cornerRadiusOverrideDp = 19.dp,
+                                                forceGlass = true
+                                            )
                                             .testTag("heatmap_assign_location_btn_${person.id}")
                                     ) {
                                         Icon(
@@ -1432,12 +1440,12 @@ fun FirstStrikeHeatmapScreen(
             }
         }
 
-        // 3. Top-Right Floating Stack: Know My Location Button directly below Layers/View Mode Button + Popover
+        // 3. Top-Right Floating Stack: Know My Location Button, Map Style & Layers Button below it, and Popover
         Column(
             modifier = Modifier
                 .align(Alignment.TopEnd)
                 .windowInsetsPadding(WindowInsets.statusBars)
-                .padding(top = 74.dp, end = 14.dp)
+                .padding(top = 12.dp, end = 14.dp)
                 .animateContentSize(animationSpec = spring(stiffness = Spring.StiffnessMediumLow)),
             horizontalAlignment = Alignment.End,
             verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -1447,9 +1455,16 @@ fun FirstStrikeHeatmapScreen(
                 modifier = Modifier
                     .minimumInteractiveComponentSize()
                     .size(48.dp)
-                    .clip(CircleShape)
-                    .background(glassBg)
-                    .border(1.dp, glassBorder, CircleShape)
+                    .liquidGlassSurface(
+                        shape = CircleShape,
+                        accentColor = accentCyan,
+                        secondaryColor = NeonEmerald,
+                        isDarkTheme = isMapDark,
+                        isButton = true,
+                        configOverride = glassConfig,
+                        cornerRadiusOverrideDp = 24.dp,
+                        forceGlass = true
+                    )
                     .testTag("heatmap_know_location_btn")
             ) {
                 Icon(
@@ -1464,6 +1479,44 @@ fun FirstStrikeHeatmapScreen(
                 )
             }
 
+            // Map Style & Layers Button positioned directly below Know My Location (AGSL Liquid Glass)
+            IconButton(
+                onClick = {
+                    showLayersMenu = !showLayersMenu
+                    if (showLayersMenu) showPeopleSearchMenu = false
+                },
+                modifier = Modifier
+                    .minimumInteractiveComponentSize()
+                    .size(48.dp)
+                    .liquidGlassSurface(
+                        shape = CircleShape,
+                        accentColor = if (showLayersMenu) accentCyan else NeonAmber,
+                        secondaryColor = NeonViolet,
+                        isDarkTheme = isMapDark,
+                        isButton = true,
+                        configOverride = glassConfig,
+                        cornerRadiusOverrideDp = 24.dp,
+                        forceGlass = true
+                    )
+                    .then(
+                        if (showLayersMenu) {
+                            Modifier.border(1.4.dp, accentCyan, CircleShape)
+                        } else Modifier
+                    )
+                    .testTag("heatmap_layers_btn")
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Layers,
+                    contentDescription = when {
+                        isAr -> "طبقات ومظهر الخريطة"
+                        isFr -> "Style & Couches"
+                        else -> "Map Style & Layers"
+                    },
+                    tint = accentCyan,
+                    modifier = Modifier.size(22.dp)
+                )
+            }
+
             AnimatedVisibility(
                 visible = showLayersMenu,
                 enter = fadeIn(tween(180)) + expandVertically(expandFrom = Alignment.Top) + scaleIn(initialScale = 0.94f),
@@ -1473,9 +1526,15 @@ fun FirstStrikeHeatmapScreen(
                     modifier = Modifier
                         .widthIn(max = 260.dp)
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(22.dp))
-                        .background(glassBg)
-                        .border(1.1.dp, glassBorder, RoundedCornerShape(22.dp))
+                        .liquidGlassSurface(
+                            accentColor = accentCyan,
+                            secondaryColor = NeonViolet,
+                            isDarkTheme = isMapDark,
+                            isButton = false,
+                            configOverride = glassConfig,
+                            cornerRadiusOverrideDp = 22.dp,
+                            forceGlass = true
+                        )
                         .padding(14.dp)
                         .testTag("heatmap_layers_panel"),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -1498,7 +1557,18 @@ fun FirstStrikeHeatmapScreen(
                         )
                         IconButton(
                             onClick = { showLayersMenu = false },
-                            modifier = Modifier.size(30.dp)
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .size(34.dp)
+                                .liquidGlassSurface(
+                                    shape = CircleShape,
+                                    accentColor = accentCyan,
+                                    isDarkTheme = isMapDark,
+                                    isButton = true,
+                                    configOverride = glassConfig,
+                                    cornerRadiusOverrideDp = 17.dp,
+                                    forceGlass = true
+                                )
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Close,
@@ -1548,8 +1618,14 @@ fun FirstStrikeHeatmapScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(if (isMapDark) Color(0x1E1E293B) else Color(0xFFF1F5F9))
+                            .liquidGlassSurface(
+                                accentColor = accentCyan,
+                                isDarkTheme = isMapDark,
+                                isButton = false,
+                                configOverride = glassConfig,
+                                cornerRadiusOverrideDp = 14.dp,
+                                forceGlass = true
+                            )
                             .padding(horizontal = 12.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
@@ -1639,8 +1715,15 @@ fun FirstStrikeHeatmapScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(if (isMapDark) Color(0x1E1E293B) else Color(0xFFF1F5F9))
+                            .liquidGlassSurface(
+                                accentColor = NeonAmber,
+                                secondaryColor = NeonEmerald,
+                                isDarkTheme = isMapDark,
+                                isButton = false,
+                                configOverride = glassConfig,
+                                cornerRadiusOverrideDp = 12.dp,
+                                forceGlass = true
+                            )
                             .padding(horizontal = 10.dp, vertical = 7.dp)
                             .testTag("heatmap_halo_legend"),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -2090,27 +2173,20 @@ private fun HotspotCircularStrikerPopup(
                 }
             }
 
-            // Compact Circular Liquid-Glass Window covering the hotspot
+            // Compact Circular AGSL Liquid-Glass Window covering the hotspot
+            val glassConfig = LocalLiquidGlassConfig.current
             Box(
                 modifier = Modifier
                     .size(circleDiameterDp)
-                    .clip(CircleShape)
-                    .background(
-                        brush = Brush.radialGradient(
-                            colors = if (isDark) {
-                                listOf(
-                                    Color(0xF5152440),
-                                    Color(0xF70D172B),
-                                    Color(0xFA060B16)
-                                )
-                            } else {
-                                listOf(
-                                    Color(0xFFFFFFFF),
-                                    Color(0xFAF3F8FF),
-                                    Color(0xF5E2EEFC)
-                                )
-                            }
-                        )
+                    .liquidGlassSurface(
+                        shape = CircleShape,
+                        accentColor = primaryAccent,
+                        secondaryColor = secondaryAccent,
+                        isDarkTheme = isDark,
+                        isButton = true,
+                        configOverride = glassConfig,
+                        cornerRadiusOverrideDp = 76.dp,
+                        forceGlass = true
                     )
                     .border(
                         width = 1.8.dp,
@@ -2247,24 +2323,33 @@ private fun LayerChipButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val bg = when {
-        selected -> accent.copy(alpha = if (isDark) 0.24f else 0.18f)
-        isDark -> Color(0x1E1E293B)
-        else -> Color(0xFFF1F5F9)
-    }
-    val border = if (selected) accent else if (isDark) Color(0x33FFFFFF) else Color(0xFFCBD5E1)
+    val glassConfig = LocalLiquidGlassConfig.current
     val textColor = when {
         selected -> accent
         isDark -> Color(0xFFE2E8F0)
-        else -> Color(0xFF334155)
+        else -> Color(0xFF1E293B)
     }
 
     Box(
         modifier = modifier
             .height(36.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .background(bg)
-            .border(1.dp, border, RoundedCornerShape(12.dp))
+            .liquidGlassSurface(
+                shape = RoundedCornerShape(12.dp),
+                accentColor = accent,
+                secondaryColor = if (selected) accent else NeonViolet,
+                isDarkTheme = isDark,
+                isButton = true,
+                configOverride = glassConfig,
+                cornerRadiusOverrideDp = 12.dp,
+                forceGlass = true
+            )
+            .then(
+                if (selected) {
+                    Modifier
+                        .background(accent.copy(alpha = if (isDark) 0.18f else 0.12f))
+                        .border(1.2.dp, accent, RoundedCornerShape(12.dp))
+                } else Modifier
+            )
             .clickable(onClick = onClick)
             .padding(horizontal = 8.dp),
         contentAlignment = Alignment.Center
@@ -2285,20 +2370,34 @@ private fun HeatmapFilterPill(
     label: String,
     selected: Boolean,
     accent: Color,
-    glassBg: Color,
-    glassBorder: Color,
+    isDark: Boolean,
     textPrimary: Color,
     onClick: () -> Unit,
     testTag: String
 ) {
+    val glassConfig = LocalLiquidGlassConfig.current
     Box(
         modifier = Modifier
             .height(34.dp)
-            .clip(CircleShape)
-            .background(if (selected) accent.copy(alpha = 0.28f) else glassBg)
-            .border(1.dp, if (selected) accent else glassBorder, CircleShape)
+            .liquidGlassSurface(
+                shape = CircleShape,
+                accentColor = if (selected) accent else (if (isDark) NeonCyan else DayCyan),
+                secondaryColor = if (selected) accent else NeonViolet,
+                isDarkTheme = isDark,
+                isButton = true,
+                configOverride = glassConfig,
+                cornerRadiusOverrideDp = 17.dp,
+                forceGlass = true
+            )
+            .then(
+                if (selected) {
+                    Modifier
+                        .background(accent.copy(alpha = if (isDark) 0.18f else 0.12f))
+                        .border(1.2.dp, accent, CircleShape)
+                } else Modifier
+            )
             .clickable(onClick = onClick)
-            .padding(horizontal = 10.dp)
+            .padding(horizontal = 11.dp)
             .testTag(testTag),
         contentAlignment = Alignment.Center
     ) {
