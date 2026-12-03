@@ -153,24 +153,35 @@ fun LuxuryGlassConfirmDialog(
                     ambientColor = resolvedAccent.copy(alpha = 0.28f),
                     spotColor = resolvedAccent.copy(alpha = 0.24f)
                 )
-                .clip(RoundedCornerShape(24.dp))
-                .background(panelBg)
-                .drawBehind {
-                    drawCircle(
-                        brush = Brush.radialGradient(
-                            colors = listOf(
-                                resolvedAccent.copy(alpha = if (isDarkTheme) 0.16f else 0.09f),
-                                Color.Transparent
-                            ),
-                            center = Offset(size.width * 0.2f, 0f),
-                            radius = size.width * 0.85f
+                .then(
+                    if (com.example.ui.theme.LocalLiquidGlassConfig.current.customGlassEnabled) {
+                        Modifier.liquidGlassSurface(
+                            accentColor = resolvedAccent,
+                            secondaryColor = secondaryAccent,
+                            isDarkTheme = isDarkTheme
                         )
-                    )
-                }
-                .border(
-                    width = 1.2.dp,
-                    brush = Brush.linearGradient(listOf(resolvedAccent.copy(alpha = 0.8f), secondaryAccent.copy(alpha = 0.45f))),
-                    shape = RoundedCornerShape(24.dp)
+                    } else {
+                        Modifier
+                            .clip(RoundedCornerShape(24.dp))
+                            .background(panelBg)
+                            .drawBehind {
+                                drawCircle(
+                                    brush = Brush.radialGradient(
+                                        colors = listOf(
+                                            resolvedAccent.copy(alpha = if (isDarkTheme) 0.16f else 0.09f),
+                                            Color.Transparent
+                                        ),
+                                        center = Offset(size.width * 0.2f, 0f),
+                                        radius = size.width * 0.85f
+                                    )
+                                )
+                            }
+                            .border(
+                                width = 1.2.dp,
+                                brush = Brush.linearGradient(listOf(resolvedAccent.copy(alpha = 0.8f), secondaryAccent.copy(alpha = 0.45f))),
+                                shape = RoundedCornerShape(24.dp)
+                            )
+                    }
                 )
                 .padding(20.dp)
                 .testTag(dialogTestTag)
@@ -236,7 +247,7 @@ fun LuxuryGlassConfirmDialog(
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     if (!cancelLabel.isNullOrBlank()) {
-                        OutlinedButton(
+                        GlassOutlinedButton(
                             onClick = onDismiss,
                             shape = RoundedCornerShape(14.dp),
                             border = BorderStroke(1.dp, resolvedAccent.copy(alpha = 0.45f)),
@@ -255,7 +266,7 @@ fun LuxuryGlassConfirmDialog(
                     }
 
                     if (!secondaryActionLabel.isNullOrBlank() && onSecondaryAction != null) {
-                        OutlinedButton(
+                        GlassOutlinedButton(
                             onClick = onSecondaryAction,
                             shape = RoundedCornerShape(14.dp),
                             border = BorderStroke(1.dp, destructiveAccent.copy(alpha = 0.55f)),
@@ -274,7 +285,7 @@ fun LuxuryGlassConfirmDialog(
                         }
                     }
 
-                    Button(
+                    GlassButton(
                         onClick = onConfirm,
                         shape = RoundedCornerShape(14.dp),
                         colors = ButtonDefaults.buttonColors(
@@ -379,12 +390,23 @@ fun QuickDimensionsEditSheet(
                     onClick = {}
                 )
                 .shadow(24.dp, RoundedCornerShape(24.dp))
-                .clip(RoundedCornerShape(24.dp))
-                .background(panelBg)
-                .border(
-                    1.2.dp,
-                    Brush.linearGradient(listOf(accentEmerald, accentCyan)),
-                    RoundedCornerShape(24.dp)
+                .then(
+                    if (com.example.ui.theme.LocalLiquidGlassConfig.current.customGlassEnabled) {
+                        Modifier.liquidGlassSurface(
+                            accentColor = accentEmerald,
+                            secondaryColor = accentCyan,
+                            isDarkTheme = isDarkTheme
+                        )
+                    } else {
+                        Modifier
+                            .clip(RoundedCornerShape(24.dp))
+                            .background(panelBg)
+                            .border(
+                                1.2.dp,
+                                Brush.linearGradient(listOf(accentEmerald, accentCyan)),
+                                RoundedCornerShape(24.dp)
+                            )
+                    }
                 )
                 .padding(18.dp)
                 .testTag("quick_dimensions_sheet")
@@ -545,7 +567,7 @@ fun QuickDimensionsEditSheet(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    OutlinedButton(
+                    GlassOutlinedButton(
                         onClick = onDismiss,
                         shape = RoundedCornerShape(14.dp),
                         modifier = Modifier
@@ -554,7 +576,7 @@ fun QuickDimensionsEditSheet(
                     ) {
                         Text(stringResource(R.string.cancel), fontWeight = FontWeight.SemiBold)
                     }
-                    Button(
+                    GlassButton(
                         onClick = {
                             val l = IndividualViewModel.parseLocalizedDouble(lengthText)
                             val w = IndividualViewModel.parseLocalizedDouble(widthText)
@@ -695,12 +717,23 @@ fun QuickPhoneEditSheet(
                     onClick = {}
                 )
                 .shadow(24.dp, RoundedCornerShape(24.dp))
-                .clip(RoundedCornerShape(24.dp))
-                .background(panelBg)
-                .border(
-                    1.2.dp,
-                    Brush.linearGradient(listOf(accentCyan, accentEmerald)),
-                    RoundedCornerShape(24.dp)
+                .then(
+                    if (com.example.ui.theme.LocalLiquidGlassConfig.current.customGlassEnabled) {
+                        Modifier.liquidGlassSurface(
+                            accentColor = accentCyan,
+                            secondaryColor = accentEmerald,
+                            isDarkTheme = isDarkTheme
+                        )
+                    } else {
+                        Modifier
+                            .clip(RoundedCornerShape(24.dp))
+                            .background(panelBg)
+                            .border(
+                                1.2.dp,
+                                Brush.linearGradient(listOf(accentCyan, accentEmerald)),
+                                RoundedCornerShape(24.dp)
+                            )
+                    }
                 )
                 .padding(18.dp)
                 .testTag("quick_phone_sheet")
@@ -772,7 +805,7 @@ fun QuickPhoneEditSheet(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        OutlinedButton(
+                        GlassOutlinedButton(
                             onClick = {
                                 HapticHelper.triggerActionHaptic(context, isHapticEnabled)
                                 clipboard.setText(AnnotatedString(phoneText.trim()))
@@ -794,7 +827,7 @@ fun QuickPhoneEditSheet(
                                 fontWeight = FontWeight.Bold
                             )
                         }
-                        OutlinedButton(
+                        GlassOutlinedButton(
                             onClick = {
                                 HapticHelper.triggerActionHaptic(context, isHapticEnabled)
                                 val dialIntent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:${Uri.encode(phoneText.trim())}"))
@@ -837,7 +870,7 @@ fun QuickPhoneEditSheet(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    OutlinedButton(
+                    GlassOutlinedButton(
                         onClick = onDismiss,
                         shape = RoundedCornerShape(14.dp),
                         modifier = Modifier
@@ -846,7 +879,7 @@ fun QuickPhoneEditSheet(
                     ) {
                         Text(stringResource(R.string.cancel), fontWeight = FontWeight.SemiBold)
                     }
-                    Button(
+                    GlassButton(
                         onClick = {
                             HapticHelper.triggerActionHaptic(context, isHapticEnabled)
                             onSave(phoneText)

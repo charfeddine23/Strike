@@ -29,10 +29,8 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Timer
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
@@ -62,6 +60,9 @@ import com.example.data.roadmap.TaskPeriod
 import com.example.data.roadmap.TaskPools
 import com.example.data.roadmap.TaskStatus
 import com.example.ui.components.ElectricMint
+import com.example.ui.components.GlassButton
+import com.example.ui.components.GlassOutlinedButton
+import com.example.ui.components.liquidGlassSurface
 import com.example.ui.theme.DayCyan
 import com.example.ui.theme.DayEmerald
 import com.example.ui.theme.DayGlassSurface
@@ -72,6 +73,7 @@ import com.example.ui.theme.DayTextPrimary
 import com.example.ui.theme.DayTextSecondary
 import com.example.ui.theme.DayTextTertiary
 import com.example.ui.theme.LocalAppDarkTheme
+import com.example.ui.theme.LocalLiquidGlassConfig
 import com.example.ui.theme.NeonAmber
 import com.example.ui.theme.NeonCyan
 import com.example.ui.theme.NeonEmerald
@@ -426,32 +428,44 @@ fun TaskItemCard(
         else -> Brush.linearGradient(listOf(Color(0x550284C7), Color(0x33CBD5E1)))
     }
 
+    val useCustomGlassCard = LocalLiquidGlassConfig.current.customGlassEnabled
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .clip(cardShape)
-            .background(cardBg)
-            .drawBehind {
-                if (isReady || isDarkTheme) {
-                    drawCircle(
-                        brush = Brush.radialGradient(
-                            colors = listOf(
-                                stateAccent.copy(alpha = if (isReady) 0.14f else 0.07f),
-                                Color.Transparent
-                            ),
-                            center = Offset(size.width * 0.88f, 0f),
-                            radius = size.width * 0.65f
-                        )
+            .then(
+                if (useCustomGlassCard) {
+                    Modifier.liquidGlassSurface(
+                        accentColor = stateAccent,
+                        isDarkTheme = isDarkTheme,
+                        cornerRadiusOverrideDp = 22.dp
                     )
+                } else {
+                    Modifier
+                        .clip(cardShape)
+                        .background(cardBg)
+                        .drawBehind {
+                            if (isReady || isDarkTheme) {
+                                drawCircle(
+                                    brush = Brush.radialGradient(
+                                        colors = listOf(
+                                            stateAccent.copy(alpha = if (isReady) 0.14f else 0.07f),
+                                            Color.Transparent
+                                        ),
+                                        center = Offset(size.width * 0.88f, 0f),
+                                        radius = size.width * 0.65f
+                                    )
+                                )
+                            }
+                            drawLine(
+                                color = if (isDarkTheme) Color(0x28FFFFFF) else Color(0xCCFFFFFF),
+                                start = Offset(24.dp.toPx(), 1.dp.toPx()),
+                                end = Offset(size.width - 24.dp.toPx(), 1.dp.toPx()),
+                                strokeWidth = 1.dp.toPx()
+                            )
+                        }
+                        .border(width = if (isReady) 1.4.dp else 1.dp, brush = cardBorder, shape = cardShape)
                 }
-                drawLine(
-                    color = if (isDarkTheme) Color(0x28FFFFFF) else Color(0xCCFFFFFF),
-                    start = Offset(24.dp.toPx(), 1.dp.toPx()),
-                    end = Offset(size.width - 24.dp.toPx(), 1.dp.toPx()),
-                    strokeWidth = 1.dp.toPx()
-                )
-            }
-            .border(width = if (isReady) 1.4.dp else 1.dp, brush = cardBorder, shape = cardShape)
+            )
             .testTag("task_card_${task.id}")
     ) {
         Column(
@@ -695,7 +709,7 @@ fun TaskItemCard(
             // 4. Contextual Footer (shown only when actionable or locked/completed)
             when {
                 isReady -> {
-                    Button(
+                    GlassButton(
                         onClick = onClaimReward,
                         colors = ButtonDefaults.buttonColors(
                             containerColor = mintAccent,
@@ -835,7 +849,7 @@ fun TaskItemCard(
                         horizontalArrangement = Arrangement.End,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        OutlinedButton(
+                        GlassOutlinedButton(
                             onClick = onSkipWithKey,
                             enabled = hasKeyAvailable,
                             shape = RoundedCornerShape(11.dp),

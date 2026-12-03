@@ -345,7 +345,7 @@ internal fun HistoricalStrikeEntryCard(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    OutlinedButton(
+                    GlassOutlinedButton(
                         onClick = onCancelEdit,
                         shape = RoundedCornerShape(10.dp),
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
@@ -361,7 +361,7 @@ internal fun HistoricalStrikeEntryCard(
                         )
                     }
 
-                    Button(
+                    GlassButton(
                         onClick = onApplyEdit,
                         shape = RoundedCornerShape(10.dp),
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
@@ -874,7 +874,7 @@ internal fun ScoreCategorySelectorPopup(
                 }
 
                 // 4. Primary Done CTA
-                Button(
+                GlassButton(
                     onClick = onDismiss,
                     shape = RoundedCornerShape(16.dp),
                     colors = ButtonDefaults.buttonColors(

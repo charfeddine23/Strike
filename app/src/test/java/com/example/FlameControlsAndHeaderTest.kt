@@ -220,6 +220,10 @@ class FlameControlsAndHeaderTest {
         composeRule.onNodeWithTag("btn_girl").performTouchInput { longClick() }
         composeRule.waitForIdle()
         assertEquals(0, composeRule.onAllNodesWithTag("adjustment_apply_btn").fetchSemanticsNodes().size)
+        if (composeRule.onAllNodesWithTag("girl_cancel_btn").fetchSemanticsNodes().isNotEmpty()) {
+            composeRule.onNodeWithTag("girl_cancel_btn").performClick()
+            composeRule.waitForIdle()
+        }
 
         // Dock Tune Girl button still opens Girl Cooldown adjustment dialog
         composeRule.onNodeWithTag("flame_lazy_column").performScrollToNode(hasTestTag("flame_dock_girl_tune_btn"))

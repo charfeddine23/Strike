@@ -59,12 +59,14 @@ import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.core.content.ContextCompat
+import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.PhoneInTalk
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.filled.Vibration
 import androidx.compose.material.icons.filled.Whatshot
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import com.example.BuildConfig
 import com.example.data.update.AppUpdateManager
 import com.example.data.update.AppUpdateState
@@ -124,6 +126,7 @@ import com.example.ui.theme.DayOrange
 import com.example.ui.theme.DayPurple
 import com.example.ui.theme.DayRose
 import com.example.ui.theme.LocalAppDarkTheme
+import com.example.ui.theme.LocalLiquidGlassConfig
 import com.example.ui.theme.NeonAmber
 import com.example.ui.theme.NeonCyan
 import com.example.ui.theme.NeonEmerald
@@ -143,7 +146,8 @@ fun SettingsSideDrawer(
     viewModel: IndividualViewModel,
     onDismiss: () -> Unit,
     onLockAppNow: () -> Unit,
-    onOpenHeatmap: (() -> Unit)? = null
+    onOpenHeatmap: (() -> Unit)? = null,
+    onOpenAppearance: () -> Unit = {}
 ) {
     val appLayoutDirection = LocalLayoutDirection.current
 
@@ -226,14 +230,30 @@ fun SettingsSideDrawer(
 
                     // Wrap in LTR for rounded corners strictly on physical left face of drawer
                     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                        val glassConfig = LocalLiquidGlassConfig.current
+                        val backdropCapture = LocalAppBackdropCapture.current
                         Box(
                             modifier = Modifier
                                 .fillMaxHeight()
                                 .fillMaxWidth(0.82f)
                                 .widthIn(min = 270.dp, max = 350.dp)
-                                .clip(panelShape)
-                                .background(panelBrush)
-                                .border(1.4.dp, panelBorderBrush, panelShape)
+                                .then(
+                                    if (glassConfig.customGlassEnabled) {
+                                        Modifier.liquidGlassBackdropRefraction(
+                                            backdropLayer = backdropCapture?.layer,
+                                            backdropCoordsProvider = backdropCapture?.getRootCoordinates,
+                                            cornerRadiusDp = 28.dp,
+                                            config = glassConfig,
+                                            accentColor = if (isDarkTheme) NeonCyan else DayCyan,
+                                            isDarkTheme = isDarkTheme
+                                        )
+                                    } else {
+                                        Modifier
+                                            .clip(panelShape)
+                                            .background(panelBrush)
+                                            .border(1.4.dp, panelBorderBrush, panelShape)
+                                    }
+                                )
                                 .clickable(
                                     interactionSource = remember { MutableInteractionSource() },
                                     indication = null,
@@ -262,6 +282,7 @@ fun SettingsSideDrawer(
                                     onDismiss = onDismiss,
                                     onLockAppNow = onLockAppNow,
                                     onOpenHeatmap = onOpenHeatmap,
+                                    onOpenAppearance = onOpenAppearance,
                                     modifier = Modifier
                                         .fillMaxSize()
                                         .statusBarsPadding()
@@ -283,6 +304,7 @@ private fun SettingsPanelBody(
     onDismiss: () -> Unit,
     onLockAppNow: () -> Unit,
     onOpenHeatmap: (() -> Unit)? = null,
+    onOpenAppearance: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -294,6 +316,7 @@ private fun SettingsPanelBody(
     val isAutoUpdateEnabled by viewModel.isAutoUpdateEnabled
     val currentLang by viewModel.currentLanguage.collectAsStateWithLifecycle()
     val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
+    val glassConfig by viewModel.liquidGlassConfig.collectAsStateWithLifecycle()
     val appUpdateState by viewModel.appUpdateState.collectAsStateWithLifecycle()
     var biometricAvailability by remember(context, hostActivity) {
         mutableStateOf(FingerprintAuthHelper.checkAvailability(hostActivity ?: context))
@@ -371,6 +394,21 @@ private fun SettingsPanelBody(
     val activeTurquoise = if (isDarkTheme) NeonEmerald else DayEmerald
     val primaryActionTeal = if (isDarkTheme) Color(0xFF0E7490) else Color(0xFF0F766E)
     val sensitiveRed = if (isDarkTheme) NeonRose else DayRose
+    val activeViolet = if (isDarkTheme) NeonViolet else DayPurple
+    fun glassOrCard(accent: Color = activeCyan, cornerDp: Int = 16, isBtn: Boolean = false): Modifier =
+        if (glassConfig.customGlassEnabled) {
+            Modifier.liquidGlassSurface(
+                accentColor = accent,
+                isDarkTheme = isDarkTheme,
+                isButton = isBtn,
+                cornerRadiusOverrideDp = cornerDp.dp
+            )
+        } else {
+            Modifier
+                .clip(RoundedCornerShape(cornerDp.dp))
+                .background(cardBg)
+                .border(1.dp, cardBorder, RoundedCornerShape(cornerDp.dp))
+        }
 
     Column(
         modifier = modifier.verticalScroll(rememberScrollState()),
@@ -433,6 +471,97 @@ private fun SettingsPanelBody(
             }
         }
 
+        // Dedicated Appearance Hub Button (Theme Mode + Custom Liquid Glass + AGSL Lab)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .minimumInteractiveComponentSize()
+                .then(
+                    if (glassConfig.customGlassEnabled) {
+                        Modifier.liquidGlassSurface(
+                            accentColor = activeViolet,
+                            secondaryColor = activeCyan,
+                            isDarkTheme = isDarkTheme,
+                            isButton = true,
+                            cornerRadiusOverrideDp = 16.dp
+                        )
+                    } else {
+                        Modifier
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(cardBg)
+                            .border(1.2.dp, activeViolet.copy(alpha = 0.55f), RoundedCornerShape(16.dp))
+                    }
+                )
+                .clickable {
+                    onDismiss()
+                    onOpenAppearance()
+                }
+                .padding(14.dp)
+                .testTag("settings_open_appearance_btn"),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.weight(1f)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(38.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(activeViolet.copy(alpha = 0.16f))
+                        .border(1.dp, activeViolet.copy(alpha = 0.5f), RoundedCornerShape(12.dp)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Palette,
+                        contentDescription = null,
+                        tint = activeViolet,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+                Spacer(modifier = Modifier.width(10.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            text = stringResource(R.string.settings_appearance_btn),
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 14.5.sp,
+                            color = titleColor
+                        )
+                        Icon(
+                            imageVector = when (themeMode) {
+                                AppThemeMode.LIGHT -> Icons.Default.LightMode
+                                AppThemeMode.DARK -> Icons.Default.DarkMode
+                                AppThemeMode.SYSTEM -> Icons.Default.BrightnessAuto
+                            },
+                            contentDescription = null,
+                            tint = activeCyan,
+                            modifier = Modifier.size(14.dp)
+                        )
+                    }
+                    Text(
+                        text = if (glassConfig.customGlassEnabled) {
+                            "${stringResource(R.string.settings_appearance_desc)} • ${stringResource(R.string.custom_glass_active_badge)}"
+                        } else {
+                            stringResource(R.string.settings_appearance_desc)
+                        },
+                        fontSize = 11.sp,
+                        color = descColor
+                    )
+                }
+            }
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                contentDescription = null,
+                tint = activeViolet,
+                modifier = Modifier.size(18.dp)
+            )
+        }
+
         SettingsAccordionSection(
             title = when (currentLang) {
                 "ar" -> "الخريطة وكشف المكالمات"
@@ -450,9 +579,7 @@ private fun SettingsPanelBody(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(cardBg)
-                        .border(1.dp, activeCyan.copy(alpha = 0.5f), RoundedCornerShape(16.dp))
+                        .then(glassOrCard(accent = activeCyan, isBtn = true))
                         .clickable {
                             onDismiss()
                             onOpenHeatmap()
@@ -497,6 +624,110 @@ private fun SettingsPanelBody(
                     }
                 }
             }
+
+            // Striker Call Detection & Alerts (moved here alongside Map)
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .then(glassOrCard(accent = activeCyan))
+                    .padding(14.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.PhoneInTalk,
+                            contentDescription = null,
+                            tint = activeCyan,
+                            modifier = Modifier.size(24.dp)
+                        )
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Column {
+                            Text(
+                                text = stringResource(R.string.call_detection_title),
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 14.sp,
+                                color = titleColor
+                            )
+                            Text(
+                                text = stringResource(R.string.call_detection_desc),
+                                fontSize = 11.sp,
+                                color = descColor
+                            )
+                        }
+                    }
+
+                    if (callPermissionsGranted) {
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(Color(0x2210B981))
+                                .border(1.dp, Color(0xFF10B981), RoundedCornerShape(8.dp))
+                                .padding(horizontal = 8.dp, vertical = 4.dp)
+                        ) {
+                            Text(
+                                text = stringResource(R.string.call_permissions_active),
+                                color = Color(0xFF10B981),
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 10.sp
+                            )
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    if (!callPermissionsGranted) {
+                        GlassButton(
+                            onClick = {
+                                callPermissionLauncher.launch(permissionsToRequest.toTypedArray())
+                            },
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(38.dp)
+                                .testTag("grant_call_permissions_btn"),
+                            shape = RoundedCornerShape(10.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = primaryActionTeal)
+                        ) {
+                            Text(
+                                text = stringResource(R.string.call_permissions_grant),
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White
+                            )
+                        }
+                    }
+
+                    GlassOutlinedButton(
+                        onClick = {
+                            CallNotificationHelper.showTestNotification(context)
+                        },
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(38.dp)
+                            .testTag("test_call_alert_btn"),
+                        shape = RoundedCornerShape(10.dp),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, activeCyan)
+                    ) {
+                        Text(
+                            text = stringResource(R.string.test_call_alert),
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = activeCyan
+                        )
+                    }
+                }
+            }
         }
 
         SettingsAccordionSection(
@@ -516,9 +747,7 @@ private fun SettingsPanelBody(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(cardBg)
-                        .border(1.dp, cardBorder, RoundedCornerShape(16.dp))
+                        .then(glassOrCard(accent = activeCyan))
                         .padding(14.dp)
                 ) {
                     Row(
@@ -604,7 +833,7 @@ private fun SettingsPanelBody(
 
                     if (biometricAvailability == BiometricAvailability.NONE_ENROLLED) {
                         Spacer(modifier = Modifier.height(10.dp))
-                        OutlinedButton(
+                        GlassOutlinedButton(
                             onClick = { FingerprintAuthHelper.openSecuritySettings(context) },
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -631,7 +860,7 @@ private fun SettingsPanelBody(
 
                     if (isFingerprintLockEnabled) {
                         Spacer(modifier = Modifier.height(10.dp))
-                        Button(
+                        GlassButton(
                             onClick = {
                                 onDismiss()
                                 onLockAppNow()
@@ -664,9 +893,7 @@ private fun SettingsPanelBody(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(cardBg)
-                        .border(1.dp, cardBorder, RoundedCornerShape(16.dp))
+                        .then(glassOrCard(accent = activeCyan))
                         .padding(14.dp)
                 ) {
                     Row(
@@ -716,25 +943,19 @@ private fun SettingsPanelBody(
         }
 
         SettingsAccordionSection(
-            title = when (currentLang) {
-                "ar" -> "المظهر والتفاعل"
-                "fr" -> "Apparence & Interactions"
-                else -> "Appearance & Interaction"
-            },
+            title = stringResource(R.string.settings_preferences_section),
             icon = Icons.Default.Language,
             accentColor = activeTurquoise,
             expanded = secAppearanceExpanded,
             onToggle = { secAppearanceExpanded = !secAppearanceExpanded },
             isDarkTheme = isDarkTheme,
-            testTag = "settings_accordion_appearance"
+            testTag = "settings_accordion_preferences"
         ) {
-                // 3. Haptic Feedback Setting (الاهتزاز اللمسي للضربات)
+                // Haptic Feedback Setting
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(cardBg)
-                        .border(1.dp, cardBorder, RoundedCornerShape(16.dp))
+                        .then(glassOrCard(accent = activeTurquoise))
                         .padding(14.dp)
                 ) {
                     Row(
@@ -782,226 +1003,11 @@ private fun SettingsPanelBody(
                     }
                 }
 
-                // 3. Striker Call Detection & Alerts (كشف اتصالات المهاجمين)
+                // Language Selector
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(cardBg)
-                        .border(1.dp, cardBorder, RoundedCornerShape(16.dp))
-                        .padding(14.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.PhoneInTalk,
-                                contentDescription = null,
-                                tint = activeCyan,
-                                modifier = Modifier.size(24.dp)
-                            )
-                            Spacer(modifier = Modifier.width(10.dp))
-                            Column {
-                                Text(
-                                    text = stringResource(R.string.call_detection_title),
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 14.sp,
-                                    color = titleColor
-                                )
-                                Text(
-                                    text = stringResource(R.string.call_detection_desc),
-                                    fontSize = 11.sp,
-                                    color = descColor
-                                )
-                            }
-                        }
-
-                        if (callPermissionsGranted) {
-                            Box(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .background(Color(0x2210B981))
-                                    .border(1.dp, Color(0xFF10B981), RoundedCornerShape(8.dp))
-                                    .padding(horizontal = 8.dp, vertical = 4.dp)
-                            ) {
-                                Text(
-                                    text = stringResource(R.string.call_permissions_active),
-                                    color = Color(0xFF10B981),
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 10.sp
-                                )
-                            }
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(10.dp))
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        if (!callPermissionsGranted) {
-                            Button(
-                                onClick = {
-                                    callPermissionLauncher.launch(permissionsToRequest.toTypedArray())
-                                },
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(38.dp)
-                                    .testTag("grant_call_permissions_btn"),
-                                shape = RoundedCornerShape(10.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = primaryActionTeal)
-                            ) {
-                                Text(
-                                    text = stringResource(R.string.call_permissions_grant),
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = Color.White
-                                )
-                            }
-                        }
-
-                        OutlinedButton(
-                            onClick = {
-                                CallNotificationHelper.showTestNotification(context)
-                            },
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(38.dp)
-                                .testTag("test_call_alert_btn"),
-                            shape = RoundedCornerShape(10.dp),
-                            border = androidx.compose.foundation.BorderStroke(1.dp, activeCyan)
-                        ) {
-                            Text(
-                                text = stringResource(R.string.test_call_alert),
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = activeCyan
-                            )
-                        }
-                    }
-                }
-
-                // 4. Theme Mode Selector (التحكم الكامل بالوضع الليلي والنهاري والتلقائي)
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(cardBg)
-                        .border(1.dp, cardBorder, RoundedCornerShape(16.dp))
-                        .padding(14.dp)
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = when (themeMode) {
-                                AppThemeMode.LIGHT -> Icons.Default.LightMode
-                                AppThemeMode.DARK -> Icons.Default.DarkMode
-                                AppThemeMode.SYSTEM -> Icons.Default.BrightnessAuto
-                            },
-                            contentDescription = null,
-                            tint = activeCyan,
-                            modifier = Modifier.size(22.dp)
-                        )
-                        Spacer(modifier = Modifier.width(10.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = stringResource(R.string.theme_mode_title),
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 13.sp,
-                                color = titleColor
-                            )
-                            Text(
-                                text = stringResource(R.string.theme_mode_desc),
-                                fontSize = 10.5.sp,
-                                color = descColor
-                            )
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(10.dp))
-
-                    val themeOptions = listOf(
-                        Triple(
-                            AppThemeMode.SYSTEM,
-                            stringResource(R.string.theme_system),
-                            Icons.Default.BrightnessAuto to "theme_mode_system"
-                        ),
-                        Triple(
-                            AppThemeMode.LIGHT,
-                            stringResource(R.string.theme_light),
-                            Icons.Default.LightMode to "theme_mode_light"
-                        ),
-                        Triple(
-                            AppThemeMode.DARK,
-                            stringResource(R.string.theme_dark),
-                            Icons.Default.DarkMode to "theme_mode_dark"
-                        )
-                    )
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        themeOptions.forEach { (mode, label, iconAndTag) ->
-                            val (modeIcon, tag) = iconAndTag
-                            val isSelected = themeMode == mode
-                            val accent = when (mode) {
-                                AppThemeMode.LIGHT -> if (isDarkTheme) NeonAmber else DayOrange
-                                AppThemeMode.DARK -> if (isDarkTheme) NeonViolet else DayPurple
-                                AppThemeMode.SYSTEM -> activeCyan
-                            }
-                            Row(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .minimumInteractiveComponentSize()
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(
-                                        if (isSelected) accent.copy(alpha = if (isDarkTheme) 0.22f else 0.14f)
-                                        else if (isDarkTheme) Color(0x15FFFFFF) else Color(0xFFF1F5F9)
-                                    )
-                                    .border(
-                                        width = if (isSelected) 1.3.dp else 1.dp,
-                                        color = if (isSelected) accent else cardBorder,
-                                        shape = RoundedCornerShape(10.dp)
-                                    )
-                                    .clickable { viewModel.setThemeMode(mode) }
-                                    .padding(horizontal = 6.dp, vertical = 8.dp)
-                                    .testTag(tag),
-                                horizontalArrangement = Arrangement.Center,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(
-                                    imageVector = modeIcon,
-                                    contentDescription = label,
-                                    tint = if (isSelected) accent else descColor,
-                                    modifier = Modifier.size(15.dp)
-                                )
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text(
-                                    text = label,
-                                    fontSize = 11.5.sp,
-                                    fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.Medium,
-                                    color = if (isSelected) accent else descColor,
-                                    maxLines = 1
-                                )
-                            }
-                        }
-                    }
-                }
-
-                // 3. Language Selector (اللغة)
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(cardBg)
-                        .border(1.dp, cardBorder, RoundedCornerShape(16.dp))
+                        .then(glassOrCard(accent = activeCyan))
                         .padding(14.dp)
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1032,17 +1038,29 @@ private fun SettingsPanelBody(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        languages.forEach { (code, title, tag) ->
+                        languages.forEach { (code, _, tag) ->
                             val isSelected = currentLang == code
                             Box(
                                 modifier = Modifier
                                     .weight(1f)
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(if (isSelected) activeCyan.copy(alpha = 0.15f) else if (isDarkTheme) Color(0x15FFFFFF) else Color(0xFFF8FAFC))
-                                    .border(
-                                        1.dp,
-                                        if (isSelected) activeCyan else cardBorder,
-                                        RoundedCornerShape(10.dp)
+                                    .then(
+                                        if (glassConfig.customGlassEnabled) {
+                                            Modifier.liquidGlassSurface(
+                                                accentColor = activeCyan,
+                                                isDarkTheme = isDarkTheme,
+                                                isButton = true,
+                                                cornerRadiusOverrideDp = 10.dp
+                                            )
+                                        } else {
+                                            Modifier
+                                                .clip(RoundedCornerShape(10.dp))
+                                                .background(if (isSelected) activeCyan.copy(alpha = 0.15f) else if (isDarkTheme) Color(0x15FFFFFF) else Color(0xFFF8FAFC))
+                                                .border(
+                                                    1.dp,
+                                                    if (isSelected) activeCyan else cardBorder,
+                                                    RoundedCornerShape(10.dp)
+                                                )
+                                        }
                                     )
                                     .clickable { viewModel.setLanguage(code) }
                                     .padding(vertical = 8.dp),
@@ -1077,9 +1095,7 @@ private fun SettingsPanelBody(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(cardBg)
-                        .border(1.dp, cardBorder, RoundedCornerShape(16.dp))
+                        .then(glassOrCard(accent = activeCyan))
                         .padding(14.dp)
                 ) {
                     Row(
@@ -1311,7 +1327,7 @@ private fun SettingsPanelBody(
                                         maxLines = 3
                                     )
                                 }
-                                Button(
+                                GlassButton(
                                     onClick = { viewModel.downloadAppUpdate(state.release) },
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -1391,7 +1407,7 @@ private fun SettingsPanelBody(
                                         trackColor = activeCyan.copy(alpha = 0.2f)
                                     )
                                 }
-                                OutlinedButton(
+                                GlassOutlinedButton(
                                     onClick = { viewModel.cancelAppUpdateDownload() },
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -1434,7 +1450,7 @@ private fun SettingsPanelBody(
                                     fontWeight = FontWeight.Bold,
                                     color = Color(0xFF10B981)
                                 )
-                                Button(
+                                GlassButton(
                                     onClick = { viewModel.installAppUpdate(state.apkFile) },
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -1482,7 +1498,7 @@ private fun SettingsPanelBody(
                                     color = sensitiveRed
                                 )
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    OutlinedButton(
+                                    GlassOutlinedButton(
                                         onClick = { viewModel.checkForAppUpdate(isAutoCheck = false) },
                                         modifier = Modifier
                                             .weight(1f)
@@ -1499,7 +1515,7 @@ private fun SettingsPanelBody(
                                             color = titleColor
                                         )
                                     }
-                                    OutlinedButton(
+                                    GlassOutlinedButton(
                                         onClick = { AppUpdateManager.openUrlExternally(context, state.fallbackUrl) },
                                         modifier = Modifier
                                             .weight(1f)
@@ -1525,7 +1541,7 @@ private fun SettingsPanelBody(
                     }
 
                     // Manual Update Check Button
-                    OutlinedButton(
+                    GlassOutlinedButton(
                         onClick = { viewModel.checkForAppUpdate(isAutoCheck = false) },
                         enabled = appUpdateState !is AppUpdateState.Checking && appUpdateState !is AppUpdateState.Downloading,
                         modifier = Modifier
@@ -1608,9 +1624,7 @@ private fun SettingsPanelBody(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(cardBg)
-                        .border(1.dp, cardBorder, RoundedCornerShape(16.dp))
+                        .then(glassOrCard(accent = activeCyan))
                         .padding(14.dp)
                 ) {
                     Row(
@@ -1665,7 +1679,7 @@ private fun SettingsPanelBody(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Button(
+                        GlassButton(
                             onClick = {
                                 val timestamp = SimpleDateFormat("yyyyMMdd_HHmm", Locale.getDefault()).format(Date())
                                 createDocumentLauncher.launch("Obsidian_Backup_$timestamp.json")
@@ -1693,7 +1707,7 @@ private fun SettingsPanelBody(
                             )
                         }
 
-                        OutlinedButton(
+                        GlassOutlinedButton(
                             onClick = {
                                 openDocumentLauncher.launch(arrayOf("application/json", "*/*"))
                             },
@@ -1724,9 +1738,20 @@ private fun SettingsPanelBody(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(sensitiveRed.copy(alpha = if (isDarkTheme) 0.12f else 0.06f))
-                        .border(1.dp, sensitiveRed.copy(alpha = 0.45f), RoundedCornerShape(16.dp))
+                        .then(
+                            if (glassConfig.customGlassEnabled) {
+                                Modifier.liquidGlassSurface(
+                                    accentColor = sensitiveRed,
+                                    isDarkTheme = isDarkTheme,
+                                    cornerRadiusOverrideDp = 16.dp
+                                )
+                            } else {
+                                Modifier
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .background(sensitiveRed.copy(alpha = if (isDarkTheme) 0.12f else 0.06f))
+                                    .border(1.dp, sensitiveRed.copy(alpha = 0.45f), RoundedCornerShape(16.dp))
+                            }
+                        )
                         .padding(14.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
@@ -1736,7 +1761,7 @@ private fun SettingsPanelBody(
                         color = descColor,
                         lineHeight = 15.sp
                     )
-                    Button(
+                    GlassButton(
                         onClick = { showResetAllLevelsConfirmDialog = true },
                         modifier = Modifier
                             .fillMaxWidth()
@@ -1857,6 +1882,7 @@ private fun SettingsAccordionSection(
     val headerBg = if (isDarkTheme) Color(0x1C1E293B) else Color(0xE8FFFFFF)
     val headerBorder = accentColor.copy(alpha = if (isDarkTheme) 0.35f else 0.40f)
     val titleColor = if (isDarkTheme) Color(0xFFF8FAFC) else Color(0xFF0B132B)
+    val glassConfig = LocalLiquidGlassConfig.current
 
     Column(
         modifier = Modifier.fillMaxWidth(),
@@ -1866,9 +1892,21 @@ private fun SettingsAccordionSection(
             modifier = Modifier
                 .fillMaxWidth()
                 .minimumInteractiveComponentSize()
-                .clip(RoundedCornerShape(14.dp))
-                .background(headerBg)
-                .border(1.dp, headerBorder, RoundedCornerShape(14.dp))
+                .then(
+                    if (glassConfig.customGlassEnabled) {
+                        Modifier.liquidGlassSurface(
+                            accentColor = accentColor,
+                            isDarkTheme = isDarkTheme,
+                            isButton = true,
+                            cornerRadiusOverrideDp = 14.dp
+                        )
+                    } else {
+                        Modifier
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(headerBg)
+                            .border(1.dp, headerBorder, RoundedCornerShape(14.dp))
+                    }
+                )
                 .clickable(onClick = onToggle)
                 .padding(horizontal = 12.dp, vertical = 9.dp)
                 .testTag(testTag),

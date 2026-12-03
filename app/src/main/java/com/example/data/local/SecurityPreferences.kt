@@ -3,6 +3,8 @@ package com.example.data.local
 import android.content.Context
 import android.content.SharedPreferences
 import com.example.ui.theme.AppThemeMode
+import com.example.ui.theme.LiquidGlassConfig
+import com.example.ui.theme.LiquidGlassConfigDefaults
 import org.json.JSONObject
 
 class SecurityPreferences(context: Context) {
@@ -18,6 +20,17 @@ class SecurityPreferences(context: Context) {
         private const val KEY_AUTO_UPDATE_ENABLED = "auto_update_enabled"
         private const val KEY_THEME_MODE = "app_theme_mode"
         private const val KEY_SCREENSHOT_BLOCKING_ENABLED = "screenshot_blocking_enabled"
+        private const val KEY_CUSTOM_GLASS_ENABLED = "custom_glass_enabled"
+        private const val KEY_GLASS_CORNER_RADIUS = "glass_corner_radius_dp"
+        private const val KEY_GLASS_BLUR_INTENSITY = "glass_blur_intensity_dp"
+        private const val KEY_GLASS_REFRACTION = "glass_refraction"
+        private const val KEY_GLASS_SPECULAR_RIM = "glass_specular_rim"
+        private const val KEY_GLASS_TINT_SCRIM = "glass_tint_scrim"
+        private const val KEY_GLASS_ACCENT_GLOW = "glass_accent_glow"
+        private const val KEY_GLASS_EDGE_FALLOFF = "glass_edge_falloff"
+        private const val KEY_GLASS_LENS_ZOOM = "glass_lens_zoom"
+        private const val KEY_GLASS_REFRACTION_CURVE = "glass_refraction_curve"
+        private const val KEY_GLASS_DISPERSION = "glass_dispersion"
     }
 
     init {
@@ -53,7 +66,39 @@ class SecurityPreferences(context: Context) {
         get() = AppThemeMode.fromPref(prefs.getString(KEY_THEME_MODE, AppThemeMode.SYSTEM.prefValue))
         set(value) = prefs.edit().putString(KEY_THEME_MODE, value.prefValue).apply()
 
+    var liquidGlassConfig: LiquidGlassConfig
+        get() = LiquidGlassConfig(
+            customGlassEnabled = prefs.getBoolean(KEY_CUSTOM_GLASS_ENABLED, false),
+            cornerRadiusDp = prefs.getFloat(KEY_GLASS_CORNER_RADIUS, LiquidGlassConfigDefaults.CORNER_RADIUS_DP),
+            blurIntensityDp = prefs.getFloat(KEY_GLASS_BLUR_INTENSITY, LiquidGlassConfigDefaults.BLUR_INTENSITY_DP),
+            refraction = prefs.getFloat(KEY_GLASS_REFRACTION, LiquidGlassConfigDefaults.REFRACTION),
+            specularRim = prefs.getFloat(KEY_GLASS_SPECULAR_RIM, LiquidGlassConfigDefaults.SPECULAR_RIM),
+            tintScrim = prefs.getFloat(KEY_GLASS_TINT_SCRIM, LiquidGlassConfigDefaults.TINT_SCRIM),
+            accentGlow = prefs.getFloat(KEY_GLASS_ACCENT_GLOW, LiquidGlassConfigDefaults.ACCENT_GLOW),
+            edgeFalloff = prefs.getFloat(KEY_GLASS_EDGE_FALLOFF, LiquidGlassConfigDefaults.EDGE_FALLOFF),
+            lensZoom = prefs.getFloat(KEY_GLASS_LENS_ZOOM, LiquidGlassConfigDefaults.LENS_ZOOM),
+            refractionCurve = prefs.getFloat(KEY_GLASS_REFRACTION_CURVE, LiquidGlassConfigDefaults.REFRACTION_CURVE),
+            dispersion = prefs.getFloat(KEY_GLASS_DISPERSION, LiquidGlassConfigDefaults.DISPERSION)
+        ).clamped()
+        set(value) {
+            val safe = value.clamped()
+            prefs.edit()
+                .putBoolean(KEY_CUSTOM_GLASS_ENABLED, safe.customGlassEnabled)
+                .putFloat(KEY_GLASS_CORNER_RADIUS, safe.cornerRadiusDp)
+                .putFloat(KEY_GLASS_BLUR_INTENSITY, safe.blurIntensityDp)
+                .putFloat(KEY_GLASS_REFRACTION, safe.refraction)
+                .putFloat(KEY_GLASS_SPECULAR_RIM, safe.specularRim)
+                .putFloat(KEY_GLASS_TINT_SCRIM, safe.tintScrim)
+                .putFloat(KEY_GLASS_ACCENT_GLOW, safe.accentGlow)
+                .putFloat(KEY_GLASS_EDGE_FALLOFF, safe.edgeFalloff)
+                .putFloat(KEY_GLASS_LENS_ZOOM, safe.lensZoom)
+                .putFloat(KEY_GLASS_REFRACTION_CURVE, safe.refractionCurve)
+                .putFloat(KEY_GLASS_DISPERSION, safe.dispersion)
+                .apply()
+        }
+
     fun exportSnapshot(): JSONObject {
+        val glass = liquidGlassConfig
         return JSONObject().apply {
             put("isFingerprintLockEnabled", isFingerprintLockEnabled)
             put("selectedLanguage", selectedLanguage)
@@ -61,6 +106,17 @@ class SecurityPreferences(context: Context) {
             put("isAutoUpdateEnabled", isAutoUpdateEnabled)
             put("isScreenshotBlockingEnabled", isScreenshotBlockingEnabled)
             put("themeMode", themeMode.prefValue)
+            put("customGlassEnabled", glass.customGlassEnabled)
+            put("glassCornerRadiusDp", glass.cornerRadiusDp.toDouble())
+            put("glassBlurIntensityDp", glass.blurIntensityDp.toDouble())
+            put("glassRefraction", glass.refraction.toDouble())
+            put("glassSpecularRim", glass.specularRim.toDouble())
+            put("glassTintScrim", glass.tintScrim.toDouble())
+            put("glassAccentGlow", glass.accentGlow.toDouble())
+            put("glassEdgeFalloff", glass.edgeFalloff.toDouble())
+            put("glassLensZoom", glass.lensZoom.toDouble())
+            put("glassRefractionCurve", glass.refractionCurve.toDouble())
+            put("glassDispersion", glass.dispersion.toDouble())
         }
     }
 
@@ -72,6 +128,20 @@ class SecurityPreferences(context: Context) {
         val autoUpdate = json.optBoolean("isAutoUpdateEnabled", isAutoUpdateEnabled)
         val screenshotBlocking = json.optBoolean("isScreenshotBlockingEnabled", isScreenshotBlockingEnabled)
         val restoredThemeMode = AppThemeMode.fromPref(json.optString("themeMode", themeMode.prefValue))
+        val currentGlass = liquidGlassConfig
+        val restoredGlass = LiquidGlassConfig(
+            customGlassEnabled = json.optBoolean("customGlassEnabled", currentGlass.customGlassEnabled),
+            cornerRadiusDp = json.optDouble("glassCornerRadiusDp", currentGlass.cornerRadiusDp.toDouble()).toFloat(),
+            blurIntensityDp = json.optDouble("glassBlurIntensityDp", currentGlass.blurIntensityDp.toDouble()).toFloat(),
+            refraction = json.optDouble("glassRefraction", currentGlass.refraction.toDouble()).toFloat(),
+            specularRim = json.optDouble("glassSpecularRim", currentGlass.specularRim.toDouble()).toFloat(),
+            tintScrim = json.optDouble("glassTintScrim", currentGlass.tintScrim.toDouble()).toFloat(),
+            accentGlow = json.optDouble("glassAccentGlow", currentGlass.accentGlow.toDouble()).toFloat(),
+            edgeFalloff = json.optDouble("glassEdgeFalloff", currentGlass.edgeFalloff.toDouble()).toFloat(),
+            lensZoom = json.optDouble("glassLensZoom", currentGlass.lensZoom.toDouble()).toFloat(),
+            refractionCurve = json.optDouble("glassRefractionCurve", currentGlass.refractionCurve.toDouble()).toFloat(),
+            dispersion = json.optDouble("glassDispersion", currentGlass.dispersion.toDouble()).toFloat()
+        ).clamped()
 
         prefs.edit().apply {
             putString(KEY_APP_LANGUAGE, lang)
@@ -82,6 +152,17 @@ class SecurityPreferences(context: Context) {
             putBoolean(KEY_AUTO_UPDATE_ENABLED, autoUpdate)
             putBoolean(KEY_SCREENSHOT_BLOCKING_ENABLED, screenshotBlocking)
             putString(KEY_THEME_MODE, restoredThemeMode.prefValue)
+            putBoolean(KEY_CUSTOM_GLASS_ENABLED, restoredGlass.customGlassEnabled)
+            putFloat(KEY_GLASS_CORNER_RADIUS, restoredGlass.cornerRadiusDp)
+            putFloat(KEY_GLASS_BLUR_INTENSITY, restoredGlass.blurIntensityDp)
+            putFloat(KEY_GLASS_REFRACTION, restoredGlass.refraction)
+            putFloat(KEY_GLASS_SPECULAR_RIM, restoredGlass.specularRim)
+            putFloat(KEY_GLASS_TINT_SCRIM, restoredGlass.tintScrim)
+            putFloat(KEY_GLASS_ACCENT_GLOW, restoredGlass.accentGlow)
+            putFloat(KEY_GLASS_EDGE_FALLOFF, restoredGlass.edgeFalloff)
+            putFloat(KEY_GLASS_LENS_ZOOM, restoredGlass.lensZoom)
+            putFloat(KEY_GLASS_REFRACTION_CURVE, restoredGlass.refractionCurve)
+            putFloat(KEY_GLASS_DISPERSION, restoredGlass.dispersion)
             apply()
         }
     }

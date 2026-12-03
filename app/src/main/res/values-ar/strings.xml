@@ -213,4 +213,27 @@
     <string name="girl_confirm_msg">سيتم خصم %1$s نقطة من نقاط الشعلة (%2$s ← %3$s نقطة).</string>
     <string name="girl_confirm_action">تأكيد</string>
     <string name="flame_simulator_restore_notice">وضع المعاينة نشط • سيتم استعادة النقاط الأصلية (%1$s نقطة) عند الإغلاق</string>
+    <string name="settings_appearance_btn">المظهر (Appearance)</string>
+    <string name="settings_appearance_desc">الوضع النهاري/الليلي، الزجاج المخصص ومختبر AGSL</string>
+    <string name="appearance_title">المظهر (Appearance)</string>
+    <string name="appearance_subtitle">تخصيص المظهر العام وبصريات الزجاج السائل الفعلي</string>
+    <string name="custom_glass_toggle_title">تفعيل الإعدادات المخصصة (زجاج فعلي)</string>
+    <string name="custom_glass_toggle_desc">اجعل جميع الأزرار والحاويات في كامل التطبيق زجاجية فعلياً بإعداداتك</string>
+    <string name="custom_glass_active_badge">مفعّل</string>
+    <string name="custom_glass_off_badge">افتراضي</string>
+    <string name="liquid_glass_lab_title">Liquid Glass Lab (AGSL)</string>
+    <string name="liquid_glass_lab_desc">استوديو تعديل الانكسار الضوئي والتشتت والـ RuntimeShader بالزمن الحقيقي</string>
+    <string name="optics_controls_title">Optics &amp; Shader Controls</string>
+    <string name="optics_reset_btn">إعادة ضبط</string>
+    <string name="optics_corner_radius">استدارة الحواف (Corner Radius)</string>
+    <string name="optics_blur_intensity">شدة التمويه (Blur Intensity)</string>
+    <string name="optics_refraction">انكسار AGSL (AGSL Refraction)</string>
+    <string name="optics_specular_rim">اللمعان المحيطي (Specular Rim)</string>
+    <string name="optics_tint_scrim">تعتيم الزجاج (Tint Scrim)</string>
+    <string name="optics_accent_glow">التوهج اللوني (Accent Glow)</string>
+    <string name="optics_edge_falloff">تدرج الحافة (Edge Falloff)</string>
+    <string name="optics_lens_zoom">تكبير العدسة (Lens Magnification)</string>
+    <string name="optics_refraction_curve">منحنى الانكسار (Refraction Curve)</string>
+    <string name="optics_dispersion">التشتت اللوني (Chromatic Dispersion)</string>
+    <string name="settings_preferences_section">التفضيلات واللغة</string>
 </resources>

@@ -86,11 +86,15 @@ private val LightColorScheme = lightColorScheme(
 @Composable
 fun StrikePulseTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
+    liquidGlassConfig: LiquidGlassConfig = LiquidGlassConfig(),
     content: @Composable () -> Unit
 ) {
     val colorScheme = if (darkTheme) DarkColorScheme else LightColorScheme
 
-    CompositionLocalProvider(LocalAppDarkTheme provides darkTheme) {
+    CompositionLocalProvider(
+        LocalAppDarkTheme provides darkTheme,
+        LocalLiquidGlassConfig provides liquidGlassConfig
+    ) {
         MaterialTheme(
             colorScheme = colorScheme,
             typography = Typography,

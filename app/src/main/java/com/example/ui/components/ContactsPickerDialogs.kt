@@ -468,7 +468,7 @@ fun ContactsPermissionRequiredDialog(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    OutlinedButton(
+                    GlassOutlinedButton(
                         onClick = onDismiss,
                         modifier = Modifier
                             .weight(1f)
@@ -487,7 +487,7 @@ fun ContactsPermissionRequiredDialog(
                         )
                     }
 
-                    Button(
+                    GlassButton(
                         onClick = onOpenSettings,
                         modifier = Modifier
                             .weight(1.3f)

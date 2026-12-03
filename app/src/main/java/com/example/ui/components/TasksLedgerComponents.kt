@@ -321,7 +321,7 @@ fun LedgerTaskCard(
 
             if (task.isReadyToClaim) {
                 Spacer(modifier = Modifier.height(6.dp))
-                Button(
+                GlassButton(
                     onClick = onClaimTask,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = mintTone,

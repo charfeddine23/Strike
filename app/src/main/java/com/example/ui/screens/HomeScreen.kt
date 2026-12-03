@@ -65,6 +65,7 @@ import com.example.ui.components.RoadmapBiome
 import com.example.ui.components.biomePrimaryAccent
 import com.example.ui.components.biomeSecondaryAccent
 import com.example.ui.components.blendBiomeColor
+import com.example.ui.components.liquidGlassSurface
 import com.example.ui.components.roadmapBiomeStateForStation
 import com.example.ui.map.MapStyleHelper
 import com.example.ui.theme.DayCyan
@@ -75,6 +76,7 @@ import com.example.ui.theme.DayRose
 import com.example.ui.theme.DayTextPrimary
 import com.example.ui.theme.DayTextSecondary
 import com.example.ui.theme.LocalAppDarkTheme
+import com.example.ui.theme.LocalLiquidGlassConfig
 import com.example.ui.theme.LocalScaffoldContentPadding
 import com.example.ui.theme.NeonAmber
 import com.example.ui.theme.NeonCyan
@@ -178,6 +180,8 @@ fun HomeScreen(
     }
 
     val scaffoldPadding = LocalScaffoldContentPadding.current
+    val glassConfig = LocalLiquidGlassConfig.current
+    val useCustomGlass = glassConfig.customGlassEnabled
 
     Box(
         modifier = modifier
@@ -246,9 +250,21 @@ fun HomeScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .minimumInteractiveComponentSize()
-                        .clip(RoundedCornerShape(24.dp))
-                        .background(roadmapBg)
-                        .border(1.3.dp, roadmapBorder, RoundedCornerShape(24.dp))
+                        .then(
+                            if (useCustomGlass) {
+                                Modifier.liquidGlassSurface(
+                                    accentColor = biomePrimary,
+                                    secondaryColor = biomeSecondary,
+                                    isDarkTheme = isDarkTheme,
+                                    isButton = true
+                                )
+                            } else {
+                                Modifier
+                                    .clip(RoundedCornerShape(24.dp))
+                                    .background(roadmapBg)
+                                    .border(1.3.dp, roadmapBorder, RoundedCornerShape(24.dp))
+                            }
+                        )
                         .clickable {
                             HapticHelper.triggerActionHaptic(context, isHapticEnabled)
                             onOpenRoadmap()
@@ -452,9 +468,21 @@ fun HomeScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .minimumInteractiveComponentSize()
-                        .clip(RoundedCornerShape(24.dp))
-                        .background(compareBg)
-                        .border(1.4.dp, compareBorder, RoundedCornerShape(24.dp))
+                        .then(
+                            if (useCustomGlass) {
+                                Modifier.liquidGlassSurface(
+                                    accentColor = violetAccent,
+                                    secondaryColor = cyanAccent,
+                                    isDarkTheme = isDarkTheme,
+                                    isButton = true
+                                )
+                            } else {
+                                Modifier
+                                    .clip(RoundedCornerShape(24.dp))
+                                    .background(compareBg)
+                                    .border(1.4.dp, compareBorder, RoundedCornerShape(24.dp))
+                            }
+                        )
                         .clickable {
                             HapticHelper.triggerActionHaptic(context, isHapticEnabled)
                             onOpenComparison()
@@ -578,9 +606,21 @@ fun HomeScreen(
                             .weight(1f)
                             .height(178.dp)
                             .minimumInteractiveComponentSize()
-                            .clip(RoundedCornerShape(24.dp))
-                            .background(heatmapBg)
-                            .border(1.3.dp, heatmapBorder, RoundedCornerShape(24.dp))
+                            .then(
+                                if (useCustomGlass) {
+                                    Modifier.liquidGlassSurface(
+                                        accentColor = cyanAccent,
+                                        secondaryColor = roseAccent,
+                                        isDarkTheme = isDarkTheme,
+                                        isButton = true
+                                    )
+                                } else {
+                                    Modifier
+                                        .clip(RoundedCornerShape(24.dp))
+                                        .background(heatmapBg)
+                                        .border(1.3.dp, heatmapBorder, RoundedCornerShape(24.dp))
+                                }
+                            )
                             .clickable {
                                 HapticHelper.triggerActionHaptic(context, isHapticEnabled)
                                 onOpenHeatmap()
@@ -723,9 +763,21 @@ fun HomeScreen(
                             .weight(1f)
                             .height(178.dp)
                             .minimumInteractiveComponentSize()
-                            .clip(RoundedCornerShape(24.dp))
-                            .background(recordsBg)
-                            .border(1.3.dp, recordsBorder, RoundedCornerShape(24.dp))
+                            .then(
+                                if (useCustomGlass) {
+                                    Modifier.liquidGlassSurface(
+                                        accentColor = emeraldAccent,
+                                        secondaryColor = cyanAccent,
+                                        isDarkTheme = isDarkTheme,
+                                        isButton = true
+                                    )
+                                } else {
+                                    Modifier
+                                        .clip(RoundedCornerShape(24.dp))
+                                        .background(recordsBg)
+                                        .border(1.3.dp, recordsBorder, RoundedCornerShape(24.dp))
+                                }
+                            )
                             .clickable {
                                 HapticHelper.triggerActionHaptic(context, isHapticEnabled)
                                 onOpenRecords()
@@ -853,9 +905,21 @@ fun HomeScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .minimumInteractiveComponentSize()
-                        .clip(RoundedCornerShape(24.dp))
-                        .background(strikeBg)
-                        .border(1.4.dp, strikeBorder, RoundedCornerShape(24.dp))
+                        .then(
+                            if (useCustomGlass) {
+                                Modifier.liquidGlassSurface(
+                                    accentColor = roseAccent,
+                                    secondaryColor = amberAccent,
+                                    isDarkTheme = isDarkTheme,
+                                    isButton = true
+                                )
+                            } else {
+                                Modifier
+                                    .clip(RoundedCornerShape(24.dp))
+                                    .background(strikeBg)
+                                    .border(1.4.dp, strikeBorder, RoundedCornerShape(24.dp))
+                            }
+                        )
                         .clickable {
                             HapticHelper.triggerActionHaptic(context, isHapticEnabled)
                             onOpenAddStrike()

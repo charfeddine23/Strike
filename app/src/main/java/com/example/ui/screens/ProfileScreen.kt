@@ -49,12 +49,10 @@ import androidx.compose.material.icons.filled.Science
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Timeline
 import androidx.compose.material.icons.filled.VpnKey
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Tab
@@ -99,6 +97,8 @@ import com.example.data.profile.TitleItem
 import com.example.data.profile.TitleRarity
 import com.example.data.profile.TitleRegrindTarget
 import com.example.data.roadmap.RoadmapManager
+import com.example.ui.components.GlassButton
+import com.example.ui.components.GlassOutlinedButton
 import com.example.ui.components.LiquidGlassCard
 import com.example.ui.components.ProfileAvatarHeaderIcon
 import com.example.ui.components.getAvatarVector
@@ -978,7 +978,7 @@ fun ProfileScreen(
                     Spacer(modifier = Modifier.height(12.dp))
 
                     // Random name generator from the game's Master Titles inventory
-                    OutlinedButton(
+                    GlassOutlinedButton(
                         onClick = {
                             HapticHelper.triggerActionHaptic(context, isHapticEnabled)
                             view.playSoundEffect(SoundEffectConstants.CLICK)
@@ -1014,7 +1014,7 @@ fun ProfileScreen(
                     Spacer(modifier = Modifier.height(16.dp))
 
                     // Confirm Button (Full-width vibrant cyber gradient look)
-                    Button(
+                    GlassButton(
                         onClick = {
                             HapticHelper.triggerActionHaptic(context, isHapticEnabled)
                             view.playSoundEffect(SoundEffectConstants.CLICK)
@@ -1563,7 +1563,7 @@ private fun PotionCard(
                 }
 
                 if (canUse) {
-                    Button(
+                    GlassButton(
                         onClick = onUse,
                         colors = ButtonDefaults.buttonColors(
                             containerColor = color,

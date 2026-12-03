@@ -213,4 +213,27 @@
     <string name="girl_confirm_msg">Déduire %1$s pts de votre score de flamme (%2$s → %3$s pts) ?</string>
     <string name="girl_confirm_action">Confirmer</string>
     <string name="flame_simulator_restore_notice">Aperçu actif • Le score initial (%1$s pts) sera restauré à la fermeture</string>
+    <string name="settings_appearance_btn">Apparence (Appearance)</string>
+    <string name="settings_appearance_desc">Thème, Verre Liquide personnalisé &amp; Lab AGSL</string>
+    <string name="appearance_title">Apparence (Appearance)</string>
+    <string name="appearance_subtitle">Personnaliser le thème et l\'optique Verre Liquide en temps réel</string>
+    <string name="custom_glass_toggle_title">Mode Verre Liquide personnalisé</string>
+    <string name="custom_glass_toggle_desc">Rendre tous les boutons et conteneurs véritablement vitrés</string>
+    <string name="custom_glass_active_badge">Actif</string>
+    <string name="custom_glass_off_badge">Standard</string>
+    <string name="liquid_glass_lab_title">Liquid Glass Lab (AGSL)</string>
+    <string name="liquid_glass_lab_desc">Studio RuntimeShader en temps réel : réfraction, zoom et dispersion</string>
+    <string name="optics_controls_title">Optics &amp; Shader Controls</string>
+    <string name="optics_reset_btn">Réinitialiser</string>
+    <string name="optics_corner_radius">Rayon des coins (Corner Radius)</string>
+    <string name="optics_blur_intensity">Intensité du flou (Blur Intensity)</string>
+    <string name="optics_refraction">Réfraction AGSL</string>
+    <string name="optics_specular_rim">Reflet spéculaire (Specular Rim)</string>
+    <string name="optics_tint_scrim">Teinte vitrée (Tint Scrim)</string>
+    <string name="optics_accent_glow">Lueur d\'accentuation (Accent Glow)</string>
+    <string name="optics_edge_falloff">Atténuation des bords (Edge Falloff)</string>
+    <string name="optics_lens_zoom">Grossissement lentille (Lens Magnification)</string>
+    <string name="optics_refraction_curve">Courbe de réfraction (Refraction Curve)</string>
+    <string name="optics_dispersion">Dispersion chromatique (Chromatic Dispersion)</string>
+    <string name="settings_preferences_section">Préférences &amp; Langue</string>
 </resources>

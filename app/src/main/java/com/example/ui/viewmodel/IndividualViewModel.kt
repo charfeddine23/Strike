@@ -39,6 +39,7 @@ import java.util.Locale
 import com.example.ui.components.StrikerStatus
 import com.example.ui.components.StrikerStatusEvaluator
 import com.example.ui.theme.AppThemeMode
+import com.example.ui.theme.LiquidGlassConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -389,6 +390,9 @@ class IndividualViewModel(
 
     private val _themeMode = MutableStateFlow(securityPrefs.themeMode)
     val themeMode: StateFlow<AppThemeMode> = _themeMode.asStateFlow()
+
+    private val _liquidGlassConfig = MutableStateFlow(securityPrefs.liquidGlassConfig)
+    val liquidGlassConfig: StateFlow<LiquidGlassConfig> = _liquidGlassConfig.asStateFlow()
 
     // Flame System State
     val flameScore: StateFlow<Double> = FlameManager.flameScore
@@ -1936,6 +1940,51 @@ class IndividualViewModel(
         }
     }
 
+    fun setCustomGlassEnabled(enabled: Boolean) {
+        val updated = _liquidGlassConfig.value.copy(customGlassEnabled = enabled).clamped()
+        if (_liquidGlassConfig.value == updated) return
+        _liquidGlassConfig.value = updated
+        securityPrefs.liquidGlassConfig = updated
+        viewModelScope.launch {
+            val lang = currentLanguage.value
+            val msg = if (enabled) {
+                when (lang) {
+                    "ar" -> "تم تفعيل وضع الزجاج الفعلي المخصص في كامل التطبيق"
+                    "fr" -> "Mode Verre Liquide personnalisé activé dans toute l'application"
+                    else -> "Custom Liquid Glass enabled across the app"
+                }
+            } else {
+                when (lang) {
+                    "ar" -> "تم تعطيل وضع الزجاج المخصص والعودة للمظهر الافتراضي"
+                    "fr" -> "Mode Verre Liquide personnalisé désactivé"
+                    else -> "Custom Liquid Glass disabled"
+                }
+            }
+            emitMessage(msg)
+        }
+    }
+
+    fun updateLiquidGlassConfig(transform: (LiquidGlassConfig) -> LiquidGlassConfig) {
+        val updated = transform(_liquidGlassConfig.value).clamped()
+        if (updated == _liquidGlassConfig.value) return
+        _liquidGlassConfig.value = updated
+        securityPrefs.liquidGlassConfig = updated
+    }
+
+    fun resetLiquidGlassOptics() {
+        val updated = _liquidGlassConfig.value.resetOpticsDefaults()
+        _liquidGlassConfig.value = updated
+        securityPrefs.liquidGlassConfig = updated
+        viewModelScope.launch {
+            val msg = when (currentLanguage.value) {
+                "ar" -> "تمت إعادة ضبط كافة معاملات البصريات والـ AGSL للقيم الافتراضية"
+                "fr" -> "Contrôles optiques et AGSL réinitialisés par défaut"
+                else -> "Optics & Shader Controls reset to defaults"
+            }
+            emitMessage(msg)
+        }
+    }
+
     /**
      * Literally resets all game levels, consumables, unlocked titles, and unlocked avatars
      * back to their initial base state WITHOUT touching individuals or strike records.
@@ -2011,6 +2060,7 @@ class IndividualViewModel(
             if (result.success) {
                 _currentLanguage.value = securityPrefs.selectedLanguage
                 _themeMode.value = securityPrefs.themeMode
+                _liquidGlassConfig.value = securityPrefs.liquidGlassConfig
                 isFingerprintLockEnabled.value = securityPrefs.isFingerprintLockEnabled
                 isScreenshotBlockingEnabled.value = securityPrefs.isScreenshotBlockingEnabled
                 isHapticFeedbackEnabled.value = securityPrefs.isHapticFeedbackEnabled

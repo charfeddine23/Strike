@@ -492,7 +492,7 @@ fun DataEntryDialog(
                                     )
 
                                     // Single clean full-width Import from Contacts action (no duplicate field icons)
-                                    OutlinedButton(
+                                    GlassOutlinedButton(
                                         onClick = { onOpenContacts() },
                                         shape = RoundedCornerShape(14.dp),
                                         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
@@ -973,7 +973,7 @@ fun DataEntryDialog(
                                         }
                                     )
 
-                                    OutlinedButton(
+                                    GlassOutlinedButton(
                                         onClick = { showLocationPicker = true },
                                         shape = RoundedCornerShape(14.dp),
                                         border = BorderStroke(1.1.dp, accentCyan.copy(alpha = 0.6f)),
@@ -1146,7 +1146,7 @@ fun DataEntryDialog(
                                     }
 
                                     // Prominent, full-width Add Year button
-                                    Button(
+                                    GlassButton(
                                         onClick = {
                                             val y = IndividualViewModel.parseLocalizedInt(inputYear)
                                             val c = IndividualViewModel.parseLocalizedInt(inputStrikeCount)
@@ -1260,7 +1260,7 @@ fun DataEntryDialog(
                                     .padding(top = 4.dp, bottom = 18.dp),
                                 horizontalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
-                                OutlinedButton(
+                                GlassOutlinedButton(
                                     onClick = onDismiss,
                                     enabled = !isSaving,
                                     border = BorderStroke(
@@ -1286,7 +1286,7 @@ fun DataEntryDialog(
                                     )
                                 }
 
-                                Button(
+                                GlassButton(
                                     onClick = {
                                         val editingYr = inlineEditingYear
                                         if (editingYr != null) {
@@ -1302,7 +1302,7 @@ fun DataEntryDialog(
                                                     "fr" -> "Veuillez saisir une année valide (1950-2100) et un nombre positif"
                                                     else -> "Please enter a valid year (1950-2100) and strike count"
                                                 }
-                                                return@Button
+                                                return@GlassButton
                                             }
                                         }
                                         if (hasPendingHistoricalDraft && (inputYear.isNotBlank() || inputStrikeCount.isNotBlank())) {
@@ -1318,7 +1318,7 @@ fun DataEntryDialog(
                                                     "fr" -> "Veuillez saisir une année valide (1950-2100) et un nombre positif"
                                                     else -> "Please enter a valid year (1950-2100) and strike count"
                                                 }
-                                                return@Button
+                                                return@GlassButton
                                             }
                                         }
                                         viewModel.saveCurrentForm {

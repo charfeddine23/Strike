@@ -49,13 +49,11 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
@@ -92,6 +90,8 @@ import com.example.data.model.StrikeEvent
 import com.example.data.repository.IndividualRepository
 import com.example.ui.components.CosmicStrikeButton
 import com.example.ui.components.FirstStrikeLocationPickerDialog
+import com.example.ui.components.GlassButton
+import com.example.ui.components.GlassOutlinedButton
 import com.example.ui.components.GlassTypeBadge
 import com.example.ui.components.LiquidGlassCard
 import com.example.ui.components.StrikerStatus
@@ -1010,7 +1010,7 @@ private fun StrikeTargetPickerDialog(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    OutlinedButton(
+                    GlassOutlinedButton(
                         onClick = onDismiss,
                         modifier = Modifier
                             .weight(1f)
@@ -1029,7 +1029,7 @@ private fun StrikeTargetPickerDialog(
                         )
                     }
 
-                    Button(
+                    GlassButton(
                         onClick = {
                             selectedCandidate?.let { onConfirmStrike(it, quantity, pinLocationNow) }
                         },
@@ -1235,7 +1235,7 @@ fun BiometricDeleteStrikeDialog(
 
                 if (onAuthenticateDelete == null && biometricAvailability == BiometricAvailability.NONE_ENROLLED) {
                     Spacer(modifier = Modifier.height(10.dp))
-                    OutlinedButton(
+                    GlassOutlinedButton(
                         onClick = { FingerprintAuthHelper.openSecuritySettings(context) },
                         modifier = Modifier
                             .fillMaxWidth()
@@ -1268,7 +1268,7 @@ fun BiometricDeleteStrikeDialog(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    OutlinedButton(
+                    GlassOutlinedButton(
                         onClick = onDismiss,
                         modifier = Modifier
                             .weight(1f)
@@ -1283,7 +1283,7 @@ fun BiometricDeleteStrikeDialog(
                         )
                     }
 
-                    Button(
+                    GlassButton(
                         onClick = {
                             authErrorMessage = null
                             if (onAuthenticateDelete != null) {

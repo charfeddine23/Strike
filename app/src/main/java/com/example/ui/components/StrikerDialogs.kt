@@ -655,7 +655,7 @@ fun PersonHistoricalStrikesEditorDialog(
                                 .weight(1f)
                                 .testTag("person_hist_add_count_input")
                         )
-                        Button(
+                        GlassButton(
                             onClick = {
                                 val y = IndividualViewModel.parseLocalizedInt(newYearInput)
                                 val c = IndividualViewModel.parseLocalizedInt(newCountInput)
@@ -744,7 +744,7 @@ fun PersonHistoricalStrikesEditorDialog(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        OutlinedButton(
+                        GlassOutlinedButton(
                             onClick = onDismiss,
                             modifier = Modifier
                                 .weight(1f)
@@ -753,7 +753,7 @@ fun PersonHistoricalStrikesEditorDialog(
                         ) {
                             Text(stringResource(R.string.cancel))
                         }
-                        Button(
+                        GlassButton(
                             onClick = {
                                 val finalEntries = entries.toMutableList()
                                 val editingYr = inlineEditingYear
@@ -776,7 +776,7 @@ fun PersonHistoricalStrikesEditorDialog(
                                         } else {
                                             "Enter a valid year (1950-2100) and positive count"
                                         }
-                                        return@Button
+                                        return@GlassButton
                                     }
                                 }
 
@@ -801,7 +801,7 @@ fun PersonHistoricalStrikesEditorDialog(
                                         } else {
                                             "Enter a valid year (1950-2100) and positive count"
                                         }
-                                        return@Button
+                                        return@GlassButton
                                     }
                                 }
 
@@ -884,7 +884,7 @@ fun PersonMultiStrikeDialog(
                 .clickable(onClick = onDismiss),
             contentAlignment = Alignment.Center
         ) {
-            Surface(
+            GlassSurface(
                 shape = RoundedCornerShape(24.dp),
                 color = panelBg,
                 modifier = Modifier
@@ -1173,7 +1173,7 @@ fun PersonMultiStrikeDialog(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        OutlinedButton(
+                        GlassOutlinedButton(
                             onClick = onDismiss,
                             modifier = Modifier
                                 .weight(1f)
@@ -1182,7 +1182,7 @@ fun PersonMultiStrikeDialog(
                         ) {
                             Text(stringResource(R.string.cancel))
                         }
-                        Button(
+                        GlassButton(
                             onClick = {
                                 HapticHelper.triggerStrikeHaptic(context, isHapticEnabled)
                                 onConfirmAdd(

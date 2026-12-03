@@ -327,7 +327,7 @@ fun AppUpdateCardDialog(
                 // Full-width Vibrant Red Pill CTA Button + Optional Later Button
                 when (state) {
                     is AppUpdateState.UpdateAvailable -> {
-                        Button(
+                        GlassButton(
                             onClick = { onUpdateClick(state.release) },
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = primaryRed,
@@ -373,7 +373,7 @@ fun AppUpdateCardDialog(
                     }
 
                     is AppUpdateState.Downloading -> {
-                        Button(
+                        GlassButton(
                             onClick = {},
                             enabled = false,
                             colors = ButtonDefaults.buttonColors(
@@ -399,7 +399,7 @@ fun AppUpdateCardDialog(
                         if (!isMandatory) {
                             Spacer(modifier = Modifier.height(8.dp))
 
-                            OutlinedButton(
+                            GlassOutlinedButton(
                                 onClick = onCancelDownload,
                                 shape = RoundedCornerShape(50),
                                 border = BorderStroke(1.dp, Color(0x33FFFFFF)),
@@ -423,7 +423,7 @@ fun AppUpdateCardDialog(
                     }
 
                     is AppUpdateState.ReadyToInstall -> {
-                        Button(
+                        GlassButton(
                             onClick = { onInstallClick(state.apkFile) },
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = primaryRed,
@@ -468,7 +468,7 @@ fun AppUpdateCardDialog(
                     }
 
                     is AppUpdateState.Error -> {
-                        Button(
+                        GlassButton(
                             onClick = onRetryClick,
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = primaryRed,

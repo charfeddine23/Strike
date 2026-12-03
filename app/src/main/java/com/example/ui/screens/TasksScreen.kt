@@ -43,7 +43,6 @@ import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.TaskAlt
 import androidx.compose.material3.Icon
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
@@ -85,6 +84,7 @@ import com.example.data.profile.SkipKeyType
 import com.example.data.roadmap.TaskPeriod
 import com.example.data.roadmap.TaskPools
 import com.example.ui.components.ElectricMint
+import com.example.ui.components.GlassOutlinedButton
 import com.example.ui.components.LiquidGlassCard
 import com.example.ui.components.RoadmapAmbientBackground
 import com.example.ui.components.TopFrostedLiquidGlassVeil
@@ -402,7 +402,7 @@ fun TasksScreen(
                                                     color = if (isDarkTheme) Color.White else DayTextPrimary
                                                 )
                                                 if (everlastingFilter != 0 && (selectedTaskPeriod == TaskPeriod.YEARLY || selectedTaskPeriod == TaskPeriod.EVERLASTING)) {
-                                                    OutlinedButton(
+                                                    GlassOutlinedButton(
                                                         onClick = { everlastingFilter = 0 },
                                                         shape = RoundedCornerShape(10.dp)
                                                     ) {

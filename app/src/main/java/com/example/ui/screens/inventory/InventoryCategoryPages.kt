@@ -42,7 +42,6 @@ import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material.icons.filled.VpnKey
 import androidx.compose.material.icons.filled.WaterDrop
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -76,6 +75,7 @@ import com.example.data.profile.ProfileManager
 import com.example.data.profile.ProfileMasterInventory
 import com.example.data.profile.SkipKeyType
 import com.example.data.profile.TitleItem
+import com.example.ui.components.GlassButton
 import com.example.ui.components.getAvatarVector
 import com.example.ui.theme.DayCyan
 import com.example.ui.theme.DayEmerald
@@ -1163,7 +1163,7 @@ private fun InventoryShieldCard(
 
                 Spacer(modifier = Modifier.height(10.dp))
 
-                Button(
+                GlassButton(
                     onClick = onActivate,
                     enabled = count > 0,
                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
@@ -1446,7 +1446,7 @@ private fun InventoryPotionCard(
                 Spacer(modifier = Modifier.height(10.dp))
 
                 if (canActivate) {
-                    Button(
+                    GlassButton(
                         onClick = onActivate,
                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
                         shape = RoundedCornerShape(10.dp),
@@ -1670,7 +1670,7 @@ private fun EternalResurgenceLegendaryCard(
                 Spacer(modifier = Modifier.height(10.dp))
 
                 if (count > 0 && !isActiveImmunity) {
-                    Button(
+                    GlassButton(
                         onClick = onActivate,
                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
                         modifier = Modifier
@@ -1903,7 +1903,7 @@ private fun InventoryTitleCard(
                     }
 
                     isUnlocked -> {
-                        Button(
+                        GlassButton(
                             onClick = onActivate,
                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
                             shape = RoundedCornerShape(10.dp),
@@ -2231,7 +2231,7 @@ private fun InventoryAvatarCard(
                     }
 
                     isUnlocked -> {
-                        Button(
+                        GlassButton(
                             onClick = onActivate,
                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
                             shape = RoundedCornerShape(10.dp),

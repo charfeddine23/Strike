@@ -91,10 +91,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -128,14 +131,20 @@ import com.example.ui.components.edgeFadeInBlur
 import com.example.data.flame.ActiveShieldType
 import com.example.data.flame.FlameManager
 import com.example.data.update.AppUpdateState
+import com.example.ui.components.AppBackdropCapture
 import com.example.ui.components.AppUpdateCardDialog
+import com.example.ui.components.AppearanceSettingsSheet
 import com.example.ui.components.DynamicStreakShieldHeaderButton
 import com.example.ui.components.FullscreenFingerprintUnlockScreen
 import com.example.ui.components.LiquidGlassBackground
+import com.example.ui.components.LiquidGlassLabSheet
+import com.example.ui.components.LocalAppBackdropCapture
 import com.example.ui.components.LuxurySettingsMenuButton
 import com.example.ui.components.NeonAqua
 import com.example.ui.components.RecordsDashboardExpandablePanel
 import com.example.ui.components.SettingsSideDrawer
+import com.example.ui.components.liquidGlassBackdropRefraction
+import com.example.ui.components.liquidGlassSurface
 import com.example.ui.map.isRobolectricRuntime
 import com.example.ui.screens.ComparisonScreen
 import com.example.ui.screens.DashboardScreen
@@ -162,6 +171,7 @@ import com.example.ui.theme.DayTextSecondary
 import com.example.ui.theme.LightNavBg
 import com.example.ui.theme.LightNavBorder
 import com.example.ui.theme.LocalAppDarkTheme
+import com.example.ui.theme.LocalLiquidGlassConfig
 import com.example.ui.theme.LocalScaffoldContentPadding
 import com.example.ui.theme.NeonAmber
 import com.example.ui.theme.NeonCyan
@@ -226,6 +236,7 @@ class MainActivity : FragmentActivity() {
                 AppThemeMode.LIGHT -> false
             }
             val currentLang by viewModel.currentLanguage.collectAsStateWithLifecycle()
+            val liquidGlassConfig by viewModel.liquidGlassConfig.collectAsStateWithLifecycle()
             val isAppUnlocked by viewModel.isAppUnlocked.collectAsStateWithLifecycle()
             val isScreenshotBlockingEnabled = viewModel.isScreenshotBlockingEnabled.value
             val isScreenSecureRequired = isScreenshotBlockingEnabled || !isAppUnlocked
@@ -279,7 +290,10 @@ class MainActivity : FragmentActivity() {
                 LocalLayoutDirection provides layoutDirection,
                 LocalActivityResultRegistryOwner provides this@MainActivity
             ) {
-                StrikePulseTheme(darkTheme = isDarkTheme) {
+                StrikePulseTheme(
+                    darkTheme = isDarkTheme,
+                    liquidGlassConfig = liquidGlassConfig
+                ) {
                     LiquidGlassBackground(darkTheme = isDarkTheme) {
                         if (!isAppUnlocked) {
                             val isHapticEnabled by viewModel.isHapticFeedbackEnabled
@@ -349,16 +363,27 @@ fun LiquidGlassApp(
     var roadmapMainTab by remember { mutableIntStateOf(0) }
     var tasksHubTab by remember { mutableIntStateOf(0) }
     var showSettingsDialog by remember { mutableStateOf(false) }
+    var showAppearanceSheet by remember { mutableStateOf(false) }
+    var showLiquidGlassLab by remember { mutableStateOf(false) }
     var showShieldDropdown by remember { mutableStateOf(false) }
     var showStartDateDialog by remember { mutableStateOf(false) }
     var showRecordsDashboardDialog by remember { mutableStateOf(false) }
     var startedUpdateFromModal by remember { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
     val appUpdateState by viewModel.appUpdateState.collectAsStateWithLifecycle()
+    val liquidGlassConfig by viewModel.liquidGlassConfig.collectAsStateWithLifecycle()
     val allIndividuals by viewModel.allIndividuals.collectAsStateWithLifecycle()
     val isDataEntryOpen by viewModel.isDataEntryOpen.collectAsStateWithLifecycle()
     val focusedIndividualId by viewModel.focusedIndividualId.collectAsStateWithLifecycle()
     val lifecycleOwner = LocalLifecycleOwner.current
+    val mainBackdropLayer = rememberGraphicsLayer()
+    var mainBackdropCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    val backdropCapture = remember(mainBackdropLayer) {
+        AppBackdropCapture(
+            layer = mainBackdropLayer,
+            getRootCoordinates = { mainBackdropCoords }
+        )
+    }
 
     // Automatically check for updates once on entry (task cycles were just synced in ViewModel.init)
     LaunchedEffect(Unit) {
@@ -494,6 +519,7 @@ fun LiquidGlassApp(
         val cachedBlurEffects = remember { mutableMapOf<Int, androidx.compose.ui.graphics.RenderEffect>() }
 
         if (showMainPages) {
+        CompositionLocalProvider(LocalAppBackdropCapture provides backdropCapture) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -586,6 +612,20 @@ fun LiquidGlassApp(
                     modifier = Modifier
                         .fillMaxSize()
                         .clipToBounds()
+                        .onGloballyPositioned { mainBackdropCoords = it }
+                        .drawWithContent {
+                            if (liquidGlassConfig.customGlassEnabled &&
+                                Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                                !isRobolectricRuntime()
+                            ) {
+                                mainBackdropLayer.record {
+                                    this@drawWithContent.drawContent()
+                                }
+                                drawLayer(mainBackdropLayer)
+                            } else {
+                                drawContent()
+                            }
+                        }
                 ) {
                     Box(
                         modifier = Modifier
@@ -764,8 +804,29 @@ fun LiquidGlassApp(
             onOpenHeatmap = {
                 showSettingsDialog = false
                 animateCurtainTo(0f)
+            },
+            onOpenAppearance = {
+                showSettingsDialog = false
+                showAppearanceSheet = true
             }
         )
+
+        if (showAppearanceSheet) {
+            AppearanceSettingsSheet(
+                viewModel = viewModel,
+                onDismiss = { showAppearanceSheet = false },
+                onOpenLiquidGlassLab = { showLiquidGlassLab = true },
+                isDarkTheme = isDarkTheme
+            )
+        }
+
+        if (showLiquidGlassLab) {
+            LiquidGlassLabSheet(
+                viewModel = viewModel,
+                onDismiss = { showLiquidGlassLab = false },
+                isDarkTheme = isDarkTheme
+            )
+        }
 
         // Full-Screen In-Tree Data Entry Overlay (overlays Scaffold & bars cleanly without Dialog window leaks)
         if (isDataEntryOpen) {
@@ -774,6 +835,7 @@ fun LiquidGlassApp(
                 onDismiss = { viewModel.closeDataEntry() },
                 isDarkTheme = isDarkTheme
             )
+        }
         }
         }
         }
@@ -1029,6 +1091,8 @@ fun LiquidGlassTopBar(
     var topBarCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
     val latestPullDelta by rememberUpdatedState(onPullDownHeatmapDelta)
     val latestPullEnd by rememberUpdatedState(onPullDownHeatmapEnd)
+    val glassConfig = LocalLiquidGlassConfig.current
+    val backdropCapture = LocalAppBackdropCapture.current
 
     Box(
         modifier = Modifier
@@ -1042,9 +1106,23 @@ fun LiquidGlassTopBar(
             modifier = Modifier
                 .fillMaxWidth()
                 .onGloballyPositioned { topBarCoords = it }
-                .clip(RoundedCornerShape(24.dp))
-                .background(topGlassFill)
-                .border(0.9.dp, topGlassBorder, RoundedCornerShape(24.dp))
+                .then(
+                    if (glassConfig.customGlassEnabled) {
+                        Modifier.liquidGlassBackdropRefraction(
+                            backdropLayer = backdropCapture?.layer,
+                            backdropCoordsProvider = backdropCapture?.getRootCoordinates,
+                            cornerRadiusDp = glassConfig.cornerRadiusDp.coerceAtLeast(16f).dp,
+                            config = glassConfig,
+                            accentColor = cyanColor,
+                            isDarkTheme = isDarkTheme
+                        )
+                    } else {
+                        Modifier
+                            .clip(RoundedCornerShape(24.dp))
+                            .background(topGlassFill)
+                            .border(0.9.dp, topGlassBorder, RoundedCornerShape(24.dp))
+                    }
+                )
                 .pointerInput(Unit) {
                     val slop = viewConfiguration.touchSlop
                     awaitEachGesture {
@@ -1383,6 +1461,9 @@ fun LiquidGlassBottomBar(
         )
     }
 
+    val glassConfig = LocalLiquidGlassConfig.current
+    val backdropCapture = LocalAppBackdropCapture.current
+
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -1394,9 +1475,23 @@ fun LiquidGlassBottomBar(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(26.dp))
-                .background(navGlassFill)
-                .border(0.95.dp, navGlassBorder, RoundedCornerShape(26.dp))
+                .then(
+                    if (glassConfig.customGlassEnabled) {
+                        Modifier.liquidGlassBackdropRefraction(
+                            backdropLayer = backdropCapture?.layer,
+                            backdropCoordsProvider = backdropCapture?.getRootCoordinates,
+                            cornerRadiusDp = glassConfig.cornerRadiusDp.coerceAtLeast(18f).dp,
+                            config = glassConfig,
+                            accentColor = dashColor,
+                            isDarkTheme = isDarkTheme
+                        )
+                    } else {
+                        Modifier
+                            .clip(RoundedCornerShape(26.dp))
+                            .background(navGlassFill)
+                            .border(0.95.dp, navGlassBorder, RoundedCornerShape(26.dp))
+                    }
+                )
                 .padding(horizontal = 6.dp, vertical = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -1489,13 +1584,26 @@ private fun BottomNavItem(
         label = "nav_tint"
     )
 
+    val glassConfig = LocalLiquidGlassConfig.current
     Box(
         modifier = modifier
             .height(48.dp)
             .minimumInteractiveComponentSize()
-            .clip(RoundedCornerShape(18.dp))
-            .background(bgColor)
-            .border(0.9.dp, borderColor, RoundedCornerShape(18.dp))
+            .then(
+                if (glassConfig.customGlassEnabled && isSelected) {
+                    Modifier.liquidGlassSurface(
+                        accentColor = activeColor,
+                        isDarkTheme = isDarkTheme,
+                        isButton = true,
+                        cornerRadiusOverrideDp = 18.dp
+                    )
+                } else {
+                    Modifier
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(bgColor)
+                        .border(0.9.dp, borderColor, RoundedCornerShape(18.dp))
+                }
+            )
             .clickable(onClick = onClick)
             .testTag(testTag),
         contentAlignment = Alignment.Center

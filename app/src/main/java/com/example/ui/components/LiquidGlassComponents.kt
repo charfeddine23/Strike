@@ -86,6 +86,7 @@ import com.example.ui.theme.GlassBorderBrushLight
 import com.example.ui.theme.GlassCardSurfaceLight
 import com.example.ui.theme.GlassDarkPanel
 import com.example.ui.theme.LocalAppDarkTheme
+import com.example.ui.theme.LocalLiquidGlassConfig
 import com.example.ui.theme.NeonAmber
 import com.example.ui.theme.NeonCyan
 import com.example.ui.theme.NeonEmerald
@@ -104,9 +105,18 @@ fun LiquidGlassBackground(
     darkTheme: Boolean = LocalAppDarkTheme.current,
     content: @Composable BoxScope.() -> Unit
 ) {
+    val glassConfig = LocalLiquidGlassConfig.current
     val infiniteTransition = rememberInfiniteTransition(label = "ambient_liquid_glass")
-    val minAlpha = if (darkTheme) 0.25f else 0.16f
-    val maxAlpha = if (darkTheme) 0.45f else 0.28f
+    val minAlpha = if (darkTheme) {
+        if (glassConfig.customGlassEnabled) 0.36f else 0.25f
+    } else {
+        if (glassConfig.customGlassEnabled) 0.24f else 0.16f
+    }
+    val maxAlpha = if (darkTheme) {
+        if (glassConfig.customGlassEnabled) 0.58f else 0.45f
+    } else {
+        if (glassConfig.customGlassEnabled) 0.38f else 0.28f
+    }
     val pulseAlphaState = infiniteTransition.animateFloat(
         initialValue = minAlpha,
         targetValue = maxAlpha,
@@ -170,10 +180,8 @@ fun LiquidGlassBackground(
 /**
  * Liquid Glass v5 Card Component
  * Implements refined multi-layer frosted depth:
- * - Subtle ambient drop shadow for elevation
- * - Crystalline translucent glass surface gradient
- * - Ultra-thin, semi-transparent glowing border with soft cyan & pure white highlights
- * - Specular top-light refraction edge
+ * - When Custom Liquid Glass Mode is active, drives full AGSL ShaderBrush refraction,
+ *   corner radius, specular rim, chromatic dispersion, and tint scrim from [LocalLiquidGlassConfig].
  */
 @Composable
 fun LiquidGlassCard(
@@ -185,8 +193,11 @@ fun LiquidGlassCard(
     testTag: String? = null,
     content: @Composable BoxScope.() -> Unit
 ) {
+    val glassConfig = LocalLiquidGlassConfig.current
+    val useCustomGlass = glassConfig.customGlassEnabled
+    val resolvedShape = if (useCustomGlass) RoundedCornerShape(glassConfig.cornerRadiusDp.dp) else shape
     val borderBrush = if (darkTheme) GlassBorderBrushDark else GlassBorderBrushLight
-    val cardShadowElevation = if (darkTheme) 4.dp else 7.dp
+    val cardShadowElevation = if (useCustomGlass) 2.dp else if (darkTheme) 4.dp else 7.dp
     val cardShadowSpotColor = if (darkTheme) Color.Transparent else Color(0x180F172A)
     val cardShadowAmbientColor = if (darkTheme) Color.Transparent else Color(0x140284C7)
 
@@ -194,31 +205,43 @@ fun LiquidGlassCard(
         .then(if (testTag != null) Modifier.testTag(testTag) else Modifier)
         .shadow(
             elevation = cardShadowElevation,
-            shape = shape,
+            shape = resolvedShape,
             clip = false,
             ambientColor = cardShadowAmbientColor,
             spotColor = cardShadowSpotColor
         )
-        .clip(shape)
         .then(
-            if (darkTheme) {
-                Modifier.background(GlassDarkPanel)
+            if (useCustomGlass) {
+                Modifier.liquidGlassSurface(
+                    shape = resolvedShape,
+                    accentColor = if (darkTheme) NeonCyan else DayCyan,
+                    isDarkTheme = darkTheme,
+                    isButton = onClick != null
+                )
             } else {
-                Modifier.background(GlassCardSurfaceLight)
+                Modifier
+                    .clip(resolvedShape)
+                    .then(
+                        if (darkTheme) {
+                            Modifier.background(GlassDarkPanel)
+                        } else {
+                            Modifier.background(GlassCardSurfaceLight)
+                        }
+                    )
+                    .border(borderWidth, borderBrush, resolvedShape)
+                    .drawBehind {
+                        // Specular top-edge glass sheen in day mode
+                        if (!darkTheme) {
+                            drawLine(
+                                color = Color(0x99FFFFFF),
+                                start = Offset(12.dp.toPx(), 1.dp.toPx()),
+                                end = Offset(size.width - 12.dp.toPx(), 1.dp.toPx()),
+                                strokeWidth = 1.2.dp.toPx()
+                            )
+                        }
+                    }
             }
         )
-        .border(borderWidth, borderBrush, shape)
-        .drawBehind {
-            // Specular top-edge glass sheen in day mode
-            if (!darkTheme) {
-                drawLine(
-                    color = Color(0x99FFFFFF),
-                    start = Offset(12.dp.toPx(), 1.dp.toPx()),
-                    end = Offset(size.width - 12.dp.toPx(), 1.dp.toPx()),
-                    strokeWidth = 1.2.dp.toPx()
-                )
-            }
-        }
 
     val finalModifier = if (onClick != null) {
         baseModifier.clickable(onClick = onClick)
@@ -244,14 +267,33 @@ fun LiquidGlassInnerPanel(
     darkTheme: Boolean = LocalAppDarkTheme.current,
     content: @Composable BoxScope.() -> Unit
 ) {
+    val glassConfig = LocalLiquidGlassConfig.current
+    val useCustomGlass = glassConfig.customGlassEnabled
+    val resolvedShape = if (useCustomGlass) {
+        RoundedCornerShape((glassConfig.cornerRadiusDp * 0.65f).coerceIn(8f, 24f).dp)
+    } else {
+        shape
+    }
     val bgColor = if (darkTheme) Color(0x221E293B) else Color(0x66F1F5F9)
     val borderColor = if (darkTheme) Color(0x3538BDF8) else Color(0x40CBD5E1)
 
     Box(
         modifier = modifier
-            .clip(shape)
-            .background(bgColor)
-            .border(1.dp, borderColor, shape)
+            .then(
+                if (useCustomGlass) {
+                    Modifier.liquidGlassSurface(
+                        shape = resolvedShape,
+                        accentColor = if (darkTheme) NeonCyan else DayCyan,
+                        isDarkTheme = darkTheme,
+                        cornerRadiusOverrideDp = (glassConfig.cornerRadiusDp * 0.65f).coerceIn(8f, 24f).dp
+                    )
+                } else {
+                    Modifier
+                        .clip(resolvedShape)
+                        .background(bgColor)
+                        .border(1.dp, borderColor, resolvedShape)
+                }
+            )
             .padding(horizontal = 12.dp, vertical = 8.dp),
         content = content
     )

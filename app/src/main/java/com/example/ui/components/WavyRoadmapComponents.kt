@@ -919,7 +919,7 @@ private fun StationGlassRewardCard(
         ) {
             when (station.state) {
                 StationState.UNLOCKED -> {
-                    Button(
+                    GlassButton(
                         onClick = onClaim,
                         colors = ButtonDefaults.buttonColors(containerColor = mintTone),
                         shape = RoundedCornerShape(10.dp),

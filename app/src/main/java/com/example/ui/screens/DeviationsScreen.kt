@@ -46,7 +46,6 @@ import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -96,8 +95,11 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
 import com.example.data.deviations.DeviationsManager
+import com.example.ui.components.GlassButton
 import com.example.ui.components.LiquidGlassCard
 import com.example.ui.components.LuxuryGlassConfirmDialog
+import com.example.ui.components.liquidGlassSurface
+import com.example.ui.theme.LocalLiquidGlassConfig
 import com.example.ui.theme.CaveatHandwriting
 import com.example.ui.theme.DayCyan
 import com.example.ui.theme.DayOrange
@@ -1977,22 +1979,34 @@ fun LuxuryCyberRankFrame(
     val isAr = currentLang == "ar"
     val cyanAccent = if (isDarkTheme) NeonCyan else DayCyan
     val purpleAccent = if (isDarkTheme) Color(0xFFC084FC) else DayPurple
+    val useCustomGlass = LocalLiquidGlassConfig.current.customGlassEnabled
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(22.dp))
-            .background(if (isDarkTheme) Color(0xD90B132B) else Color(0xFAFFFFFF))
-            .border(
-                1.5.dp,
-                Brush.horizontalGradient(
-                    listOf(
-                        cyanAccent,
-                        if (isDarkTheme) Color(0xFF818CF8) else Color(0xFF4F46E5),
-                        purpleAccent,
-                        cyanAccent
+            .then(
+                if (useCustomGlass) {
+                    Modifier.liquidGlassSurface(
+                        accentColor = cyanAccent,
+                        isDarkTheme = isDarkTheme,
+                        cornerRadiusOverrideDp = 22.dp
                     )
-                ),
-                RoundedCornerShape(22.dp)
+                } else {
+                    Modifier
+                        .clip(RoundedCornerShape(22.dp))
+                        .background(if (isDarkTheme) Color(0xD90B132B) else Color(0xFAFFFFFF))
+                        .border(
+                            1.5.dp,
+                            Brush.horizontalGradient(
+                                listOf(
+                                    cyanAccent,
+                                    if (isDarkTheme) Color(0xFF818CF8) else Color(0xFF4F46E5),
+                                    purpleAccent,
+                                    cyanAccent
+                                )
+                            ),
+                            RoundedCornerShape(22.dp)
+                        )
+                }
             )
             .padding(18.dp)
             .testTag("cyber_rank_frame")
@@ -2023,7 +2037,7 @@ fun LuxuryCyberRankFrame(
                     )
                 }
 
-                Button(
+                GlassButton(
                     onClick = onInspectAllTiers,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = if (isDarkTheme) Color(0x331E293B) else cyanAccent.copy(alpha = 0.12f)

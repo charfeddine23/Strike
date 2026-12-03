@@ -2,6 +2,7 @@ package com.example
 
 import android.content.Context
 import android.os.Looper
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.getBoundsInRoot
@@ -16,6 +17,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import com.example.data.flame.FlameManager
@@ -31,6 +33,7 @@ import com.example.data.roadmap.XpCalculationEngine
 import com.example.ui.components.RoadmapBiome
 import com.example.ui.components.roadmapBiomeStateForStation
 import com.example.ui.theme.AppThemeMode
+import com.example.ui.theme.LiquidGlassConfigDefaults
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -149,6 +152,14 @@ class RoadmapAndThemeEnhancementsTest {
             composeRule.onAllNodesWithTag("settings_drawer_panel").fetchSemanticsNodes().isNotEmpty()
         }
 
+        // Theme controls moved out of Settings drawer into Appearance hub
+        assertEquals(0, composeRule.onAllNodesWithTag("theme_mode_dark").fetchSemanticsNodes().size)
+        composeRule.onNodeWithTag("settings_open_appearance_btn").performScrollTo().performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000L) {
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+            composeRule.onAllNodesWithTag("appearance_settings_sheet").fetchSemanticsNodes().isNotEmpty()
+        }
+
         // Switch to Day (Light) Mode
         composeRule.onNodeWithTag("theme_mode_light").performScrollTo().performClick()
         composeRule.waitForIdle()
@@ -163,6 +174,81 @@ class RoadmapAndThemeEnhancementsTest {
         composeRule.onNodeWithTag("theme_mode_system").performScrollTo().performClick()
         composeRule.waitForIdle()
         assertEquals(AppThemeMode.SYSTEM, SecurityPreferences(ctx).themeMode)
+    }
+
+    @Test
+    fun appearanceAndLiquidGlassLab_controlsCustomGlassModeAndAll10OpticsUniformsWithReset() {
+        val ctx = ApplicationProvider.getApplicationContext<Context>()
+        assertFalse(SecurityPreferences(ctx).liquidGlassConfig.customGlassEnabled)
+
+        enterMainAppFromHeatmap()
+        composeRule.onNodeWithTag("top_bar_settings_btn").performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000L) {
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+            composeRule.onAllNodesWithTag("settings_drawer_panel").fetchSemanticsNodes().isNotEmpty()
+        }
+
+        composeRule.onNodeWithTag("settings_open_appearance_btn").performScrollTo().performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000L) {
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+            composeRule.onAllNodesWithTag("appearance_settings_sheet").fetchSemanticsNodes().isNotEmpty()
+        }
+
+        // Enable Custom Liquid Glass Mode across the app
+        composeRule.onNodeWithTag("custom_glass_enabled_switch").performScrollTo().performClick()
+        composeRule.waitForIdle()
+        assertTrue(SecurityPreferences(ctx).liquidGlassConfig.customGlassEnabled)
+
+        // Open Liquid Glass Lab (AGSL)
+        composeRule.onNodeWithTag("open_liquid_glass_lab_btn").performScrollTo().performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000L) {
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+            composeRule.onAllNodesWithTag("liquid_glass_lab_sheet").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("lab_refraction_stage").assertIsDisplayed()
+        composeRule.onNodeWithTag("lab_preview_glass_card").assertIsDisplayed()
+        composeRule.onNodeWithTag("lab_optics_controls_panel").assertIsDisplayed()
+
+        // Adjust the 4 new real-time AGSL optical refraction sliders
+        composeRule.onNodeWithTag("lab_slider_edge_falloff")
+            .performScrollTo()
+            .performSemanticsAction(SemanticsActions.SetProgress) { it(0.50f) }
+        composeRule.onNodeWithTag("lab_slider_lens_zoom")
+            .performScrollTo()
+            .performSemanticsAction(SemanticsActions.SetProgress) { it(1.12f) }
+        composeRule.onNodeWithTag("lab_slider_refraction_curve")
+            .performScrollTo()
+            .performSemanticsAction(SemanticsActions.SetProgress) { it(3.4f) }
+        composeRule.onNodeWithTag("lab_slider_dispersion")
+            .performScrollTo()
+            .performSemanticsAction(SemanticsActions.SetProgress) { it(0.24f) }
+        composeRule.waitForIdle()
+
+        val updated = SecurityPreferences(ctx).liquidGlassConfig
+        assertEquals(0.50f, updated.edgeFalloff, 0.01f)
+        assertEquals(1.12f, updated.lensZoom, 0.01f)
+        assertEquals(3.4f, updated.refractionCurve, 0.05f)
+        assertEquals(0.24f, updated.dispersion, 0.01f)
+        assertTrue(updated.customGlassEnabled)
+
+        // Reset button in Optics & Shader Controls resets all 10 optics values to defaults
+        composeRule.onNodeWithTag("lab_reset_optics_btn").performScrollTo().performClick()
+        composeRule.waitForIdle()
+
+        val afterReset = SecurityPreferences(ctx).liquidGlassConfig
+        assertEquals(LiquidGlassConfigDefaults.CORNER_RADIUS_DP, afterReset.cornerRadiusDp, 0.01f)
+        assertEquals(LiquidGlassConfigDefaults.BLUR_INTENSITY_DP, afterReset.blurIntensityDp, 0.01f)
+        assertEquals(LiquidGlassConfigDefaults.REFRACTION, afterReset.refraction, 0.01f)
+        assertEquals(LiquidGlassConfigDefaults.SPECULAR_RIM, afterReset.specularRim, 0.01f)
+        assertEquals(LiquidGlassConfigDefaults.TINT_SCRIM, afterReset.tintScrim, 0.01f)
+        assertEquals(LiquidGlassConfigDefaults.ACCENT_GLOW, afterReset.accentGlow, 0.01f)
+        assertEquals(LiquidGlassConfigDefaults.EDGE_FALLOFF, afterReset.edgeFalloff, 0.01f)
+        assertEquals(LiquidGlassConfigDefaults.LENS_ZOOM, afterReset.lensZoom, 0.01f)
+        assertEquals(LiquidGlassConfigDefaults.REFRACTION_CURVE, afterReset.refractionCurve, 0.01f)
+        assertEquals(LiquidGlassConfigDefaults.DISPERSION, afterReset.dispersion, 0.01f)
+        assertTrue(afterReset.customGlassEnabled)
     }
 
     @Test

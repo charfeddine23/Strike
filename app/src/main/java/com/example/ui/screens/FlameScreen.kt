@@ -100,6 +100,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import com.example.ui.components.DeflameAdjustmentDialog
 import com.example.ui.components.FLAME_MAX_SCALE_SCORE
+import com.example.ui.components.GlassButton
+import com.example.ui.components.liquidGlassSurface
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.roundToInt
@@ -1511,7 +1513,7 @@ private fun FlameSettingsAndSimulatorSheet(
                                 .testTag("sheet_flame_score_input")
                         )
 
-                        Button(
+                        GlassButton(
                             onClick = {
                                 val num = customScoreInput.toDoubleOrNull()
                                 if (num != null && num.isFinite() && num >= 0.0) {
@@ -1691,7 +1693,7 @@ private fun FlameSettingsAndSimulatorSheet(
                     Spacer(modifier = Modifier.height(14.dp))
 
                     // Clear Activity Log Action Button
-                    Button(
+                    GlassButton(
                         onClick = onClearLogs,
                         colors = ButtonDefaults.buttonColors(
                             containerColor = accentRose.copy(alpha = if (isDarkTheme) 0.16f else 0.12f)
@@ -2412,12 +2414,25 @@ private fun FlameDockPillButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val glassConfig = com.example.ui.theme.LocalLiquidGlassConfig.current
     Row(
         modifier = modifier
             .height(48.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .background(accent.copy(alpha = if (isDarkTheme) 0.14f else 0.10f))
-            .border(1.dp, accent.copy(alpha = if (isDarkTheme) 0.45f else 0.35f), RoundedCornerShape(14.dp))
+            .then(
+                if (glassConfig.customGlassEnabled) {
+                    Modifier.liquidGlassSurface(
+                        accentColor = accent,
+                        isDarkTheme = isDarkTheme,
+                        isButton = true,
+                        cornerRadiusOverrideDp = 14.dp
+                    )
+                } else {
+                    Modifier
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(accent.copy(alpha = if (isDarkTheme) 0.14f else 0.10f))
+                        .border(1.dp, accent.copy(alpha = if (isDarkTheme) 0.45f else 0.35f), RoundedCornerShape(14.dp))
+                }
+            )
             .clickable(onClick = onClick)
             .padding(horizontal = 8.dp)
             .testTag(testTag),

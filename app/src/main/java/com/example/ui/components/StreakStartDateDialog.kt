@@ -209,7 +209,7 @@ fun StreakStartDateDialog(
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
         CompositionLocalProvider(LocalLayoutDirection provides effectiveLayoutDirection) {
-            Surface(
+            GlassSurface(
                 modifier = Modifier
                     .fillMaxWidth(0.94f)
                     .heightIn(max = 760.dp)
@@ -879,7 +879,7 @@ fun StreakStartDateDialog(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        OutlinedButton(
+                        GlassOutlinedButton(
                             onClick = onDismiss,
                             modifier = Modifier
                                 .weight(1f)
@@ -899,7 +899,7 @@ fun StreakStartDateDialog(
                             )
                         }
 
-                        Button(
+                        GlassButton(
                             onClick = {
                                 viewModel.recalculateFlameScoreFromStartDate(
                                     startDateStr = globalStartDate,

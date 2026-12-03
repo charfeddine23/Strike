@@ -104,6 +104,8 @@ import com.example.ui.components.GlassTypeBadge
 import com.example.ui.components.LiquidGlassCard
 import com.example.ui.components.StrikerStatus
 import com.example.ui.components.StrikerStatusBadge
+import com.example.ui.components.liquidGlassSurface
+import com.example.ui.theme.LocalLiquidGlassConfig
 import com.example.ui.theme.DayCyan
 import com.example.ui.theme.DayEmerald
 import com.example.ui.theme.DayOrange
@@ -185,12 +187,25 @@ fun DashboardScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
+                            val useCustomGlass = LocalLiquidGlassConfig.current.customGlassEnabled
                             Row(
                                 modifier = Modifier
                                     .minimumInteractiveComponentSize()
-                                    .clip(RoundedCornerShape(14.dp))
-                                    .background(if (isDarkTheme) Color(0x281E293B) else Color(0xE8FFFFFF))
-                                    .border(1.dp, accentCyan.copy(alpha = 0.45f), RoundedCornerShape(14.dp))
+                                    .then(
+                                        if (useCustomGlass) {
+                                            Modifier.liquidGlassSurface(
+                                                accentColor = accentCyan,
+                                                isDarkTheme = isDarkTheme,
+                                                isButton = true,
+                                                cornerRadiusOverrideDp = 14.dp
+                                            )
+                                        } else {
+                                            Modifier
+                                                .clip(RoundedCornerShape(14.dp))
+                                                .background(if (isDarkTheme) Color(0x281E293B) else Color(0xE8FFFFFF))
+                                                .border(1.dp, accentCyan.copy(alpha = 0.45f), RoundedCornerShape(14.dp))
+                                        }
+                                    )
                                     .clickable {
                                         HapticHelper.triggerActionHaptic(context, isHapticFeedbackEnabled)
                                         onNavigateBack()
@@ -276,22 +291,35 @@ fun DashboardScreen(
 
                     Box(contentAlignment = Alignment.TopEnd) {
                         val sortAccent = if (isDarkTheme) NeonCyan else DayCyan
+                        val useCustomGlass = LocalLiquidGlassConfig.current.customGlassEnabled
                         Box(
                             modifier = Modifier
                                 .size(48.dp)
-                                .clip(RoundedCornerShape(16.dp))
-                                .background(
-                                    Brush.linearGradient(
-                                        listOf(
-                                            sortAccent.copy(alpha = if (isDarkTheme) 0.18f else 0.14f),
-                                            NeonViolet.copy(alpha = if (isDarkTheme) 0.12f else 0.08f)
+                                .then(
+                                    if (useCustomGlass) {
+                                        Modifier.liquidGlassSurface(
+                                            accentColor = sortAccent,
+                                            isDarkTheme = isDarkTheme,
+                                            isButton = true,
+                                            cornerRadiusOverrideDp = 16.dp
                                         )
-                                    )
-                                )
-                                .border(
-                                    1.2.dp,
-                                    sortAccent.copy(alpha = if (showSortMenu) 0.9f else 0.45f),
-                                    RoundedCornerShape(16.dp)
+                                    } else {
+                                        Modifier
+                                            .clip(RoundedCornerShape(16.dp))
+                                            .background(
+                                                Brush.linearGradient(
+                                                    listOf(
+                                                        sortAccent.copy(alpha = if (isDarkTheme) 0.18f else 0.14f),
+                                                        NeonViolet.copy(alpha = if (isDarkTheme) 0.12f else 0.08f)
+                                                    )
+                                                )
+                                            )
+                                            .border(
+                                                1.2.dp,
+                                                sortAccent.copy(alpha = if (showSortMenu) 0.9f else 0.45f),
+                                                RoundedCornerShape(16.dp)
+                                            )
+                                    }
                                 )
                                 .clickable {
                                     HapticHelper.triggerActionHaptic(context, isHapticFeedbackEnabled)
@@ -333,23 +361,36 @@ fun DashboardScreen(
                     Spacer(modifier = Modifier.width(8.dp))
 
                     val dashAccent = if (isDarkTheme) NeonViolet else DayPurple
+                    val useCustomGlassDash = LocalLiquidGlassConfig.current.customGlassEnabled
                     Box(
                         modifier = Modifier
                             .size(48.dp)
                             .minimumInteractiveComponentSize()
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(
-                                Brush.linearGradient(
-                                    listOf(
-                                        accentCyan.copy(alpha = if (isDashboardOpen) 0.28f else if (isDarkTheme) 0.18f else 0.14f),
-                                        dashAccent.copy(alpha = if (isDashboardOpen) 0.26f else if (isDarkTheme) 0.14f else 0.10f)
+                            .then(
+                                if (useCustomGlassDash) {
+                                    Modifier.liquidGlassSurface(
+                                        accentColor = if (isDashboardOpen) accentCyan else dashAccent,
+                                        isDarkTheme = isDarkTheme,
+                                        isButton = true,
+                                        cornerRadiusOverrideDp = 16.dp
                                     )
-                                )
-                            )
-                            .border(
-                                1.2.dp,
-                                (if (isDashboardOpen) accentCyan else dashAccent).copy(alpha = if (isDashboardOpen) 0.95f else 0.50f),
-                                RoundedCornerShape(16.dp)
+                                } else {
+                                    Modifier
+                                        .clip(RoundedCornerShape(16.dp))
+                                        .background(
+                                            Brush.linearGradient(
+                                                listOf(
+                                                    accentCyan.copy(alpha = if (isDashboardOpen) 0.28f else if (isDarkTheme) 0.18f else 0.14f),
+                                                    dashAccent.copy(alpha = if (isDashboardOpen) 0.26f else if (isDarkTheme) 0.14f else 0.10f)
+                                                )
+                                            )
+                                        )
+                                        .border(
+                                            1.2.dp,
+                                            (if (isDashboardOpen) accentCyan else dashAccent).copy(alpha = if (isDashboardOpen) 0.95f else 0.50f),
+                                            RoundedCornerShape(16.dp)
+                                        )
+                                }
                             )
                             .clickable {
                                 HapticHelper.triggerActionHaptic(context, isHapticFeedbackEnabled)
@@ -421,11 +462,24 @@ fun DashboardScreen(
                             }
                             val textColor = if (isSelected) accentColor else MaterialTheme.colorScheme.onSurface
 
+                            val useCustomGlassChip = LocalLiquidGlassConfig.current.customGlassEnabled
                             Box(
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(chipBg)
-                                    .border(1.5.dp, chipBorder, RoundedCornerShape(12.dp))
+                                    .then(
+                                        if (useCustomGlassChip) {
+                                            Modifier.liquidGlassSurface(
+                                                accentColor = accentColor,
+                                                isDarkTheme = isDarkTheme,
+                                                isButton = true,
+                                                cornerRadiusOverrideDp = 12.dp
+                                            )
+                                        } else {
+                                            Modifier
+                                                .clip(RoundedCornerShape(12.dp))
+                                                .background(chipBg)
+                                                .border(1.5.dp, chipBorder, RoundedCornerShape(12.dp))
+                                        }
+                                    )
                                     .clickable {
                                         if (isSelected && opt != "ALL") {
                                             viewModel.setFilterType("ALL")
@@ -496,17 +550,30 @@ fun DashboardScreen(
                     ) {
                         items(statusOptions) { (opt, label, color) ->
                             val isSelected = statusFilter == opt
+                            val useCustomGlassChip = LocalLiquidGlassConfig.current.customGlassEnabled
                             Box(
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(
-                                        if (isSelected) color.copy(alpha = if (isDarkTheme) 0.22f else 0.15f)
-                                        else if (isDarkTheme) Color(0x10FFFFFF) else Color(0x99FFFFFF)
-                                    )
-                                    .border(
-                                        1.dp,
-                                        if (isSelected) color else if (isDarkTheme) Color(0x20FFFFFF) else Color(0x45CBD5E1),
-                                        RoundedCornerShape(10.dp)
+                                    .then(
+                                        if (useCustomGlassChip) {
+                                            Modifier.liquidGlassSurface(
+                                                accentColor = color,
+                                                isDarkTheme = isDarkTheme,
+                                                isButton = true,
+                                                cornerRadiusOverrideDp = 10.dp
+                                            )
+                                        } else {
+                                            Modifier
+                                                .clip(RoundedCornerShape(10.dp))
+                                                .background(
+                                                    if (isSelected) color.copy(alpha = if (isDarkTheme) 0.22f else 0.15f)
+                                                    else if (isDarkTheme) Color(0x10FFFFFF) else Color(0x99FFFFFF)
+                                                )
+                                                .border(
+                                                    1.dp,
+                                                    if (isSelected) color else if (isDarkTheme) Color(0x20FFFFFF) else Color(0x45CBD5E1),
+                                                    RoundedCornerShape(10.dp)
+                                                )
+                                        }
                                     )
                                     .clickable {
                                         HapticHelper.triggerActionHaptic(context, isHapticFeedbackEnabled)

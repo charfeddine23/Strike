@@ -322,7 +322,7 @@ fun FullscreenFingerprintUnlockScreen(
 
             Spacer(modifier = Modifier.height(32.dp))
 
-            Button(
+            GlassButton(
                 onClick = {
                     HapticHelper.triggerActionHaptic(context, isHapticEnabled)
                     view.playSoundEffect(SoundEffectConstants.CLICK)
@@ -353,7 +353,7 @@ fun FullscreenFingerprintUnlockScreen(
 
             if (availability == BiometricAvailability.NONE_ENROLLED) {
                 Spacer(modifier = Modifier.height(10.dp))
-                OutlinedButton(
+                GlassOutlinedButton(
                     onClick = { FingerprintAuthHelper.openSecuritySettings(context) },
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier

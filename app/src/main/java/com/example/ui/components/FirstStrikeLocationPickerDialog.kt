@@ -1070,7 +1070,7 @@ fun FirstStrikeLocationPickerDialog(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     if (initialLat != null && initialLng != null) {
-                        OutlinedButton(
+                        GlassOutlinedButton(
                             onClick = onClear,
                             shape = RoundedCornerShape(14.dp),
                             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
@@ -1088,7 +1088,7 @@ fun FirstStrikeLocationPickerDialog(
                         }
                     }
 
-                    Button(
+                    GlassButton(
                         onClick = {
                             val cleanPlace = NominatimGeocoder.stripTifinagh(selectedPlaceName)
                             onConfirmWithCategory?.invoke(selectedLat, selectedLng, cleanPlace, isFirstStrikeSelected)

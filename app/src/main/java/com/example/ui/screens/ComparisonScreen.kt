@@ -34,7 +34,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
@@ -64,6 +63,7 @@ import com.example.R
 import com.example.data.model.Individual
 import com.example.ui.components.AnimatedVsSwapButton
 import com.example.ui.components.ComparisonRadarChart
+import com.example.ui.components.GlassSurface
 import com.example.ui.components.GlassTypeBadge
 import com.example.ui.components.LiquidGlassCard
 import com.example.ui.components.SharedVsUniqueTagsMatrix
@@ -80,6 +80,7 @@ import com.example.ui.theme.DayPurple
 import com.example.ui.theme.DayTextPrimary
 import com.example.ui.theme.DayTextSecondary
 import com.example.ui.theme.LocalAppDarkTheme
+import com.example.ui.theme.LocalLiquidGlassConfig
 import com.example.ui.theme.LocalScaffoldContentPadding
 import com.example.ui.theme.NeonAmber
 import com.example.ui.theme.NeonCyan
@@ -540,8 +541,9 @@ private fun LuxuryComparisonPersonPickerDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
+        val useCustomGlass = LocalLiquidGlassConfig.current.customGlassEnabled
         CompositionLocalProvider(LocalLayoutDirection provides layoutDir) {
-            Surface(
+            GlassSurface(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 18.dp, vertical = 24.dp)
@@ -553,8 +555,12 @@ private fun LuxuryComparisonPersonPickerDialog(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(sheetGradient, RoundedCornerShape(26.dp))
-                        .border(1.2.dp, borderBrush, RoundedCornerShape(26.dp))
+                        .then(
+                            if (useCustomGlass) Modifier
+                            else Modifier
+                                .background(sheetGradient, RoundedCornerShape(26.dp))
+                                .border(1.2.dp, borderBrush, RoundedCornerShape(26.dp))
+                        )
                         .padding(18.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
