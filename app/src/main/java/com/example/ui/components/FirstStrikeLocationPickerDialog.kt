@@ -81,6 +81,7 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -89,6 +90,7 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -110,6 +112,7 @@ import com.example.ui.map.isRobolectricRuntime
 import com.example.ui.theme.DayCyan
 import com.example.ui.theme.DayTextPrimary
 import com.example.ui.theme.LocalAppDarkTheme
+import com.example.ui.theme.LocalLiquidGlassConfig
 import com.example.ui.theme.NeonAmber
 import com.example.ui.theme.NeonCyan
 import com.example.ui.theme.NeonEmerald
@@ -274,9 +277,14 @@ fun FirstStrikeLocationPickerDialog(
                 .fillMaxWidth()
                 .widthIn(max = 580.dp)
                 .heightIn(max = maxHeight)
-                .clip(RoundedCornerShape(24.dp))
-                .background(bgColor)
-                .border(1.2.dp, borderColor, RoundedCornerShape(24.dp))
+                .pickerGlassOrStandardSurface(
+                    accentColor = activeAccent,
+                    isDarkTheme = isDarkTheme,
+                    fallbackBg = bgColor,
+                    fallbackBorder = borderColor,
+                    fallbackCornerDp = 24.dp,
+                    fallbackBorderWidth = 1.2.dp
+                )
                 .padding(12.dp)
                 .testTag("first_strike_picker_dialog"),
             verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -296,9 +304,15 @@ fun FirstStrikeLocationPickerDialog(
                         modifier = Modifier
                             .minimumInteractiveComponentSize()
                             .size(48.dp)
-                            .clip(CircleShape)
-                            .background(panelBg)
-                            .border(1.dp, borderColor, CircleShape)
+                            .pickerGlassOrStandardSurface(
+                                shape = CircleShape,
+                                accentColor = accentCyan,
+                                isDarkTheme = isDarkTheme,
+                                fallbackBg = panelBg,
+                                fallbackBorder = borderColor,
+                                isButton = true,
+                                cornerRadiusOverrideDp = 24.dp
+                            )
                             .testTag("picker_close_btn")
                     ) {
                         Icon(
@@ -398,9 +412,15 @@ fun FirstStrikeLocationPickerDialog(
                         modifier = Modifier
                             .minimumInteractiveComponentSize()
                             .size(48.dp)
-                            .clip(CircleShape)
-                            .background(panelBg)
-                            .border(1.dp, borderColor, CircleShape)
+                            .pickerGlassOrStandardSurface(
+                                shape = CircleShape,
+                                accentColor = NeonEmerald,
+                                isDarkTheme = isDarkTheme,
+                                fallbackBg = panelBg,
+                                fallbackBorder = borderColor,
+                                isButton = true,
+                                cornerRadiusOverrideDp = 24.dp
+                            )
                             .testTag("picker_gps_btn")
                     ) {
                         Icon(
@@ -781,9 +801,13 @@ fun FirstStrikeLocationPickerDialog(
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(max = (compactMapHeight - 12.dp).coerceAtLeast(110.dp))
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(panelBg)
-                            .border(1.dp, borderColor, RoundedCornerShape(16.dp))
+                            .pickerGlassOrStandardSurface(
+                                accentColor = activeAccent,
+                                isDarkTheme = isDarkTheme,
+                                fallbackBg = panelBg,
+                                fallbackBorder = borderColor,
+                                fallbackCornerDp = 16.dp
+                            )
                             .testTag("picker_search_results"),
                         contentPadding = PaddingValues(6.dp),
                         verticalArrangement = Arrangement.spacedBy(4.dp)
@@ -851,11 +875,16 @@ fun FirstStrikeLocationPickerDialog(
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(panelBg)
-                        .border(0.9.dp, borderColor.copy(alpha = 0.65f), RoundedCornerShape(14.dp))
-                        .padding(horizontal = 10.dp, vertical = 7.dp)
-                        .testTag("picker_person_locations_strip"),
+                                .pickerGlassOrStandardSurface(
+                                    accentColor = activeAccent,
+                                    isDarkTheme = isDarkTheme,
+                                    fallbackBg = panelBg,
+                                    fallbackBorder = borderColor.copy(alpha = 0.65f),
+                                    fallbackCornerDp = 14.dp,
+                                    fallbackBorderWidth = 0.9.dp
+                                )
+                                .padding(horizontal = 10.dp, vertical = 7.dp)
+                                .testTag("picker_person_locations_strip"),
                     verticalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
                     val ownerLabel = personName?.takeIf { it.isNotBlank() }
@@ -925,9 +954,14 @@ fun FirstStrikeLocationPickerDialog(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(18.dp))
-                            .background(panelBg)
-                            .border(1.1.dp, borderColor, RoundedCornerShape(18.dp))
+                            .pickerGlassOrStandardSurface(
+                                accentColor = activeAccent,
+                                isDarkTheme = isDarkTheme,
+                                fallbackBg = panelBg,
+                                fallbackBorder = borderColor,
+                                fallbackCornerDp = 18.dp,
+                                fallbackBorderWidth = 1.1.dp
+                            )
                             .padding(horizontal = 14.dp, vertical = 10.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
@@ -1059,9 +1093,14 @@ fun FirstStrikeLocationPickerDialog(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(18.dp))
-                    .background(panelBg)
-                    .border(1.1.dp, borderColor, RoundedCornerShape(18.dp))
+                    .pickerGlassOrStandardSurface(
+                        accentColor = activeAccent,
+                        isDarkTheme = isDarkTheme,
+                        fallbackBg = panelBg,
+                        fallbackBorder = borderColor,
+                        fallbackCornerDp = 18.dp,
+                        fallbackBorderWidth = 1.1.dp
+                    )
                     .padding(horizontal = 12.dp, vertical = 10.dp)
             ) {
                 Row(
@@ -1169,4 +1208,34 @@ internal fun resolveBestLocation(
     } catch (_: Throwable) {
         // Fallback ignored cleanly
     }
+}
+
+@Composable
+private fun Modifier.pickerGlassOrStandardSurface(
+    shape: Shape? = null,
+    accentColor: Color,
+    isDarkTheme: Boolean,
+    fallbackBg: Color,
+    fallbackBorder: Color,
+    isButton: Boolean = false,
+    cornerRadiusOverrideDp: Dp? = null,
+    fallbackCornerDp: Dp = 18.dp,
+    fallbackBorderWidth: Dp = 1.dp
+): Modifier {
+    val glassConfig = LocalLiquidGlassConfig.current
+    if (glassConfig.customGlassEnabled) {
+        return this.liquidGlassSurface(
+            shape = shape,
+            accentColor = accentColor,
+            isDarkTheme = isDarkTheme,
+            isButton = isButton,
+            configOverride = glassConfig,
+            cornerRadiusOverrideDp = cornerRadiusOverrideDp
+        )
+    }
+    val fallbackShape = shape ?: RoundedCornerShape(fallbackCornerDp)
+    return this
+        .clip(fallbackShape)
+        .background(fallbackBg)
+        .border(fallbackBorderWidth, fallbackBorder, fallbackShape)
 }

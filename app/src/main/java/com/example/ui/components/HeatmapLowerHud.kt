@@ -95,20 +95,45 @@ fun ElevatedSwipeUpBeaconPill(
         if (p <= 1f) -p * 3.0f else -(2f - p) * 3.0f
     }
 
+    val standardPillBg = if (isMapDark) {
+        Brush.horizontalGradient(
+            listOf(
+                Color(0xD80A1426),
+                Color(0xE8101E36),
+                Color(0xD80A1426)
+            )
+        )
+    } else {
+        Brush.horizontalGradient(
+            listOf(
+                Color(0xECFFFFFF),
+                Color(0xF2F0F9FF),
+                Color(0xECFFFFFF)
+            )
+        )
+    }
+
     Box(
         modifier = modifier
             .graphicsLayer {
                 translationY = ((floatProgress - 0.5f) * -4.dp.toPx())
             }
-            .liquidGlassSurface(
-                shape = RoundedCornerShape(50),
-                accentColor = accentCyan,
-                secondaryColor = NeonEmerald,
-                isDarkTheme = isMapDark,
-                isButton = true,
-                configOverride = glassConfig,
-                cornerRadiusOverrideDp = 24.dp,
-                forceGlass = true
+            .then(
+                if (glassConfig.customGlassEnabled) {
+                    Modifier.liquidGlassSurface(
+                        shape = RoundedCornerShape(50),
+                        accentColor = accentCyan,
+                        secondaryColor = NeonEmerald,
+                        isDarkTheme = isMapDark,
+                        isButton = true,
+                        configOverride = glassConfig,
+                        cornerRadiusOverrideDp = 24.dp
+                    )
+                } else {
+                    Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(standardPillBg)
+                }
             )
             .border(1.25.dp, borderSweep, RoundedCornerShape(50))
             .clickable(onClick = onClick)

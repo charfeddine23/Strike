@@ -81,12 +81,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -105,6 +107,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -975,17 +978,17 @@ fun FirstStrikeHeatmapScreen(
             }
         }
 
-        // 2. Floating Top Overlay Buttons (Search Individuals on Left, Filter Strip in Center)
+        // 2. Floating Top Overlay Buttons (Search Individuals on Left, Filter Strip)
         Row(
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .fillMaxWidth()
                 .windowInsetsPadding(WindowInsets.statusBars)
-                .padding(top = 12.dp, start = 14.dp, end = 72.dp),
+                .padding(top = 12.dp, start = 14.dp, end = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            // Left: Floating People Search & Pin Button (AGSL Liquid Glass)
+            // Left: Floating People Search & Pin Button (synced with app Liquid Glass settings)
             IconButton(
                 onClick = {
                     showPeopleSearchMenu = !showPeopleSearchMenu
@@ -994,20 +997,14 @@ fun FirstStrikeHeatmapScreen(
                 modifier = Modifier
                     .minimumInteractiveComponentSize()
                     .size(48.dp)
-                    .liquidGlassSurface(
+                    .mapGlassOrStandardSurface(
                         shape = CircleShape,
                         accentColor = accentCyan,
                         secondaryColor = NeonViolet,
-                        isDarkTheme = isMapDark,
+                        isMapDark = isMapDark,
                         isButton = true,
-                        configOverride = glassConfig,
                         cornerRadiusOverrideDp = 24.dp,
-                        forceGlass = true
-                    )
-                    .then(
-                        if (showPeopleSearchMenu) {
-                            Modifier.border(1.4.dp, accentCyan, CircleShape)
-                        } else Modifier
+                        selected = showPeopleSearchMenu
                     )
                     .testTag("heatmap_search_btn")
             ) {
@@ -1116,20 +1113,18 @@ fun FirstStrikeHeatmapScreen(
             modifier = Modifier
                 .align(Alignment.TopStart)
                 .windowInsetsPadding(WindowInsets.statusBars)
-                .padding(top = 74.dp, start = 14.dp, end = 72.dp)
+                .padding(top = 74.dp, start = 14.dp, end = 14.dp)
         ) {
             Column(
                 modifier = Modifier
                     .widthIn(max = 316.dp)
                     .fillMaxWidth()
-                    .liquidGlassSurface(
+                    .mapGlassOrStandardSurface(
                         accentColor = accentCyan,
                         secondaryColor = NeonViolet,
-                        isDarkTheme = isMapDark,
+                        isMapDark = isMapDark,
                         isButton = false,
-                        configOverride = glassConfig,
-                        cornerRadiusOverrideDp = 22.dp,
-                        forceGlass = true
+                        fallbackCornerDp = 22.dp
                     )
                     .padding(12.dp)
                     .testTag("heatmap_all_strikes_panel"),
@@ -1170,14 +1165,12 @@ fun FirstStrikeHeatmapScreen(
                         modifier = Modifier
                             .minimumInteractiveComponentSize()
                             .size(36.dp)
-                            .liquidGlassSurface(
+                            .mapGlassOrStandardSurface(
                                 shape = CircleShape,
                                 accentColor = accentCyan,
-                                isDarkTheme = isMapDark,
+                                isMapDark = isMapDark,
                                 isButton = true,
-                                configOverride = glassConfig,
-                                cornerRadiusOverrideDp = 18.dp,
-                                forceGlass = true
+                                cornerRadiusOverrideDp = 18.dp
                             )
                     ) {
                         Icon(
@@ -1193,13 +1186,11 @@ fun FirstStrikeHeatmapScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .liquidGlassSurface(
+                            .mapGlassOrStandardSurface(
                                 accentColor = accentCyan,
-                                isDarkTheme = isMapDark,
-                                isButton = false,
-                                configOverride = glassConfig,
-                                cornerRadiusOverrideDp = 14.dp,
-                                forceGlass = true
+                                isMapDark = isMapDark,
+                                isButton = true,
+                                fallbackCornerDp = 14.dp
                             )
                             .padding(horizontal = 10.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -1298,19 +1289,13 @@ fun FirstStrikeHeatmapScreen(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .liquidGlassSurface(
+                                    .mapGlassOrStandardSurface(
                                         accentColor = if (isFocused) accentCyan else rowAccent,
                                         secondaryColor = NeonViolet,
-                                        isDarkTheme = isMapDark,
+                                        isMapDark = isMapDark,
                                         isButton = true,
-                                        configOverride = glassConfig,
-                                        cornerRadiusOverrideDp = 14.dp,
-                                        forceGlass = true
-                                    )
-                                    .then(
-                                        if (isFocused) {
-                                            Modifier.border(1.2.dp, accentCyan, RoundedCornerShape(14.dp))
-                                        } else Modifier
+                                        fallbackCornerDp = 14.dp,
+                                        selected = isFocused
                                     )
                                     .clickable {
                                         if (hasPinnedLocation && targetLat != null && targetLng != null) {
@@ -1410,14 +1395,12 @@ fun FirstStrikeHeatmapScreen(
                                         modifier = Modifier
                                             .minimumInteractiveComponentSize()
                                             .size(38.dp)
-                                            .liquidGlassSurface(
+                                            .mapGlassOrStandardSurface(
                                                 shape = CircleShape,
                                                 accentColor = if (hasPinnedLocation) accentCyan else NeonAmber,
-                                                isDarkTheme = isMapDark,
+                                                isMapDark = isMapDark,
                                                 isButton = true,
-                                                configOverride = glassConfig,
-                                                cornerRadiusOverrideDp = 19.dp,
-                                                forceGlass = true
+                                                cornerRadiusOverrideDp = 19.dp
                                             )
                                             .testTag("heatmap_assign_location_btn_${person.id}")
                                     ) {
@@ -1440,100 +1423,119 @@ fun FirstStrikeHeatmapScreen(
             }
         }
 
-        // 3. Top-Right Floating Stack: Know My Location Button, Map Style & Layers Button below it, and Popover
+        // 3. Lower HUD & Entry Control: Elevated "Swipe up to hide map" pill centered at bottom
+        var bottomDockCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
+        val latestOnDragDelta by rememberUpdatedState(onCurtainDragDelta)
+        val latestOnDragEnd by rememberUpdatedState(onCurtainDragEnd)
+        val latestOnEnterApp by rememberUpdatedState(onEnterApp)
+
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .onGloballyPositioned { bottomDockCoords = it }
+                .pointerInput(Unit) {
+                    val slop = viewConfiguration.touchSlop
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                        val rootDown = bottomDockCoords?.localToRoot(down.position) ?: down.position
+                        val tracker = VelocityTracker()
+                        tracker.addPosition(down.uptimeMillis, rootDown)
+                        var draggingUp = false
+                        var lastRootY = rootDown.y
+                        while (true) {
+                            val event = awaitPointerEvent(PointerEventPass.Initial)
+                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                            if (!change.pressed) {
+                                if (draggingUp) {
+                                    val velY = tracker.calculateVelocity().y
+                                    val endCb = latestOnDragEnd
+                                    if (endCb != null) {
+                                        endCb(velY)
+                                    } else {
+                                        latestOnEnterApp()
+                                    }
+                                }
+                                break
+                            }
+                            val rootPos = bottomDockCoords?.localToRoot(change.position) ?: change.position
+                            tracker.addPosition(change.uptimeMillis, rootPos)
+                            val totalDy = rootPos.y - rootDown.y
+                            val totalDx = rootPos.x - rootDown.x
+                            if (!draggingUp) {
+                                if (totalDy < -slop && abs(totalDy) > abs(totalDx) * 1.05f) {
+                                    draggingUp = true
+                                    val deltaY = rootPos.y - lastRootY
+                                    if (deltaY != 0f) {
+                                        latestOnDragDelta?.invoke(deltaY)
+                                    }
+                                    change.consume()
+                                } else if (abs(totalDx) > slop && abs(totalDx) > abs(totalDy)) {
+                                    break
+                                }
+                            } else {
+                                val deltaY = rootPos.y - lastRootY
+                                if (deltaY != 0f) {
+                                    latestOnDragDelta?.invoke(deltaY)
+                                }
+                                change.consume()
+                            }
+                            lastRootY = rootPos.y
+                        }
+                    }
+                }
+                .background(
+                    Brush.verticalGradient(
+                        colorStops = arrayOf(
+                            0.0f to Color.Transparent,
+                            0.45f to Color(0x5502050B),
+                            1.0f to Color(0xBF020408)
+                        )
+                    )
+                )
+                .windowInsetsPadding(WindowInsets.navigationBars)
+                .padding(horizontal = 16.dp, vertical = 16.dp)
+                .testTag("heatmap_lower_hud_dock"),
+            contentAlignment = Alignment.BottomCenter
+        ) {
+            ElevatedSwipeUpBeaconPill(
+                label = when {
+                    isAr -> "اسحب لأعلى لإخفاء الخريطة"
+                    isFr -> "Glisser vers le haut"
+                    else -> "Swipe up to hide map"
+                },
+                accentCyan = accentCyan,
+                textPrimary = textPrimary,
+                isMapDark = isMapDark,
+                onClick = onEnterApp
+            )
+        }
+
+        // 4. Bottom-Right Floating Stack (physical right edge in both LTR & RTL), strictly above "Swipe up to hide map"
         Column(
             modifier = Modifier
-                .align(Alignment.TopEnd)
-                .windowInsetsPadding(WindowInsets.statusBars)
-                .padding(top = 12.dp, end = 14.dp)
+                .align(AbsoluteAlignment.BottomRight)
+                .windowInsetsPadding(WindowInsets.navigationBars)
+                .padding(start = 14.dp, end = 14.dp, bottom = 84.dp)
                 .animateContentSize(animationSpec = spring(stiffness = Spring.StiffnessMediumLow)),
-            horizontalAlignment = Alignment.End,
+            horizontalAlignment = AbsoluteAlignment.Right,
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            IconButton(
-                onClick = triggerKnowMyLocation,
-                modifier = Modifier
-                    .minimumInteractiveComponentSize()
-                    .size(48.dp)
-                    .liquidGlassSurface(
-                        shape = CircleShape,
-                        accentColor = accentCyan,
-                        secondaryColor = NeonEmerald,
-                        isDarkTheme = isMapDark,
-                        isButton = true,
-                        configOverride = glassConfig,
-                        cornerRadiusOverrideDp = 24.dp,
-                        forceGlass = true
-                    )
-                    .testTag("heatmap_know_location_btn")
-            ) {
-                Icon(
-                    imageVector = Icons.Default.MyLocation,
-                    contentDescription = when {
-                        isAr -> "موقعي الحالي"
-                        isFr -> "Ma position"
-                        else -> "Know My Location"
-                    },
-                    tint = accentCyan,
-                    modifier = Modifier.size(21.dp)
-                )
-            }
-
-            // Map Style & Layers Button positioned directly below Know My Location (AGSL Liquid Glass)
-            IconButton(
-                onClick = {
-                    showLayersMenu = !showLayersMenu
-                    if (showLayersMenu) showPeopleSearchMenu = false
-                },
-                modifier = Modifier
-                    .minimumInteractiveComponentSize()
-                    .size(48.dp)
-                    .liquidGlassSurface(
-                        shape = CircleShape,
-                        accentColor = if (showLayersMenu) accentCyan else NeonAmber,
-                        secondaryColor = NeonViolet,
-                        isDarkTheme = isMapDark,
-                        isButton = true,
-                        configOverride = glassConfig,
-                        cornerRadiusOverrideDp = 24.dp,
-                        forceGlass = true
-                    )
-                    .then(
-                        if (showLayersMenu) {
-                            Modifier.border(1.4.dp, accentCyan, CircleShape)
-                        } else Modifier
-                    )
-                    .testTag("heatmap_layers_btn")
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Layers,
-                    contentDescription = when {
-                        isAr -> "طبقات ومظهر الخريطة"
-                        isFr -> "Style & Couches"
-                        else -> "Map Style & Layers"
-                    },
-                    tint = accentCyan,
-                    modifier = Modifier.size(22.dp)
-                )
-            }
-
             AnimatedVisibility(
                 visible = showLayersMenu,
-                enter = fadeIn(tween(180)) + expandVertically(expandFrom = Alignment.Top) + scaleIn(initialScale = 0.94f),
-                exit = fadeOut(tween(140)) + shrinkVertically(shrinkTowards = Alignment.Top) + scaleOut(targetScale = 0.94f)
+                enter = fadeIn(tween(180)) + expandVertically(expandFrom = Alignment.Bottom) + scaleIn(initialScale = 0.94f),
+                exit = fadeOut(tween(140)) + shrinkVertically(shrinkTowards = Alignment.Bottom) + scaleOut(targetScale = 0.94f)
             ) {
                 Column(
                     modifier = Modifier
                         .widthIn(max = 260.dp)
                         .fillMaxWidth()
-                        .liquidGlassSurface(
+                        .mapGlassOrStandardSurface(
                             accentColor = accentCyan,
                             secondaryColor = NeonViolet,
-                            isDarkTheme = isMapDark,
+                            isMapDark = isMapDark,
                             isButton = false,
-                            configOverride = glassConfig,
-                            cornerRadiusOverrideDp = 22.dp,
-                            forceGlass = true
+                            fallbackCornerDp = 22.dp
                         )
                         .padding(14.dp)
                         .testTag("heatmap_layers_panel"),
@@ -1560,14 +1562,12 @@ fun FirstStrikeHeatmapScreen(
                             modifier = Modifier
                                 .minimumInteractiveComponentSize()
                                 .size(34.dp)
-                                .liquidGlassSurface(
+                                .mapGlassOrStandardSurface(
                                     shape = CircleShape,
                                     accentColor = accentCyan,
-                                    isDarkTheme = isMapDark,
+                                    isMapDark = isMapDark,
                                     isButton = true,
-                                    configOverride = glassConfig,
-                                    cornerRadiusOverrideDp = 17.dp,
-                                    forceGlass = true
+                                    cornerRadiusOverrideDp = 17.dp
                                 )
                         ) {
                             Icon(
@@ -1618,13 +1618,11 @@ fun FirstStrikeHeatmapScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .liquidGlassSurface(
+                            .mapGlassOrStandardSurface(
                                 accentColor = accentCyan,
-                                isDarkTheme = isMapDark,
-                                isButton = false,
-                                configOverride = glassConfig,
-                                cornerRadiusOverrideDp = 14.dp,
-                                forceGlass = true
+                                isMapDark = isMapDark,
+                                isButton = true,
+                                fallbackCornerDp = 14.dp
                             )
                             .padding(horizontal = 12.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -1715,14 +1713,12 @@ fun FirstStrikeHeatmapScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .liquidGlassSurface(
+                            .mapGlassOrStandardSurface(
                                 accentColor = NeonAmber,
                                 secondaryColor = NeonEmerald,
-                                isDarkTheme = isMapDark,
-                                isButton = false,
-                                configOverride = glassConfig,
-                                cornerRadiusOverrideDp = 12.dp,
-                                forceGlass = true
+                                isMapDark = isMapDark,
+                                isButton = true,
+                                fallbackCornerDp = 12.dp
                             )
                             .padding(horizontal = 10.dp, vertical = 7.dp)
                             .testTag("heatmap_halo_legend"),
@@ -1784,94 +1780,65 @@ fun FirstStrikeHeatmapScreen(
                     }
                 }
             }
-        }
 
-        // 4. Lower HUD & Entry Control: Elevated "Swipe up to hide map" pill only
-        var bottomDockCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
-        val latestOnDragDelta by rememberUpdatedState(onCurtainDragDelta)
-        val latestOnDragEnd by rememberUpdatedState(onCurtainDragEnd)
-        val latestOnEnterApp by rememberUpdatedState(onEnterApp)
-
-        Box(
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .onGloballyPositioned { bottomDockCoords = it }
-                .pointerInput(Unit) {
-                    val slop = viewConfiguration.touchSlop
-                    awaitEachGesture {
-                        val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-                        val rootDown = bottomDockCoords?.localToRoot(down.position) ?: down.position
-                        val tracker = VelocityTracker()
-                        tracker.addPosition(down.uptimeMillis, rootDown)
-                        var draggingUp = false
-                        var lastRootY = rootDown.y
-                        while (true) {
-                            val event = awaitPointerEvent(PointerEventPass.Initial)
-                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                            if (!change.pressed) {
-                                if (draggingUp) {
-                                    val velY = tracker.calculateVelocity().y
-                                    val endCb = latestOnDragEnd
-                                    if (endCb != null) {
-                                        endCb(velY)
-                                    } else {
-                                        latestOnEnterApp()
-                                    }
-                                }
-                                break
-                            }
-                            val rootPos = bottomDockCoords?.localToRoot(change.position) ?: change.position
-                            tracker.addPosition(change.uptimeMillis, rootPos)
-                            val totalDy = rootPos.y - rootDown.y
-                            val totalDx = rootPos.x - rootDown.x
-                            if (!draggingUp) {
-                                if (totalDy < -slop && abs(totalDy) > abs(totalDx) * 1.05f) {
-                                    draggingUp = true
-                                    val deltaY = rootPos.y - lastRootY
-                                    if (deltaY != 0f) {
-                                        latestOnDragDelta?.invoke(deltaY)
-                                    }
-                                    change.consume()
-                                } else if (abs(totalDx) > slop && abs(totalDx) > abs(totalDy)) {
-                                    break
-                                }
-                            } else {
-                                val deltaY = rootPos.y - lastRootY
-                                if (deltaY != 0f) {
-                                    latestOnDragDelta?.invoke(deltaY)
-                                }
-                                change.consume()
-                            }
-                            lastRootY = rootPos.y
-                        }
-                    }
-                }
-                .background(
-                    Brush.verticalGradient(
-                        colorStops = arrayOf(
-                            0.0f to Color.Transparent,
-                            0.45f to Color(0x5502050B),
-                            1.0f to Color(0xBF020408)
-                        )
+            IconButton(
+                onClick = triggerKnowMyLocation,
+                modifier = Modifier
+                    .minimumInteractiveComponentSize()
+                    .size(48.dp)
+                    .mapGlassOrStandardSurface(
+                        shape = CircleShape,
+                        accentColor = accentCyan,
+                        secondaryColor = NeonEmerald,
+                        isMapDark = isMapDark,
+                        isButton = true,
+                        cornerRadiusOverrideDp = 24.dp
                     )
+                    .testTag("heatmap_know_location_btn")
+            ) {
+                Icon(
+                    imageVector = Icons.Default.MyLocation,
+                    contentDescription = when {
+                        isAr -> "موقعي الحالي"
+                        isFr -> "Ma position"
+                        else -> "Know My Location"
+                    },
+                    tint = accentCyan,
+                    modifier = Modifier.size(21.dp)
                 )
-                .windowInsetsPadding(WindowInsets.navigationBars)
-                .padding(horizontal = 16.dp, vertical = 16.dp)
-                .testTag("heatmap_lower_hud_dock"),
-            contentAlignment = Alignment.BottomCenter
-        ) {
-            ElevatedSwipeUpBeaconPill(
-                label = when {
-                    isAr -> "اسحب لأعلى لإخفاء الخريطة"
-                    isFr -> "Glisser vers le haut"
-                    else -> "Swipe up to hide map"
+            }
+
+            // Map Style & Layers Button positioned directly below Know My Location and above Swipe Up pill
+            IconButton(
+                onClick = {
+                    showLayersMenu = !showLayersMenu
+                    if (showLayersMenu) showPeopleSearchMenu = false
                 },
-                accentCyan = accentCyan,
-                textPrimary = textPrimary,
-                isMapDark = isMapDark,
-                onClick = onEnterApp
-            )
+                modifier = Modifier
+                    .minimumInteractiveComponentSize()
+                    .size(48.dp)
+                    .mapGlassOrStandardSurface(
+                        shape = CircleShape,
+                        accentColor = if (showLayersMenu) accentCyan else NeonAmber,
+                        secondaryColor = NeonViolet,
+                        isMapDark = isMapDark,
+                        isButton = true,
+                        cornerRadiusOverrideDp = 24.dp,
+                        selected = showLayersMenu
+                    )
+                    .testTag("heatmap_layers_btn")
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Layers,
+                    contentDescription = when {
+                        isAr -> "طبقات ومظهر الخريطة"
+                        isFr -> "Style & Couches"
+                        else -> "Map Style & Layers"
+                    },
+                    tint = accentCyan,
+                    modifier = Modifier.size(22.dp)
+                )
+            }
         }
         // 5. Interactive Compact Circular Striker Popup emerging directly out of & covering the tapped hotspot
         val inspected = selectedHotspot
@@ -2173,20 +2140,17 @@ private fun HotspotCircularStrikerPopup(
                 }
             }
 
-            // Compact Circular AGSL Liquid-Glass Window covering the hotspot
-            val glassConfig = LocalLiquidGlassConfig.current
+            // Compact Circular Striker Window covering the hotspot (synced with app Liquid Glass settings)
             Box(
                 modifier = Modifier
                     .size(circleDiameterDp)
-                    .liquidGlassSurface(
+                    .mapGlassOrStandardSurface(
                         shape = CircleShape,
                         accentColor = primaryAccent,
                         secondaryColor = secondaryAccent,
-                        isDarkTheme = isDark,
+                        isMapDark = isDark,
                         isButton = true,
-                        configOverride = glassConfig,
-                        cornerRadiusOverrideDp = 76.dp,
-                        forceGlass = true
+                        cornerRadiusOverrideDp = 76.dp
                     )
                     .border(
                         width = 1.8.dp,
@@ -2323,7 +2287,6 @@ private fun LayerChipButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val glassConfig = LocalLiquidGlassConfig.current
     val textColor = when {
         selected -> accent
         isDark -> Color(0xFFE2E8F0)
@@ -2333,22 +2296,13 @@ private fun LayerChipButton(
     Box(
         modifier = modifier
             .height(36.dp)
-            .liquidGlassSurface(
-                shape = RoundedCornerShape(12.dp),
+            .mapGlassOrStandardSurface(
                 accentColor = accent,
                 secondaryColor = if (selected) accent else NeonViolet,
-                isDarkTheme = isDark,
+                isMapDark = isDark,
                 isButton = true,
-                configOverride = glassConfig,
-                cornerRadiusOverrideDp = 12.dp,
-                forceGlass = true
-            )
-            .then(
-                if (selected) {
-                    Modifier
-                        .background(accent.copy(alpha = if (isDark) 0.18f else 0.12f))
-                        .border(1.2.dp, accent, RoundedCornerShape(12.dp))
-                } else Modifier
+                fallbackCornerDp = 12.dp,
+                selected = selected
             )
             .clickable(onClick = onClick)
             .padding(horizontal = 8.dp),
@@ -2375,26 +2329,17 @@ private fun HeatmapFilterPill(
     onClick: () -> Unit,
     testTag: String
 ) {
-    val glassConfig = LocalLiquidGlassConfig.current
     Box(
         modifier = Modifier
             .height(34.dp)
-            .liquidGlassSurface(
+            .mapGlassOrStandardSurface(
                 shape = CircleShape,
                 accentColor = if (selected) accent else (if (isDark) NeonCyan else DayCyan),
                 secondaryColor = if (selected) accent else NeonViolet,
-                isDarkTheme = isDark,
+                isMapDark = isDark,
                 isButton = true,
-                configOverride = glassConfig,
                 cornerRadiusOverrideDp = 17.dp,
-                forceGlass = true
-            )
-            .then(
-                if (selected) {
-                    Modifier
-                        .background(accent.copy(alpha = if (isDark) 0.18f else 0.12f))
-                        .border(1.2.dp, accent, CircleShape)
-                } else Modifier
+                selected = selected
             )
             .clickable(onClick = onClick)
             .padding(horizontal = 11.dp)
@@ -2410,4 +2355,62 @@ private fun HeatmapFilterPill(
             maxLines = 1
         )
     }
+}
+
+@Composable
+private fun Modifier.mapGlassOrStandardSurface(
+    shape: Shape? = null,
+    accentColor: Color,
+    secondaryColor: Color = NeonViolet,
+    isMapDark: Boolean,
+    isButton: Boolean = false,
+    cornerRadiusOverrideDp: Dp? = null,
+    fallbackCornerDp: Dp = 16.dp,
+    selected: Boolean = false
+): Modifier {
+    val glassConfig = LocalLiquidGlassConfig.current
+    if (glassConfig.customGlassEnabled) {
+        val resolvedShape = shape ?: RoundedCornerShape(
+            cornerRadiusOverrideDp ?: if (isButton) {
+                (glassConfig.cornerRadiusDp * 0.72f).coerceIn(10f, 24f).dp
+            } else {
+                glassConfig.cornerRadiusDp.dp
+            }
+        )
+        return this
+            .liquidGlassSurface(
+                shape = resolvedShape,
+                accentColor = accentColor,
+                secondaryColor = secondaryColor,
+                isDarkTheme = isMapDark,
+                isButton = isButton,
+                configOverride = glassConfig,
+                cornerRadiusOverrideDp = cornerRadiusOverrideDp
+            )
+            .then(
+                if (selected) {
+                    Modifier
+                        .background(accentColor.copy(alpha = if (isMapDark) 0.18f else 0.12f))
+                        .border(1.3.dp, accentColor, resolvedShape)
+                } else {
+                    Modifier
+                }
+            )
+    }
+
+    val fallbackShape = shape ?: RoundedCornerShape(fallbackCornerDp)
+    val fallbackBg = when {
+        selected -> accentColor.copy(alpha = if (isMapDark) 0.24f else 0.16f)
+        isMapDark -> Color(0xDC0B1324)
+        else -> Color(0xF2FFFFFF)
+    }
+    val fallbackBorder = if (selected) {
+        accentColor
+    } else {
+        accentColor.copy(alpha = if (isMapDark) 0.42f else 0.35f)
+    }
+    return this
+        .clip(fallbackShape)
+        .background(fallbackBg)
+        .border(if (selected) 1.3.dp else 1.dp, fallbackBorder, fallbackShape)
 }

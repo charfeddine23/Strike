@@ -506,6 +506,7 @@ class FirstStrikeHeatmapTest {
             ).fetchSemanticsNodes().isNotEmpty()
         }
 
+        val screenBounds = composeRule.onNodeWithTag("first_strike_heatmap_screen").getBoundsInRoot()
         val swipeBtn = composeRule.onNodeWithTag("heatmap_swipe_up_hide_btn").assertIsDisplayed()
         assertEquals(0, composeRule.onAllNodesWithTag("heatmap_stats_pill").fetchSemanticsNodes().size)
         assertEquals(0, composeRule.onAllNodesWithTag("heatmap_summary_toggle_bar").fetchSemanticsNodes().size)
@@ -515,12 +516,27 @@ class FirstStrikeHeatmapTest {
         assertEquals(0, composeRule.onAllNodesWithTag("heatmap_top_location_btn").fetchSemanticsNodes().size)
         val knowLocBtn = composeRule.onNodeWithTag("heatmap_know_location_btn").assertIsDisplayed()
 
+        val swipeBounds = swipeBtn.getBoundsInRoot()
         val layersBounds = layersBtn.getBoundsInRoot()
         val knowLocBounds = knowLocBtn.getBoundsInRoot()
+        val screenCenterX = (screenBounds.left + screenBounds.right) / 2f
+        val screenCenterY = (screenBounds.top + screenBounds.bottom) / 2f
 
         assertTrue(
             "Map Style & Layers button (${layersBounds.top}) must sit directly below Know My Location button (${knowLocBounds.bottom})",
             knowLocBounds.bottom <= layersBounds.top
+        )
+        assertTrue(
+            "Map Style & Layers button (${layersBounds.bottom}) must sit above Swipe up to hide map (${swipeBounds.top})",
+            layersBounds.bottom <= swipeBounds.top
+        )
+        assertTrue(
+            "Know My Location and Layers buttons must be in the bottom half of the screen",
+            knowLocBounds.top > screenCenterY && layersBounds.top > screenCenterY
+        )
+        assertTrue(
+            "Know My Location and Layers buttons must be on the right side of the screen",
+            knowLocBounds.left > screenCenterX && layersBounds.left > screenCenterX
         )
         assertEquals(
             0,
@@ -1643,5 +1659,44 @@ class FirstStrikeHeatmapTest {
                 .fetchSemanticsNodes().isNotEmpty()
         }
         composeRule.onNodeWithTag("heatmap_hotspot_marker_hotspot_0_$personId").assertIsDisplayed()
+    }
+
+    @Test
+    fun customLiquidGlassModeFromApp_appliesCleanlyToBottomRightHeatmapControlsAndPanel() {
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("top_bar_settings_btn").performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000L) {
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+            composeRule.onAllNodesWithTag("settings_open_appearance_btn").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("settings_open_appearance_btn").performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000L) {
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+            composeRule.onAllNodesWithTag("custom_glass_mode_switch").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("custom_glass_mode_switch").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("appearance_close_btn").performClick()
+        composeRule.waitForIdle()
+
+        openHeatmapFromHome()
+        composeRule.waitForIdle()
+
+        val swipeBtn = composeRule.onNodeWithTag("heatmap_swipe_up_hide_btn").assertIsDisplayed()
+        val knowLocBtn = composeRule.onNodeWithTag("heatmap_know_location_btn").assertIsDisplayed()
+        val layersBtn = composeRule.onNodeWithTag("heatmap_layers_btn").assertIsDisplayed()
+        composeRule.onNodeWithTag("heatmap_search_btn").assertIsDisplayed()
+        composeRule.onNodeWithTag("heatmap_filter_all").assertIsDisplayed()
+
+        assertTrue(layersBtn.getBoundsInRoot().bottom <= swipeBtn.getBoundsInRoot().top)
+        assertTrue(knowLocBtn.getBoundsInRoot().bottom <= layersBtn.getBoundsInRoot().top)
+
+        layersBtn.performClick()
+        composeRule.waitForIdle()
+        val layersPanel = composeRule.onNodeWithTag("heatmap_layers_panel").assertIsDisplayed()
+        assertTrue(
+            "Layers panel must expand upward above Know My Location button",
+            layersPanel.getBoundsInRoot().bottom <= knowLocBtn.getBoundsInRoot().top
+        )
     }
 }
