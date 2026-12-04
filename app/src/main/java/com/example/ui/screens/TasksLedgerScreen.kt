@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -27,6 +28,7 @@ import androidx.compose.material.icons.filled.HourglassTop
 import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -61,6 +63,7 @@ import com.example.ui.components.RoadmapAmbientBackground
 import com.example.ui.components.TopFrostedLiquidGlassVeil
 import com.example.ui.components.WarmFireOrange
 import com.example.ui.components.edgeFadeInBlur
+import com.example.ui.components.liquidGlassSurface
 import com.example.ui.theme.DayCyan
 import com.example.ui.theme.DayEmerald
 import com.example.ui.theme.DayGlassSurface
@@ -70,6 +73,7 @@ import com.example.ui.theme.DayPurple
 import com.example.ui.theme.DayTextPrimary
 import com.example.ui.theme.DayTextSecondary
 import com.example.ui.theme.LocalAppDarkTheme
+import com.example.ui.theme.LocalLiquidGlassConfig
 import com.example.ui.theme.LocalScaffoldContentPadding
 import com.example.ui.theme.NeonAmber
 import com.example.ui.theme.NeonCyan
@@ -456,14 +460,29 @@ private fun LedgerCountContainer(
             )
         )
     }
+    val customGlassEnabled = LocalLiquidGlassConfig.current.customGlassEnabled
     Row(
         modifier = modifier
-            .clip(RoundedCornerShape(14.dp))
-            .background(bgBrush)
-            .border(
-                width = if (selected) 1.5.dp else 1.dp,
-                color = if (selected) accentColor else accentColor.copy(alpha = 0.45f),
-                shape = RoundedCornerShape(14.dp)
+            .minimumInteractiveComponentSize()
+            .then(
+                if (customGlassEnabled) {
+                    Modifier.liquidGlassSurface(
+                        accentColor = accentColor,
+                        isDarkTheme = isDarkTheme,
+                        isButton = true,
+                        selected = selected,
+                        cornerRadiusOverrideDp = 14.dp
+                    )
+                } else {
+                    Modifier
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(bgBrush)
+                        .border(
+                            width = if (selected) 1.5.dp else 1.dp,
+                            color = if (selected) accentColor else accentColor.copy(alpha = 0.45f),
+                            shape = RoundedCornerShape(14.dp)
+                        )
+                }
             )
             .clickable(onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 10.dp)
@@ -518,14 +537,30 @@ private fun LedgerPeriodChip(
     val unselectedBorder = if (isDarkTheme) Color(0x26FFFFFF) else Color(0xFFCBD5E1)
     val unselectedText = if (isDarkTheme) Color(0xFF94A3B8) else DayTextSecondary
 
+    val customGlassEnabled = LocalLiquidGlassConfig.current.customGlassEnabled
     Box(
         modifier = Modifier
-            .clip(RoundedCornerShape(10.dp))
-            .background(if (selected) accentColor.copy(alpha = if (isDarkTheme) 0.22f else 0.14f) else unselectedBg)
-            .border(
-                width = if (selected) 1.2.dp else 1.dp,
-                color = if (selected) accentColor else unselectedBorder,
-                shape = RoundedCornerShape(10.dp)
+            .minimumInteractiveComponentSize()
+            .heightIn(min = 48.dp)
+            .then(
+                if (customGlassEnabled) {
+                    Modifier.liquidGlassSurface(
+                        accentColor = accentColor,
+                        isDarkTheme = isDarkTheme,
+                        isButton = true,
+                        selected = selected,
+                        cornerRadiusOverrideDp = 10.dp
+                    )
+                } else {
+                    Modifier
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(if (selected) accentColor.copy(alpha = if (isDarkTheme) 0.22f else 0.14f) else unselectedBg)
+                        .border(
+                            width = if (selected) 1.2.dp else 1.dp,
+                            color = if (selected) accentColor else unselectedBorder,
+                            shape = RoundedCornerShape(10.dp)
+                        )
+                }
             )
             .clickable(onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 7.dp)

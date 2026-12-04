@@ -65,6 +65,7 @@ import com.example.ui.theme.CaveatHandwriting
 import com.example.ui.theme.DayCyan
 import com.example.ui.theme.DayEmerald
 import com.example.ui.theme.LocalAppDarkTheme
+import com.example.ui.theme.LocalLiquidGlassConfig
 import com.example.ui.theme.NeonCyan
 import com.example.ui.theme.NeonEmerald
 import com.example.ui.theme.NeonRose
@@ -99,6 +100,7 @@ fun FullscreenFingerprintUnlockScreen(
     val view = LocalView.current
     val scope = rememberCoroutineScope()
     val isDarkTheme = LocalAppDarkTheme.current
+    val glassConfig = LocalLiquidGlassConfig.current
 
     var uiStatus by remember { mutableStateOf(BiometricUiStatus.IDLE) }
     var statusMessage by remember { mutableStateOf<String?>(null) }
@@ -216,9 +218,21 @@ fun FullscreenFingerprintUnlockScreen(
             Box(
                 modifier = Modifier
                     .size(48.dp)
-                    .clip(CircleShape)
-                    .background(primaryColor.copy(alpha = 0.14f))
-                    .border(1.dp, primaryColor.copy(alpha = 0.55f), CircleShape),
+                    .then(
+                        if (glassConfig.customGlassEnabled) {
+                            Modifier.liquidGlassSurface(
+                                shape = CircleShape,
+                                accentColor = primaryColor,
+                                isDarkTheme = isDarkTheme,
+                                isInnerPanel = true
+                            )
+                        } else {
+                            Modifier
+                                .clip(CircleShape)
+                                .background(primaryColor.copy(alpha = 0.14f))
+                                .border(1.dp, primaryColor.copy(alpha = 0.55f), CircleShape)
+                        }
+                    ),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
@@ -295,16 +309,28 @@ fun FullscreenFingerprintUnlockScreen(
                 Box(
                     modifier = Modifier
                         .size(98.dp)
-                        .clip(CircleShape)
-                        .background(
-                            Brush.radialGradient(
-                                colors = listOf(
-                                    activeAccent.copy(alpha = if (isDarkTheme) 0.25f else 0.16f),
-                                    if (isDarkTheme) Color(0xFF0B1324) else Color(0xFFFFFFFF)
+                        .then(
+                            if (glassConfig.customGlassEnabled) {
+                                Modifier.liquidGlassSurface(
+                                    shape = CircleShape,
+                                    accentColor = activeAccent,
+                                    isDarkTheme = isDarkTheme,
+                                    isButton = true
                                 )
-                            )
-                        )
-                        .border(2.dp, activeAccent, CircleShape),
+                            } else {
+                                Modifier
+                                    .clip(CircleShape)
+                                    .background(
+                                        Brush.radialGradient(
+                                            colors = listOf(
+                                                activeAccent.copy(alpha = if (isDarkTheme) 0.25f else 0.16f),
+                                                if (isDarkTheme) Color(0xFF0B1324) else Color(0xFFFFFFFF)
+                                            )
+                                        )
+                                    )
+                                    .border(2.dp, activeAccent, CircleShape)
+                            }
+                        ),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
@@ -330,7 +356,7 @@ fun FullscreenFingerprintUnlockScreen(
                 },
                 colors = ButtonDefaults.buttonColors(
                     containerColor = primaryColor,
-                    contentColor = Color(0xFF06101F)
+                    contentColor = if (isDarkTheme) Color(0xFF06101F) else Color.White
                 ),
                 shape = RoundedCornerShape(16.dp),
                 modifier = Modifier

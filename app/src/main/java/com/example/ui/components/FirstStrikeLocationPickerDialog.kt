@@ -35,6 +35,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -708,13 +709,11 @@ fun FirstStrikeLocationPickerDialog(
                 }
 
                 if (existingPersonLocations.isNotEmpty()) {
-                    Row(
+                    Box(
                         modifier = Modifier
                             .align(Alignment.TopStart)
-                            .padding(8.dp)
-                            .clip(RoundedCornerShape(50))
-                            .background(panelBg)
-                            .border(1.dp, borderColor, RoundedCornerShape(50))
+                            .padding(4.dp)
+                            .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                             .clickable {
                                 hasAutoFittedBounds = true
                                 mapLibreRef?.let { map ->
@@ -727,28 +726,36 @@ fun FirstStrikeLocationPickerDialog(
                                     )
                                 }
                             }
-                            .padding(horizontal = 9.dp, vertical = 5.dp)
                             .testTag("picker_fit_all_pins_btn"),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        contentAlignment = Alignment.CenterStart
                     ) {
-                        Box(
+                        Row(
                             modifier = Modifier
-                                .size(8.dp)
-                                .clip(CircleShape)
-                                .background(Color(0xFFEF4444))
-                        )
-                        Text(
-                            text = when {
-                                isAr -> "${existingPersonLocations.size} نقاط • عرض الكل"
-                                isFr -> "${existingPersonLocations.size} pts • Voir tout"
-                                else -> "${existingPersonLocations.size} Dots • Fit All"
-                            },
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = textPrimary,
-                            maxLines = 1
-                        )
+                                .clip(RoundedCornerShape(50))
+                                .background(panelBg)
+                                .border(1.dp, borderColor, RoundedCornerShape(50))
+                                .padding(horizontal = 9.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(8.dp)
+                                    .clip(CircleShape)
+                                    .background(Color(0xFFEF4444))
+                            )
+                            Text(
+                                text = when {
+                                    isAr -> "${existingPersonLocations.size} نقاط • عرض الكل"
+                                    isFr -> "${existingPersonLocations.size} pts • Voir tout"
+                                    else -> "${existingPersonLocations.size} Dots • Fit All"
+                                },
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = textPrimary,
+                                maxLines = 1
+                            )
+                        }
                     }
                 }
 
@@ -911,13 +918,9 @@ fun FirstStrikeLocationPickerDialog(
                             val placeText = pt.placeName.ifBlank {
                                 String.format(Locale.US, "%.3f, %.3f", pt.lat, pt.lng)
                             }
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                            Box(
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(chipColor.copy(alpha = 0.16f))
-                                    .border(0.9.dp, chipColor.copy(alpha = 0.58f), RoundedCornerShape(10.dp))
+                                    .heightIn(min = 48.dp)
                                     .clickable {
                                         hasUserMovedCamera = true
                                         selectedLat = pt.lat
@@ -927,23 +930,33 @@ fun FirstStrikeLocationPickerDialog(
                                             MapStyleHelper.animateCameraTo(map, pt.lat, pt.lng, zoom = 15.0, durationMs = 550)
                                         }
                                     }
-                                    .padding(horizontal = 8.dp, vertical = 5.dp)
-                                    .testTag("picker_saved_loc_chip_${pt.key}")
+                                    .testTag("picker_saved_loc_chip_${pt.key}"),
+                                contentAlignment = Alignment.Center
                             ) {
-                                Box(
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp),
                                     modifier = Modifier
-                                        .size(7.dp)
-                                        .clip(CircleShape)
-                                        .background(chipColor)
-                                )
-                                Text(
-                                    text = if (pt.date.isNotBlank()) "$placeText • ${pt.date}" else placeText,
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = textPrimary,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(chipColor.copy(alpha = 0.16f))
+                                        .border(0.9.dp, chipColor.copy(alpha = 0.58f), RoundedCornerShape(10.dp))
+                                        .padding(horizontal = 8.dp, vertical = 6.dp)
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(7.dp)
+                                            .clip(CircleShape)
+                                            .background(chipColor)
+                                    )
+                                    Text(
+                                        text = if (pt.date.isNotBlank()) "$placeText • ${pt.date}" else placeText,
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = textPrimary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
                             }
                         }
                         }
@@ -976,12 +989,12 @@ fun FirstStrikeLocationPickerDialog(
                                 Box(
                                     modifier = Modifier
                                         .weight(1f)
-                                        .minimumInteractiveComponentSize()
+                                        .heightIn(min = 48.dp)
                                         .clip(RoundedCornerShape(12.dp))
                                         .background(firstBg)
                                         .border(1.2.dp, firstBorder, RoundedCornerShape(12.dp))
                                         .clickable { isFirstStrikeSelected = true }
-                                        .padding(horizontal = 10.dp, vertical = 8.dp)
+                                        .padding(horizontal = 10.dp, vertical = 10.dp)
                                         .testTag("picker_category_first_strike"),
                                     contentAlignment = Alignment.Center
                                 ) {
@@ -1005,12 +1018,12 @@ fun FirstStrikeLocationPickerDialog(
                                 Box(
                                     modifier = Modifier
                                         .weight(1f)
-                                        .minimumInteractiveComponentSize()
+                                        .heightIn(min = 48.dp)
                                         .clip(RoundedCornerShape(12.dp))
                                         .background(routineBg)
                                         .border(1.2.dp, routineBorder, RoundedCornerShape(12.dp))
                                         .clickable { isFirstStrikeSelected = false }
-                                        .padding(horizontal = 10.dp, vertical = 8.dp)
+                                        .padding(horizontal = 10.dp, vertical = 10.dp)
                                         .testTag("picker_category_routine_strike"),
                                     contentAlignment = Alignment.Center
                                 ) {
@@ -1130,8 +1143,11 @@ fun FirstStrikeLocationPickerDialog(
                     GlassButton(
                         onClick = {
                             val cleanPlace = NominatimGeocoder.stripTifinagh(selectedPlaceName)
-                            onConfirmWithCategory?.invoke(selectedLat, selectedLng, cleanPlace, isFirstStrikeSelected)
-                            onConfirm(selectedLat, selectedLng, cleanPlace)
+                            if (onConfirmWithCategory != null) {
+                                onConfirmWithCategory(selectedLat, selectedLng, cleanPlace, isFirstStrikeSelected)
+                            } else {
+                                onConfirm(selectedLat, selectedLng, cleanPlace)
+                            }
                         },
                         shape = RoundedCornerShape(14.dp),
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
@@ -1223,13 +1239,19 @@ private fun Modifier.pickerGlassOrStandardSurface(
     fallbackBorderWidth: Dp = 1.dp
 ): Modifier {
     val glassConfig = LocalLiquidGlassConfig.current
-    return this.liquidGlassSurface(
-        shape = shape,
-        accentColor = accentColor,
-        isDarkTheme = isDarkTheme,
-        isButton = isButton,
-        configOverride = glassConfig,
-        cornerRadiusOverrideDp = cornerRadiusOverrideDp,
-        forceGlass = true
-    )
+    if (glassConfig.customGlassEnabled) {
+        return this.liquidGlassSurface(
+            shape = shape,
+            accentColor = accentColor,
+            isDarkTheme = isDarkTheme,
+            isButton = isButton,
+            configOverride = glassConfig,
+            cornerRadiusOverrideDp = cornerRadiusOverrideDp
+        )
+    }
+    val stdShape = shape ?: RoundedCornerShape(cornerRadiusOverrideDp ?: fallbackCornerDp)
+    return this
+        .clip(stdShape)
+        .background(fallbackBg)
+        .border(fallbackBorderWidth, fallbackBorder, stdShape)
 }

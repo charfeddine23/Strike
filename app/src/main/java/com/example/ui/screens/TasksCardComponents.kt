@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -284,15 +285,27 @@ internal fun TasksCycleOverviewBanner(
         else -> ""
     }
 
+    val customGlassEnabled = LocalLiquidGlassConfig.current.customGlassEnabled
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(if (isDarkTheme) Color(0x880B1324) else Color(0xEBFFFFFF))
-            .border(
-                width = 0.9.dp,
-                color = if (readyCount > 0) mintAccent.copy(alpha = 0.55f) else if (isDarkTheme) Color(0x2838BDF8) else Color(0xFFD6E2F0),
-                shape = RoundedCornerShape(14.dp)
+            .then(
+                if (customGlassEnabled) {
+                    Modifier.liquidGlassSurface(
+                        accentColor = if (readyCount > 0) mintAccent else cyanAccent,
+                        isDarkTheme = isDarkTheme,
+                        cornerRadiusOverrideDp = 14.dp
+                    )
+                } else {
+                    Modifier
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(if (isDarkTheme) Color(0x880B1324) else Color(0xEBFFFFFF))
+                        .border(
+                            width = 0.9.dp,
+                            color = if (readyCount > 0) mintAccent.copy(alpha = 0.55f) else if (isDarkTheme) Color(0x2838BDF8) else Color(0xFFD6E2F0),
+                            shape = RoundedCornerShape(14.dp)
+                        )
+                }
             )
             .padding(horizontal = 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -761,9 +774,21 @@ fun TaskItemCard(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(amberAccent.copy(alpha = if (isDarkTheme) 0.10f else 0.08f))
-                            .border(0.9.dp, amberAccent.copy(alpha = 0.42f), RoundedCornerShape(12.dp))
+                            .then(
+                                if (useCustomGlassCard) {
+                                    Modifier.liquidGlassSurface(
+                                        accentColor = amberAccent,
+                                        isDarkTheme = isDarkTheme,
+                                        isInnerPanel = true,
+                                        cornerRadiusOverrideDp = 12.dp
+                                    )
+                                } else {
+                                    Modifier
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(amberAccent.copy(alpha = if (isDarkTheme) 0.10f else 0.08f))
+                                        .border(0.9.dp, amberAccent.copy(alpha = 0.42f), RoundedCornerShape(12.dp))
+                                }
+                            )
                             .padding(horizontal = 12.dp, vertical = 8.dp)
                             .testTag("task_cooldown_timer_${task.id}"),
                         verticalAlignment = Alignment.CenterVertically,
@@ -859,6 +884,7 @@ fun TaskItemCard(
                                 if (hasKeyAvailable) keyColor.copy(alpha = 0.78f) else mutedColor.copy(alpha = 0.30f)
                             ),
                             modifier = Modifier
+                                .minimumInteractiveComponentSize()
                                 .height(36.dp)
                                 .testTag("btn_skip_task_${task.id}")
                         ) {
@@ -909,13 +935,28 @@ fun PeriodFilterChip(
         else -> DayTextSecondary
     }
 
+    val customGlassEnabled = LocalLiquidGlassConfig.current.customGlassEnabled
     Row(
         modifier = modifier
             .minimumInteractiveComponentSize()
             .height(36.dp)
-            .clip(RoundedCornerShape(11.dp))
-            .background(bgColor)
-            .border(if (isSelected) 1.dp else 0.dp, borderColor, RoundedCornerShape(11.dp))
+            .then(
+                if (customGlassEnabled) {
+                    Modifier.liquidGlassSurface(
+                        accentColor = accentColor,
+                        isDarkTheme = isDarkTheme,
+                        isButton = true,
+                        selected = isSelected,
+                        isInnerPanel = true,
+                        cornerRadiusOverrideDp = 11.dp
+                    )
+                } else {
+                    Modifier
+                        .clip(RoundedCornerShape(11.dp))
+                        .background(bgColor)
+                        .border(if (isSelected) 1.dp else 0.dp, borderColor, RoundedCornerShape(11.dp))
+                }
+            )
             .clickable(onClick = onClick)
             .padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -967,13 +1008,31 @@ fun FilterChipTiny(
         else -> DayTextSecondary
     }
 
+    val customGlassEnabled = LocalLiquidGlassConfig.current.customGlassEnabled
     Box(
         modifier = Modifier
-            .clip(RoundedCornerShape(9.dp))
-            .background(bgColor)
-            .border(1.dp, borderColor, RoundedCornerShape(9.dp))
+            .minimumInteractiveComponentSize()
+            .heightIn(min = 48.dp)
+            .then(
+                if (customGlassEnabled) {
+                    Modifier.liquidGlassSurface(
+                        accentColor = amberAccent,
+                        isDarkTheme = isDarkTheme,
+                        isButton = true,
+                        selected = selected,
+                        isInnerPanel = true,
+                        cornerRadiusOverrideDp = 9.dp
+                    )
+                } else {
+                    Modifier
+                        .clip(RoundedCornerShape(9.dp))
+                        .background(bgColor)
+                        .border(1.dp, borderColor, RoundedCornerShape(9.dp))
+                }
+            )
             .clickable(onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 5.dp)
+            .padding(horizontal = 10.dp, vertical = 5.dp),
+        contentAlignment = Alignment.Center
     ) {
         Text(
             text = label,

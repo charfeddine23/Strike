@@ -35,7 +35,10 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.example.R
+import androidx.compose.foundation.layout.sizeIn
+import com.example.ui.theme.DayCyan
 import com.example.ui.theme.LocalAppDarkTheme
+import com.example.ui.theme.LocalLiquidGlassConfig
 import com.example.ui.theme.NeonAmber
 import com.example.ui.theme.NeonCyan
 import com.example.ui.theme.NeonViolet
@@ -105,31 +108,17 @@ fun LuxurySettingsMenuButton(
         end = Offset(42f * (1f + dirX), 42f * (1f + dirY))
     )
 
+    val glassConfig = LocalLiquidGlassConfig.current
     val containerBg = if (isDarkTheme) Color(0x1CFFFFFF) else Color(0x4DFFFFFF)
-    val shape = RoundedCornerShape(13.dp)
+    val shape = RoundedCornerShape(
+        if (glassConfig.customGlassEnabled) (glassConfig.cornerRadiusDp * 0.60f).coerceIn(8f, 18f).dp
+        else 13.dp
+    )
 
     Box(
         modifier = modifier
-            .minimumInteractiveComponentSize()
-            .size(38.dp)
-            .drawBehind {
-                val radius = size.maxDimension * (0.68f + pulseFactor * 0.1f)
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(
-                            NeonCyan.copy(alpha = if (isDarkTheme) 0.24f + pulseFactor * 0.12f else 0.16f),
-                            NeonViolet.copy(alpha = if (isDarkTheme) 0.10f else 0.06f),
-                            Color.Transparent
-                        ),
-                        center = center,
-                        radius = radius
-                    ),
-                    radius = radius
-                )
-            }
+            .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
             .clip(shape)
-            .background(containerBg)
-            .border(1.3.dp, borderBrush, shape)
             .semantics {
                 contentDescription = cdText
             }
@@ -141,6 +130,42 @@ fun LuxurySettingsMenuButton(
             .testTag("top_bar_settings_btn"),
         contentAlignment = Alignment.Center
     ) {
+        Box(
+            modifier = Modifier
+                .size(38.dp)
+                .drawBehind {
+                    val radius = size.maxDimension * (0.68f + pulseFactor * 0.1f)
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(
+                                NeonCyan.copy(alpha = if (isDarkTheme) 0.24f + pulseFactor * 0.12f else 0.16f),
+                                NeonViolet.copy(alpha = if (isDarkTheme) 0.10f else 0.06f),
+                                Color.Transparent
+                            ),
+                            center = center,
+                            radius = radius
+                        ),
+                        radius = radius
+                    )
+                }
+                .then(
+                    if (glassConfig.customGlassEnabled) {
+                        Modifier.liquidGlassSurface(
+                            shape = shape,
+                            accentColor = if (isDarkTheme) NeonCyan else DayCyan,
+                            isDarkTheme = isDarkTheme,
+                            isButton = true,
+                            cornerRadiusOverrideDp = (glassConfig.cornerRadiusDp * 0.60f).coerceIn(8f, 18f).dp
+                        )
+                    } else {
+                        Modifier
+                            .clip(shape)
+                            .background(containerBg)
+                            .border(1.3.dp, borderBrush, shape)
+                    }
+                ),
+            contentAlignment = Alignment.Center
+        ) {
         Canvas(modifier = Modifier.size(20.dp)) {
             val w = size.width
             val h = size.height
@@ -201,6 +226,7 @@ fun LuxurySettingsMenuButton(
                 size = Size(botWidth, barHeight),
                 cornerRadius = cornerRadius
             )
+        }
         }
     }
 }

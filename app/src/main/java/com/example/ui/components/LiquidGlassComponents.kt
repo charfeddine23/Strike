@@ -197,18 +197,24 @@ fun LiquidGlassCard(
     val useCustomGlass = glassConfig.customGlassEnabled
     val resolvedShape = if (useCustomGlass) RoundedCornerShape(glassConfig.cornerRadiusDp.dp) else shape
     val borderBrush = if (darkTheme) GlassBorderBrushDark else GlassBorderBrushLight
-    val cardShadowElevation = if (useCustomGlass) 2.dp else if (darkTheme) 4.dp else 7.dp
+    val cardShadowElevation = if (useCustomGlass) 0.dp else if (darkTheme) 4.dp else 7.dp
     val cardShadowSpotColor = if (darkTheme) Color.Transparent else Color(0x180F172A)
     val cardShadowAmbientColor = if (darkTheme) Color.Transparent else Color(0x140284C7)
 
     val baseModifier = modifier
         .then(if (testTag != null) Modifier.testTag(testTag) else Modifier)
-        .shadow(
-            elevation = cardShadowElevation,
-            shape = resolvedShape,
-            clip = false,
-            ambientColor = cardShadowAmbientColor,
-            spotColor = cardShadowSpotColor
+        .then(
+            if (cardShadowElevation > 0.dp) {
+                Modifier.shadow(
+                    elevation = cardShadowElevation,
+                    shape = resolvedShape,
+                    clip = false,
+                    ambientColor = cardShadowAmbientColor,
+                    spotColor = cardShadowSpotColor
+                )
+            } else {
+                Modifier
+            }
         )
         .then(
             if (useCustomGlass) {
@@ -285,6 +291,7 @@ fun LiquidGlassInnerPanel(
                         shape = resolvedShape,
                         accentColor = if (darkTheme) NeonCyan else DayCyan,
                         isDarkTheme = darkTheme,
+                        isInnerPanel = true,
                         cornerRadiusOverrideDp = (glassConfig.cornerRadiusDp * 0.65f).coerceIn(8f, 24f).dp
                     )
                 } else {

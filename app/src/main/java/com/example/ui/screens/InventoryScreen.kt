@@ -71,6 +71,7 @@ import com.example.data.profile.ProfileManager
 import com.example.data.profile.ProfileMasterInventory
 import com.example.ui.components.LuxuryGlassConfirmDialog
 import com.example.ui.components.getAvatarVector
+import com.example.ui.components.liquidGlassSurface
 import com.example.ui.screens.inventory.AvatarsSubPage
 import com.example.ui.screens.inventory.InventoryCategoryTile
 import com.example.ui.screens.inventory.InventoryTooltipSheetContent
@@ -82,10 +83,13 @@ import com.example.ui.screens.inventory.TitlesSubPage
 import com.example.ui.screens.inventory.cardSecondaryTextColor
 import com.example.ui.screens.inventory.locText
 import com.example.ui.theme.DayCyan
+import com.example.ui.theme.DayEmerald
+import com.example.ui.theme.DayOrange
 import com.example.ui.theme.DayPurple
 import com.example.ui.theme.DayTextPrimary
 import com.example.ui.theme.DayTextSecondary
 import com.example.ui.theme.LocalAppDarkTheme
+import com.example.ui.theme.LocalLiquidGlassConfig
 import com.example.ui.theme.LocalScaffoldContentPadding
 import com.example.ui.theme.NeonAmber
 import com.example.ui.theme.NeonCyan
@@ -320,11 +324,16 @@ fun InventoryScreen(
     }
 
     // 1-Second Long-Press Translucent Animated Detail ModalBottomSheet
+    val glassConfig = LocalLiquidGlassConfig.current
     selectedTooltip?.let { spec ->
         ModalBottomSheet(
             onDismissRequest = { selectedTooltip = null },
             sheetState = sheetState,
-            containerColor = if (isDarkTheme) Color(0xEC0B1120) else Color(0xFAF8FAFC),
+            containerColor = if (glassConfig.customGlassEnabled) {
+                Color.Transparent
+            } else {
+                if (isDarkTheme) Color(0xEC0B1120) else Color(0xFAF8FAFC)
+            },
             scrimColor = if (isDarkTheme) Color(0x99020617) else Color(0x660F172A),
             shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
             dragHandle = null
@@ -388,7 +397,12 @@ private fun InventoryHubContent(
     onShowTooltip: (InventoryTooltipSpec) -> Unit
 ) {
     val scaffoldPadding = LocalScaffoldContentPadding.current
+    val glassConfig = LocalLiquidGlassConfig.current
     val cyanAccent = if (isDarkTheme) NeonCyan else DayCyan
+    val emeraldAccent = if (isDarkTheme) NeonEmerald else DayEmerald
+    val violetAccent = if (isDarkTheme) NeonViolet else DayPurple
+    val amberAccent = if (isDarkTheme) NeonAmber else DayOrange
+    val pinkAccent = if (isDarkTheme) Color(0xFFEC4899) else Color(0xFFBE185D)
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
@@ -406,9 +420,20 @@ private fun InventoryHubContent(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(if (isDarkTheme) Color(0xCC0D172B) else Color(0xF5FFFFFF))
-                    .border(1.dp, cyanAccent.copy(alpha = 0.35f), RoundedCornerShape(16.dp))
+                    .then(
+                        if (glassConfig.customGlassEnabled) {
+                            Modifier.liquidGlassSurface(
+                                accentColor = cyanAccent,
+                                isDarkTheme = isDarkTheme,
+                                cornerRadiusOverrideDp = 16.dp
+                            )
+                        } else {
+                            Modifier
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(if (isDarkTheme) Color(0xCC0D172B) else Color(0xF5FFFFFF))
+                                .border(1.dp, cyanAccent.copy(alpha = 0.35f), RoundedCornerShape(16.dp))
+                        }
+                    )
                     .padding(horizontal = 12.dp, vertical = 10.dp)
                     .testTag("inv_active_loadout_strip"),
                 verticalAlignment = Alignment.CenterVertically,
@@ -423,14 +448,14 @@ private fun InventoryHubContent(
                         modifier = Modifier
                             .size(34.dp)
                             .clip(CircleShape)
-                            .background(NeonViolet.copy(alpha = 0.18f))
-                            .border(1.dp, NeonViolet.copy(alpha = 0.65f), CircleShape),
+                            .background(violetAccent.copy(alpha = 0.18f))
+                            .border(1.dp, violetAccent.copy(alpha = 0.65f), CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = getAvatarVector(equippedAvatarIconName),
                             contentDescription = equippedAvatarName,
-                            tint = NeonViolet,
+                            tint = violetAccent,
                             modifier = Modifier.size(18.dp)
                         )
                     }
@@ -451,17 +476,27 @@ private fun InventoryHubContent(
                         )
                     }
                 }
+                val pillAccent = if (shieldActuallyActive) emeraldAccent else cyanAccent
                 Box(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(
-                            if (shieldActuallyActive) NeonEmerald.copy(alpha = 0.16f)
-                            else cyanAccent.copy(alpha = 0.12f)
-                        )
-                        .border(
-                            1.dp,
-                            if (shieldActuallyActive) NeonEmerald.copy(alpha = 0.6f) else cyanAccent.copy(alpha = 0.35f),
-                            RoundedCornerShape(10.dp)
+                        .then(
+                            if (glassConfig.customGlassEnabled) {
+                                Modifier.liquidGlassSurface(
+                                    accentColor = pillAccent,
+                                    isDarkTheme = isDarkTheme,
+                                    isInnerPanel = true,
+                                    cornerRadiusOverrideDp = 10.dp
+                                )
+                            } else {
+                                Modifier
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(pillAccent.copy(alpha = if (shieldActuallyActive) 0.16f else 0.12f))
+                                    .border(
+                                        1.dp,
+                                        pillAccent.copy(alpha = if (shieldActuallyActive) 0.6f else 0.35f),
+                                        RoundedCornerShape(10.dp)
+                                    )
+                            }
                         )
                         .padding(horizontal = 8.dp, vertical = 4.dp)
                 ) {
@@ -473,7 +508,7 @@ private fun InventoryHubContent(
                         },
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Bold,
-                        color = if (shieldActuallyActive) NeonEmerald else cyanAccent
+                        color = pillAccent
                     )
                 }
             }
@@ -490,7 +525,7 @@ private fun InventoryHubContent(
                 Icon(
                     imageVector = Icons.Default.TouchApp,
                     contentDescription = null,
-                    tint = NeonViolet,
+                    tint = violetAccent,
                     modifier = Modifier.size(14.dp)
                 )
                 Spacer(modifier = Modifier.width(6.dp))
@@ -525,8 +560,8 @@ private fun InventoryHubContent(
                     ),
                     badgeText = "×$totalManualShields",
                     icon = Icons.Default.Shield,
-                    accentColor = NeonEmerald,
-                    secondaryColor = NeonCyan,
+                    accentColor = emeraldAccent,
+                    secondaryColor = cyanAccent,
                     isDarkTheme = isDarkTheme,
                     testTag = "inv_cat_shields",
                     onClick = { onSelectCategory(InventoryCategory.SHIELDS) },
@@ -536,8 +571,8 @@ private fun InventoryHubContent(
                                 title = locText(currentLang, "قسم الدروع", "Catégorie Boucliers", "Shields Category"),
                                 subtitle = locText(currentLang, "حماية الشعلة", "Protection Flamme", "Flame Defense"),
                                 rarityLabel = locText(currentLang, "4 دروع", "4 BOUCLIERS", "4 SHIELDS"),
-                                accentColor = NeonEmerald,
-                                secondaryColor = NeonCyan,
+                                accentColor = emeraldAccent,
+                                secondaryColor = cyanAccent,
                                 icon = Icons.Default.Shield,
                                 mechanics = locText(
                                     currentLang,
@@ -579,7 +614,7 @@ private fun InventoryHubContent(
                     ),
                     badgeText = "×$totalKeys",
                     icon = Icons.Default.VpnKey,
-                    accentColor = NeonAmber,
+                    accentColor = amberAccent,
                     secondaryColor = Color(0xFFEA580C),
                     isDarkTheme = isDarkTheme,
                     testTag = "inv_cat_keys",
@@ -590,7 +625,7 @@ private fun InventoryHubContent(
                                 title = locText(currentLang, "قسم المفاتيح", "Catégorie Clés", "Keys Category"),
                                 subtitle = locText(currentLang, "مفاتيح التجاوز", "Clés de passe", "Skip-Keys"),
                                 rarityLabel = locText(currentLang, "مملوك فقط", "POSSÉDÉES", "OWNED ONLY"),
-                                accentColor = NeonAmber,
+                                accentColor = amberAccent,
                                 secondaryColor = Color(0xFFEA580C),
                                 icon = Icons.Default.VpnKey,
                                 mechanics = locText(
@@ -641,8 +676,8 @@ private fun InventoryHubContent(
                     ),
                     badgeText = "×$totalPotions",
                     icon = Icons.Default.Science,
-                    accentColor = NeonCyan,
-                    secondaryColor = NeonViolet,
+                    accentColor = cyanAccent,
+                    secondaryColor = violetAccent,
                     isDarkTheme = isDarkTheme,
                     testTag = "inv_cat_potions",
                     onClick = { onSelectCategory(InventoryCategory.POTIONS) },
@@ -652,8 +687,8 @@ private fun InventoryHubContent(
                                 title = locText(currentLang, "قسم العقاقير", "Catégorie Potions", "Potions Category"),
                                 subtitle = locText(currentLang, "الجرعات السيبرانية", "Élixirs Cyber", "Cybernetic Elixirs"),
                                 rarityLabel = locText(currentLang, "5 فئات", "5 NIVEAUX", "5 TIERS"),
-                                accentColor = NeonCyan,
-                                secondaryColor = NeonViolet,
+                                accentColor = cyanAccent,
+                                secondaryColor = violetAccent,
                                 icon = Icons.Default.Science,
                                 mechanics = locText(
                                     currentLang,
@@ -690,8 +725,8 @@ private fun InventoryHubContent(
                     subtitle = equippedTitleName,
                     badgeText = "$unlockedTitlesCount/$totalTitlesCount",
                     icon = Icons.Default.MilitaryTech,
-                    accentColor = NeonViolet,
-                    secondaryColor = Color(0xFFEC4899),
+                    accentColor = violetAccent,
+                    secondaryColor = pinkAccent,
                     isDarkTheme = isDarkTheme,
                     testTag = "inv_cat_titles",
                     onClick = { onSelectCategory(InventoryCategory.TITLES) },
@@ -701,8 +736,8 @@ private fun InventoryHubContent(
                                 title = locText(currentLang, "قسم الألقاب", "Catégorie Titres", "Titles Category"),
                                 subtitle = locText(currentLang, "كل ألقاب اللعبة", "Tous les titres", "All Game Titles"),
                                 rarityLabel = "$unlockedTitlesCount / $totalTitlesCount",
-                                accentColor = NeonViolet,
-                                secondaryColor = Color(0xFFEC4899),
+                                accentColor = violetAccent,
+                                secondaryColor = pinkAccent,
                                 icon = Icons.Default.MilitaryTech,
                                 mechanics = locText(
                                     currentLang,
@@ -712,7 +747,7 @@ private fun InventoryHubContent(
                                 ),
                                 bonuses = locText(
                                     currentLang,
-                                    "يُظهر رتبتك وهالتك البصرية النادرة في بطاقة الملف الشخصي.",
+                                    "يُزيّن ملفك الشخصي وهالتك البصرية النادرة في بطاقة الملف الشخصي.",
                                     "Affiche votre rang et halo lumineux sur la carte de profil.",
                                     "Displays your prestige rank and rarity halo across your Profile."
                                 ),
@@ -748,8 +783,8 @@ private fun InventoryHubContent(
                 ),
                 badgeText = "$unlockedAvatarsCount/$totalAvatarsCount",
                 icon = getAvatarVector(equippedAvatarIconName),
-                accentColor = Color(0xFFEC4899),
-                secondaryColor = NeonViolet,
+                accentColor = pinkAccent,
+                secondaryColor = violetAccent,
                 isDarkTheme = isDarkTheme,
                 testTag = "inv_cat_avatars",
                 onClick = { onSelectCategory(InventoryCategory.AVATARS) },

@@ -79,6 +79,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
+import com.example.ui.theme.DayRose
+import com.example.ui.theme.LocalLiquidGlassConfig
 import com.example.ui.theme.NeonRose
 import com.example.ui.theme.PlusJakartaSans
 import com.example.util.HapticHelper
@@ -178,13 +180,27 @@ internal fun HistoricalStrikeEntryCard(
     } else {
         accentEmerald.copy(alpha = if (isDarkTheme) 0.36f else 0.45f)
     }
+    val customGlassEnabled = LocalLiquidGlassConfig.current.customGlassEnabled
+    val roseAccent = if (isDarkTheme) NeonRose else DayRose
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(surfaceBg)
-            .border(1.dp, borderColor, RoundedCornerShape(14.dp))
+            .then(
+                if (customGlassEnabled) {
+                    Modifier.liquidGlassSurface(
+                        accentColor = if (isRowEditing) accentCyan else accentEmerald,
+                        isDarkTheme = isDarkTheme,
+                        isInnerPanel = true,
+                        cornerRadiusOverrideDp = 14.dp
+                    )
+                } else {
+                    Modifier
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(surfaceBg)
+                        .border(1.dp, borderColor, RoundedCornerShape(14.dp))
+                }
+            )
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
@@ -224,13 +240,14 @@ internal fun HistoricalStrikeEntryCard(
             // Crisp evenly spaced action strip
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 IconButton(
                     onClick = onDecrement,
                     enabled = count > 1,
                     modifier = Modifier
-                        .size(36.dp)
+                        .minimumInteractiveComponentSize()
+                        .size(48.dp)
                         .clip(RoundedCornerShape(10.dp))
                         .background(if (isDarkTheme) Color(0x16FFFFFF) else Color(0xFFE2E8F0))
                         .testTag("dec_historical_year_$year")
@@ -239,14 +256,15 @@ internal fun HistoricalStrikeEntryCard(
                         imageVector = Icons.Default.Remove,
                         contentDescription = if (isAr) "إنقاص" else "Decrease",
                         tint = if (count > 1) accentCyan else accentCyan.copy(alpha = 0.35f),
-                        modifier = Modifier.size(16.dp)
+                        modifier = Modifier.size(18.dp)
                     )
                 }
 
                 IconButton(
                     onClick = onIncrement,
                     modifier = Modifier
-                        .size(36.dp)
+                        .minimumInteractiveComponentSize()
+                        .size(48.dp)
                         .clip(RoundedCornerShape(10.dp))
                         .background(if (isDarkTheme) Color(0x16FFFFFF) else Color(0xFFE2E8F0))
                         .testTag("inc_historical_year_$year")
@@ -255,14 +273,15 @@ internal fun HistoricalStrikeEntryCard(
                         imageVector = Icons.Default.Add,
                         contentDescription = if (isAr) "زيادة" else "Increase",
                         tint = accentEmerald,
-                        modifier = Modifier.size(16.dp)
+                        modifier = Modifier.size(18.dp)
                     )
                 }
 
                 IconButton(
                     onClick = onToggleEdit,
                     modifier = Modifier
-                        .size(36.dp)
+                        .minimumInteractiveComponentSize()
+                        .size(48.dp)
                         .clip(RoundedCornerShape(10.dp))
                         .background(
                             if (isRowEditing) accentCyan.copy(alpha = 0.22f)
@@ -274,23 +293,24 @@ internal fun HistoricalStrikeEntryCard(
                         imageVector = Icons.Default.Edit,
                         contentDescription = if (isAr) "تعديل" else "Edit",
                         tint = accentCyan,
-                        modifier = Modifier.size(16.dp)
+                        modifier = Modifier.size(18.dp)
                     )
                 }
 
                 IconButton(
                     onClick = onRemove,
                     modifier = Modifier
-                        .size(36.dp)
+                        .minimumInteractiveComponentSize()
+                        .size(48.dp)
                         .clip(RoundedCornerShape(10.dp))
-                        .background(NeonRose.copy(alpha = if (isDarkTheme) 0.14f else 0.10f))
+                        .background(roseAccent.copy(alpha = if (isDarkTheme) 0.14f else 0.10f))
                         .testTag("remove_historical_year_$year")
                 ) {
                     Icon(
                         imageVector = Icons.Default.DeleteOutline,
                         contentDescription = if (isAr) "حذف" else "Remove",
-                        tint = NeonRose,
-                        modifier = Modifier.size(16.dp)
+                        tint = roseAccent,
+                        modifier = Modifier.size(18.dp)
                     )
                 }
             }
@@ -423,13 +443,28 @@ internal fun ScoreCategoryTriggerButton(
         else -> Color(0xFFF8FAFC)
     }
     val cardBorder = accent.copy(alpha = if (hasActivePoints) 0.72f else 0.28f)
+    val customGlassEnabled = LocalLiquidGlassConfig.current.customGlassEnabled
 
     Column(
         modifier = modifier
             .minimumInteractiveComponentSize()
-            .clip(RoundedCornerShape(16.dp))
-            .background(cardBg)
-            .border(if (hasActivePoints) 1.4.dp else 1.dp, cardBorder, RoundedCornerShape(16.dp))
+            .then(
+                if (customGlassEnabled) {
+                    Modifier.liquidGlassSurface(
+                        accentColor = accent,
+                        isDarkTheme = isDarkTheme,
+                        isButton = true,
+                        selected = hasActivePoints,
+                        isInnerPanel = true,
+                        cornerRadiusOverrideDp = 16.dp
+                    )
+                } else {
+                    Modifier
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(cardBg)
+                        .border(if (hasActivePoints) 1.4.dp else 1.dp, cardBorder, RoundedCornerShape(16.dp))
+                }
+            )
             .clickable(onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 11.dp),
         verticalArrangement = Arrangement.spacedBy(7.dp)
@@ -552,6 +587,7 @@ internal fun ScoreCategorySelectorPopup(
         else -> Icons.Default.Bolt
     }
     val allSelected = selectedButtons.size >= buttons.size && buttons.isNotEmpty()
+    val customGlassEnabled = LocalLiquidGlassConfig.current.customGlassEnabled
 
     Box(
         modifier = Modifier
@@ -575,41 +611,52 @@ internal fun ScoreCategorySelectorPopup(
                     indication = null,
                     onClick = {}
                 )
-                .shadow(
-                    elevation = 28.dp,
-                    shape = RoundedCornerShape(26.dp),
-                    ambientColor = accent.copy(alpha = 0.30f),
-                    spotColor = accent.copy(alpha = 0.28f)
-                )
-                .clip(RoundedCornerShape(26.dp))
-                .background(panelBg)
-                .drawBehind {
-                    drawCircle(
-                        brush = Brush.radialGradient(
-                            colors = listOf(
-                                accent.copy(alpha = if (isDarkTheme) 0.18f else 0.10f),
-                                Color.Transparent
-                            ),
-                            center = Offset(size.width * 0.18f, 0f),
-                            radius = size.width * 0.9f
+                .then(
+                    if (customGlassEnabled) {
+                        Modifier.liquidGlassSurface(
+                            accentColor = accent,
+                            isDarkTheme = isDarkTheme,
+                            cornerRadiusOverrideDp = 26.dp
                         )
-                    )
-                    drawLine(
-                        color = if (isDarkTheme) Color(0x36FFFFFF) else Color(0xFFFFFFFF),
-                        start = Offset(28.dp.toPx(), 1.dp.toPx()),
-                        end = Offset(size.width - 28.dp.toPx(), 1.dp.toPx()),
-                        strokeWidth = 1.2.dp.toPx()
-                    )
-                }
-                .border(
-                    width = 1.2.dp,
-                    brush = Brush.linearGradient(
-                        listOf(
-                            accent.copy(alpha = 0.78f),
-                            accent.copy(alpha = 0.25f)
-                        )
-                    ),
-                    shape = RoundedCornerShape(26.dp)
+                    } else {
+                        Modifier
+                            .shadow(
+                                elevation = 28.dp,
+                                shape = RoundedCornerShape(26.dp),
+                                ambientColor = accent.copy(alpha = 0.30f),
+                                spotColor = accent.copy(alpha = 0.28f)
+                            )
+                            .clip(RoundedCornerShape(26.dp))
+                            .background(panelBg)
+                            .drawBehind {
+                                drawCircle(
+                                    brush = Brush.radialGradient(
+                                        colors = listOf(
+                                            accent.copy(alpha = if (isDarkTheme) 0.18f else 0.10f),
+                                            Color.Transparent
+                                        ),
+                                        center = Offset(size.width * 0.18f, 0f),
+                                        radius = size.width * 0.9f
+                                    )
+                                )
+                                drawLine(
+                                    color = if (isDarkTheme) Color(0x36FFFFFF) else Color(0xFFFFFFFF),
+                                    start = Offset(28.dp.toPx(), 1.dp.toPx()),
+                                    end = Offset(size.width - 28.dp.toPx(), 1.dp.toPx()),
+                                    strokeWidth = 1.2.dp.toPx()
+                                )
+                            }
+                            .border(
+                                width = 1.2.dp,
+                                brush = Brush.linearGradient(
+                                    listOf(
+                                        accent.copy(alpha = 0.78f),
+                                        accent.copy(alpha = 0.25f)
+                                    )
+                                ),
+                                shape = RoundedCornerShape(26.dp)
+                            )
+                    }
                 )
                 .padding(18.dp)
                 .testTag("score_category_popup_dialog")
@@ -693,9 +740,22 @@ internal fun ScoreCategorySelectorPopup(
                         onClick = onDismiss,
                         modifier = Modifier
                             .minimumInteractiveComponentSize()
-                            .size(40.dp)
-                            .clip(CircleShape)
-                            .background(if (isDarkTheme) Color(0x1EFFFFFF) else Color(0xFFE2E8F0))
+                            .size(48.dp)
+                            .then(
+                                if (customGlassEnabled) {
+                                    Modifier.liquidGlassSurface(
+                                        shape = CircleShape,
+                                        accentColor = accent,
+                                        isDarkTheme = isDarkTheme,
+                                        isButton = true,
+                                        isInnerPanel = true
+                                    )
+                                } else {
+                                    Modifier
+                                        .clip(CircleShape)
+                                        .background(if (isDarkTheme) Color(0x1EFFFFFF) else Color(0xFFE2E8F0))
+                                }
+                            )
                             .testTag("close_score_category_popup_btn")
                     ) {
                         Icon(
@@ -711,16 +771,28 @@ internal fun ScoreCategorySelectorPopup(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(18.dp))
-                        .background(
-                            Brush.horizontalGradient(
-                                listOf(
-                                    accent.copy(alpha = if (isDarkTheme) 0.16f else 0.11f),
-                                    surfaceElevated
+                        .then(
+                            if (customGlassEnabled) {
+                                Modifier.liquidGlassSurface(
+                                    accentColor = accent,
+                                    isDarkTheme = isDarkTheme,
+                                    isInnerPanel = true,
+                                    cornerRadiusOverrideDp = 18.dp
                                 )
-                            )
+                            } else {
+                                Modifier
+                                    .clip(RoundedCornerShape(18.dp))
+                                    .background(
+                                        Brush.horizontalGradient(
+                                            listOf(
+                                                accent.copy(alpha = if (isDarkTheme) 0.16f else 0.11f),
+                                                surfaceElevated
+                                            )
+                                        )
+                                    )
+                                    .border(1.dp, accent.copy(alpha = 0.36f), RoundedCornerShape(18.dp))
+                            }
                         )
-                        .border(1.dp, accent.copy(alpha = 0.36f), RoundedCornerShape(18.dp))
                         .padding(horizontal = 14.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -805,9 +877,24 @@ internal fun ScoreCategorySelectorPopup(
                     // One-tap Select All / Clear All control
                     Box(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(accent.copy(alpha = if (isDarkTheme) 0.18f else 0.13f))
-                            .border(0.9.dp, accent.copy(alpha = 0.5f), RoundedCornerShape(10.dp))
+                            .minimumInteractiveComponentSize()
+                            .then(
+                                if (customGlassEnabled) {
+                                    Modifier.liquidGlassSurface(
+                                        accentColor = accent,
+                                        isDarkTheme = isDarkTheme,
+                                        isButton = true,
+                                        selected = allSelected,
+                                        isInnerPanel = true,
+                                        cornerRadiusOverrideDp = 10.dp
+                                    )
+                                } else {
+                                    Modifier
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(accent.copy(alpha = if (isDarkTheme) 0.18f else 0.13f))
+                                        .border(0.9.dp, accent.copy(alpha = 0.5f), RoundedCornerShape(10.dp))
+                                }
+                            )
                             .clickable {
                                 HapticHelper.triggerActionHaptic(context, true)
                                 if (allSelected) {
@@ -879,7 +966,7 @@ internal fun ScoreCategorySelectorPopup(
                     shape = RoundedCornerShape(16.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = accent,
-                        contentColor = Color(0xFF04141F)
+                        contentColor = if (isDarkTheme) Color(0xFF04141F) else Color.White
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
@@ -941,13 +1028,30 @@ private fun ScoreCriterionTile(
         label = "tile_border_$tagSlug"
     )
 
+    val customGlassEnabled = LocalLiquidGlassConfig.current.customGlassEnabled
+    val accentLuminance = accent.red * 0.299f + accent.green * 0.587f + accent.blue * 0.114f
+    val selectedIconTint = if (accentLuminance > 0.45f) Color(0xFF04141F) else Color.White
     Row(
         modifier = modifier
             .minimumInteractiveComponentSize()
             .defaultMinSize(minHeight = 54.dp)
-            .clip(RoundedCornerShape(16.dp))
-            .background(bgColor)
-            .border(if (isSelected) 1.5.dp else 1.dp, borderColor, RoundedCornerShape(16.dp))
+            .then(
+                if (customGlassEnabled) {
+                    Modifier.liquidGlassSurface(
+                        accentColor = accent,
+                        isDarkTheme = isDarkTheme,
+                        isButton = true,
+                        selected = isSelected,
+                        isInnerPanel = true,
+                        cornerRadiusOverrideDp = 16.dp
+                    )
+                } else {
+                    Modifier
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(bgColor)
+                        .border(if (isSelected) 1.5.dp else 1.dp, borderColor, RoundedCornerShape(16.dp))
+                }
+            )
             .clickable(onClick = onToggle)
             .padding(horizontal = 12.dp, vertical = 10.dp)
             .testTag("score_btn_${categoryKey.lowercase()}_$tagSlug"),
@@ -979,7 +1083,7 @@ private fun ScoreCriterionTile(
                         else -> "Add $label"
                     }
                 },
-                tint = if (isSelected) Color(0xFF04141F) else MaterialTheme.colorScheme.onSurfaceVariant,
+                tint = if (isSelected) selectedIconTint else MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(15.dp)
             )
         }

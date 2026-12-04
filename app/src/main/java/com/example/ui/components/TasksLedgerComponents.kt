@@ -24,6 +24,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -52,6 +53,7 @@ import com.example.ui.theme.DayPurple
 import com.example.ui.theme.DayTextPrimary
 import com.example.ui.theme.DayTextSecondary
 import com.example.ui.theme.LocalAppDarkTheme
+import com.example.ui.theme.LocalLiquidGlassConfig
 import com.example.ui.theme.NeonAmber
 import com.example.ui.theme.NeonCyan
 import com.example.ui.theme.NeonEmerald
@@ -101,12 +103,14 @@ fun LedgerTaskCard(
     val descColor = if (isDarkTheme) Color(0xFF94A3B8) else DayTextSecondary
     val countColor = if (isDarkTheme) Color(0xFFE2E8F0) else DayTextPrimary
     val mutedColor = if (isDarkTheme) Color(0xFF64748B) else DayTextSecondary
+    val glassConfig = LocalLiquidGlassConfig.current
+    val effectiveCorner = if (glassConfig.customGlassEnabled) glassConfig.cornerRadiusDp.dp else 12.dp
 
     val cardModifier = Modifier
         .fillMaxWidth()
         .then(
             if (isHolding && holdProgress > 0f) {
-                Modifier.border(1.6.dp, holdHighlightColor, RoundedCornerShape(12.dp))
+                Modifier.border(1.6.dp, holdHighlightColor, RoundedCornerShape(effectiveCorner))
             } else {
                 Modifier
             }
@@ -163,7 +167,7 @@ fun LedgerTaskCard(
 
     LiquidGlassCard(
         modifier = cardModifier,
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(effectiveCorner),
         darkTheme = isDarkTheme
     ) {
         Column(modifier = Modifier.padding(horizontal = 11.dp, vertical = 9.dp)) {
@@ -331,7 +335,8 @@ fun LedgerTaskCard(
                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(34.dp)
+                        .minimumInteractiveComponentSize()
+                        .height(36.dp)
                         .testTag("btn_ledger_claim_${task.id}")
                 ) {
                     Icon(

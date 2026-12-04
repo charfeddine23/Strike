@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -64,12 +65,14 @@ import com.example.ui.components.GlassTypeBadge
 import com.example.ui.components.LiquidGlassCard
 import com.example.ui.components.LiquidGlassInnerPanel
 import com.example.ui.components.StrikeEventLocationDialogHost
+import com.example.ui.components.liquidGlassSurface
 import com.example.ui.theme.DayCyan
 import com.example.ui.theme.DayEmerald
 import com.example.ui.theme.DayOrange
 import com.example.ui.theme.DayRose
 import com.example.ui.theme.DayPurple
 import com.example.ui.theme.LocalAppDarkTheme
+import com.example.ui.theme.LocalLiquidGlassConfig
 import com.example.ui.theme.LocalScaffoldContentPadding
 import com.example.ui.theme.NeonAmber
 import com.example.ui.theme.NeonCyan
@@ -117,7 +120,8 @@ fun StrikesLogScreen(
     val accentAmber = if (isDarkTheme) NeonAmber else DayOrange
     val accentViolet = if (isDarkTheme) NeonViolet else DayPurple
     val accentRose = if (isDarkTheme) NeonRose else DayRose
-    val routineMagenta = Color(0xFFD946EF)
+    val routineMagenta = if (isDarkTheme) Color(0xFFD946EF) else Color(0xFFA21CAF)
+    val glassConfig = LocalLiquidGlassConfig.current
 
     val individual = remember(allList, individualId) {
         allList.firstOrNull { it.id == individualId }
@@ -185,9 +189,22 @@ fun StrikesLogScreen(
                     Box(
                         modifier = Modifier
                             .minimumInteractiveComponentSize()
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(accentCyan.copy(alpha = 0.18f))
-                            .border(1.dp, accentCyan.copy(alpha = 0.6f), RoundedCornerShape(14.dp))
+                            .heightIn(min = 48.dp)
+                            .then(
+                                if (glassConfig.customGlassEnabled) {
+                                    Modifier.liquidGlassSurface(
+                                        accentColor = accentCyan,
+                                        isDarkTheme = isDarkTheme,
+                                        isButton = true,
+                                        cornerRadiusOverrideDp = 14.dp
+                                    )
+                                } else {
+                                    Modifier
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .background(accentCyan.copy(alpha = 0.18f))
+                                        .border(1.dp, accentCyan.copy(alpha = 0.6f), RoundedCornerShape(14.dp))
+                                }
+                            )
                             .clickable(onClick = onNavigateBack)
                             .padding(horizontal = 18.dp, vertical = 10.dp)
                             .testTag("strikes_log_back_btn"),
@@ -281,9 +298,22 @@ fun StrikesLogScreen(
                     Row(
                         modifier = Modifier
                             .minimumInteractiveComponentSize()
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(if (isDarkTheme) Color(0x281E293B) else Color(0xECFFFFFF))
-                            .border(1.dp, accentCyan.copy(alpha = 0.5f), RoundedCornerShape(14.dp))
+                            .heightIn(min = 48.dp)
+                            .then(
+                                if (glassConfig.customGlassEnabled) {
+                                    Modifier.liquidGlassSurface(
+                                        accentColor = accentCyan,
+                                        isDarkTheme = isDarkTheme,
+                                        isButton = true,
+                                        cornerRadiusOverrideDp = 14.dp
+                                    )
+                                } else {
+                                    Modifier
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .background(if (isDarkTheme) Color(0x281E293B) else Color(0xECFFFFFF))
+                                        .border(1.dp, accentCyan.copy(alpha = 0.5f), RoundedCornerShape(14.dp))
+                                }
+                            )
                             .clickable {
                                 HapticHelper.triggerActionHaptic(context, isHapticFeedbackEnabled)
                                 onNavigateBack()
@@ -318,9 +348,21 @@ fun StrikesLogScreen(
 
                     Row(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(accentEmerald.copy(alpha = if (isDarkTheme) 0.16f else 0.11f))
-                            .border(1.dp, accentEmerald.copy(alpha = 0.45f), RoundedCornerShape(12.dp))
+                            .then(
+                                if (glassConfig.customGlassEnabled) {
+                                    Modifier.liquidGlassSurface(
+                                        accentColor = accentEmerald,
+                                        isDarkTheme = isDarkTheme,
+                                        isInnerPanel = true,
+                                        cornerRadiusOverrideDp = 12.dp
+                                    )
+                                } else {
+                                    Modifier
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(accentEmerald.copy(alpha = if (isDarkTheme) 0.16f else 0.11f))
+                                        .border(1.dp, accentEmerald.copy(alpha = 0.45f), RoundedCornerShape(12.dp))
+                                }
+                            )
                             .padding(horizontal = 10.dp, vertical = 7.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(5.dp)
@@ -442,7 +484,7 @@ fun StrikesLogScreen(
                                     else -> "First"
                                 },
                                 value = "$firstCount",
-                                accent = NeonAmber,
+                                accent = accentAmber,
                                 isDarkTheme = isDarkTheme,
                                 modifier = Modifier.weight(1f)
                             )
@@ -530,23 +572,38 @@ fun StrikesLogScreen(
                             val selected = selectedFilter == flt
                             val chipColor = when (flt) {
                                 StrikesLogFilter.ALL -> accentCyan
-                                StrikesLogFilter.FIRST -> NeonAmber
+                                StrikesLogFilter.FIRST -> accentAmber
                                 StrikesLogFilter.ROUTINE -> routineMagenta
                                 StrikesLogFilter.HISTORICAL -> accentEmerald
                                 StrikesLogFilter.UNPINNED -> accentViolet
                             }
                             Box(
                                 modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .heightIn(min = 48.dp)
                                     .testTag("strikes_log_filter_${flt.name.lowercase()}")
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(
-                                        if (selected) chipColor.copy(alpha = if (isDarkTheme) 0.22f else 0.14f)
-                                        else if (isDarkTheme) Color(0x201E293B) else Color(0xFFE2E8F0)
-                                    )
-                                    .border(
-                                        1.dp,
-                                        if (selected) chipColor.copy(alpha = 0.8f) else Color.Transparent,
-                                        RoundedCornerShape(10.dp)
+                                    .then(
+                                        if (glassConfig.customGlassEnabled) {
+                                            Modifier.liquidGlassSurface(
+                                                accentColor = chipColor,
+                                                isDarkTheme = isDarkTheme,
+                                                isButton = true,
+                                                selected = selected,
+                                                cornerRadiusOverrideDp = 10.dp
+                                            )
+                                        } else {
+                                            Modifier
+                                                .clip(RoundedCornerShape(10.dp))
+                                                .background(
+                                                    if (selected) chipColor.copy(alpha = if (isDarkTheme) 0.22f else 0.14f)
+                                                    else if (isDarkTheme) Color(0x201E293B) else Color(0xFFE2E8F0)
+                                                )
+                                                .border(
+                                                    1.dp,
+                                                    if (selected) chipColor.copy(alpha = 0.8f) else Color.Transparent,
+                                                    RoundedCornerShape(10.dp)
+                                                )
+                                        }
                                     )
                                     .clickable {
                                         HapticHelper.triggerActionHaptic(context, isHapticFeedbackEnabled)
@@ -618,6 +675,7 @@ fun StrikesLogScreen(
                         isAr = isAr,
                         isFr = isFr,
                         accentCyan = accentCyan,
+                        accentAmber = accentAmber,
                         accentEmerald = accentEmerald,
                         accentRose = accentRose,
                         routineMagenta = routineMagenta,
@@ -676,11 +734,24 @@ private fun StrikesLogKpiTile(
     isDarkTheme: Boolean,
     modifier: Modifier = Modifier
 ) {
+    val glassConfig = LocalLiquidGlassConfig.current
     Column(
         modifier = modifier
-            .clip(RoundedCornerShape(13.dp))
-            .background(accent.copy(alpha = if (isDarkTheme) 0.14f else 0.09f))
-            .border(0.9.dp, accent.copy(alpha = 0.4f), RoundedCornerShape(13.dp))
+            .then(
+                if (glassConfig.customGlassEnabled) {
+                    Modifier.liquidGlassSurface(
+                        accentColor = accent,
+                        isDarkTheme = isDarkTheme,
+                        isInnerPanel = true,
+                        cornerRadiusOverrideDp = 13.dp
+                    )
+                } else {
+                    Modifier
+                        .clip(RoundedCornerShape(13.dp))
+                        .background(accent.copy(alpha = if (isDarkTheme) 0.14f else 0.09f))
+                        .border(0.9.dp, accent.copy(alpha = 0.4f), RoundedCornerShape(13.dp))
+                }
+            )
             .padding(horizontal = 8.dp, vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(2.dp)
@@ -712,15 +783,17 @@ private fun StrikesLogEventCard(
     isAr: Boolean,
     isFr: Boolean,
     accentCyan: Color,
+    accentAmber: Color,
     accentEmerald: Color,
     accentRose: Color,
     routineMagenta: Color,
     onEditLocation: () -> Unit,
     onDeleteEvent: () -> Unit
 ) {
+    val glassConfig = LocalLiquidGlassConfig.current
     val isHistorical = IndividualRepository.isHistoricalStrikeType(event.strikeType)
     val catColor = when {
-        event.isFirstStrike -> NeonAmber
+        event.isFirstStrike -> accentAmber
         isHistorical -> accentEmerald
         else -> routineMagenta
     }
@@ -814,7 +887,7 @@ private fun StrikesLogEventCard(
                 IconButton(
                     onClick = onDeleteEvent,
                     modifier = Modifier
-                        .size(34.dp)
+                        .size(48.dp)
                         .testTag("btn_delete_strike_event_${event.id}")
                 ) {
                     Icon(
@@ -832,8 +905,20 @@ private fun StrikesLogEventCard(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(if (isDarkTheme) Color(0x181E293B) else Color(0xFFF1F5F9))
+                        .then(
+                            if (glassConfig.customGlassEnabled) {
+                                Modifier.liquidGlassSurface(
+                                    accentColor = catColor,
+                                    isDarkTheme = isDarkTheme,
+                                    isInnerPanel = true,
+                                    cornerRadiusOverrideDp = 10.dp
+                                )
+                            } else {
+                                Modifier
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(if (isDarkTheme) Color(0x181E293B) else Color(0xFFF1F5F9))
+                            }
+                        )
                         .padding(horizontal = 9.dp, vertical = 7.dp)
                 ) {
                     Icon(
@@ -870,8 +955,20 @@ private fun StrikesLogEventCard(
             ) {
                 Box(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(if (isDarkTheme) Color(0x1CFFFFFF) else Color(0xFFE2E8F0))
+                        .then(
+                            if (glassConfig.customGlassEnabled) {
+                                Modifier.liquidGlassSurface(
+                                    accentColor = catColor,
+                                    isDarkTheme = isDarkTheme,
+                                    isInnerPanel = true,
+                                    cornerRadiusOverrideDp = 8.dp
+                                )
+                            } else {
+                                Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(if (isDarkTheme) Color(0x1CFFFFFF) else Color(0xFFE2E8F0))
+                            }
+                        )
                         .padding(horizontal = 8.dp, vertical = 4.dp)
                 ) {
                     Text(
@@ -883,20 +980,34 @@ private fun StrikesLogEventCard(
                     )
                 }
 
+                val pinAccent = if (event.hasLocation) catColor else accentCyan
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     modifier = Modifier
                         .minimumInteractiveComponentSize()
-                        .clip(RoundedCornerShape(11.dp))
-                        .background(
-                            if (event.hasLocation) catColor.copy(alpha = if (isDarkTheme) 0.16f else 0.11f)
-                            else accentCyan.copy(alpha = if (isDarkTheme) 0.16f else 0.11f)
-                        )
-                        .border(
-                            1.dp,
-                            (if (event.hasLocation) catColor else accentCyan).copy(alpha = 0.55f),
-                            RoundedCornerShape(11.dp)
+                        .then(
+                            if (glassConfig.customGlassEnabled) {
+                                Modifier.liquidGlassSurface(
+                                    accentColor = pinAccent,
+                                    isDarkTheme = isDarkTheme,
+                                    isButton = true,
+                                    isInnerPanel = true,
+                                    cornerRadiusOverrideDp = 11.dp
+                                )
+                            } else {
+                                Modifier
+                                    .clip(RoundedCornerShape(11.dp))
+                                    .background(
+                                        if (event.hasLocation) catColor.copy(alpha = if (isDarkTheme) 0.16f else 0.11f)
+                                        else accentCyan.copy(alpha = if (isDarkTheme) 0.16f else 0.11f)
+                                    )
+                                    .border(
+                                        1.dp,
+                                        pinAccent.copy(alpha = 0.55f),
+                                        RoundedCornerShape(11.dp)
+                                    )
+                            }
                         )
                         .clickable(onClick = onEditLocation)
                         .padding(horizontal = 11.dp, vertical = 7.dp)

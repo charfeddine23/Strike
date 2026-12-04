@@ -551,4 +551,60 @@ class RoadmapAndThemeEnhancementsTest {
         composeRule.onNodeWithTag("home_roadmap_level_badge", useUnmergedTree = true)
             .assertTextContains("LVL $expectedLevel / 700", substring = false)
     }
+
+    @Test
+    fun settingsDrawer_enforces90PercentBlurIntensity_andRendersWithCustomGlassEnabled() {
+        val defaultConfig = com.example.ui.theme.LiquidGlassConfig(
+            customGlassEnabled = true,
+            blurIntensityDp = 16f,
+            tintScrim = 0.22f
+        )
+        val resolvedDefault = com.example.ui.components.resolveSettingsDrawerGlassConfig(defaultConfig)
+        assertEquals(28.8f, resolvedDefault.blurIntensityDp, 0.01f)
+        assertEquals(0.48f, resolvedDefault.tintScrim, 0.01f)
+
+        val lowBlurConfig = com.example.ui.theme.LiquidGlassConfig(
+            customGlassEnabled = true,
+            blurIntensityDp = 4f,
+            tintScrim = 0.10f
+        )
+        val resolvedLow = com.example.ui.components.resolveSettingsDrawerGlassConfig(lowBlurConfig)
+        assertEquals(28.8f, resolvedLow.blurIntensityDp, 0.01f)
+
+        val maxBlurConfig = com.example.ui.theme.LiquidGlassConfig(
+            customGlassEnabled = true,
+            blurIntensityDp = 32f,
+            tintScrim = 0.60f
+        )
+        val resolvedMax = com.example.ui.components.resolveSettingsDrawerGlassConfig(maxBlurConfig)
+        assertEquals(32f, resolvedMax.blurIntensityDp, 0.01f)
+        assertEquals(0.60f, resolvedMax.tintScrim, 0.01f)
+
+        val ctx = ApplicationProvider.getApplicationContext<Context>()
+        enterMainAppFromHeatmap()
+        composeRule.onNodeWithTag("top_bar_settings_btn").performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000L) {
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+            composeRule.onAllNodesWithTag("settings_drawer_panel").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("settings_open_appearance_btn").performScrollTo().performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000L) {
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+            composeRule.onAllNodesWithTag("custom_glass_enabled_switch").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("custom_glass_enabled_switch").performScrollTo().performClick()
+        composeRule.waitForIdle()
+        assertTrue(SecurityPreferences(ctx).liquidGlassConfig.customGlassEnabled)
+
+        composeRule.onNodeWithTag("appearance_close_btn").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("top_bar_settings_btn").performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000L) {
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+            composeRule.onAllNodesWithTag("settings_drawer_panel").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("settings_drawer_panel").assertIsDisplayed()
+        composeRule.onNodeWithTag("settings_drawer_close_btn").performClick()
+        composeRule.waitForIdle()
+    }
 }

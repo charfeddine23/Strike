@@ -192,32 +192,37 @@ fun AppearanceSettingsSheet(
                 IconButton(
                     onClick = onDismiss,
                     modifier = Modifier
-                        .minimumInteractiveComponentSize()
-                        .size(44.dp)
-                        .clip(CircleShape)
-                        .then(
-                            if (glassConfig.customGlassEnabled) {
-                                Modifier.liquidGlassSurface(
-                                    shape = CircleShape,
-                                    accentColor = activeCyan,
-                                    isDarkTheme = isDarkTheme,
-                                    isButton = true,
-                                    cornerRadiusOverrideDp = 22.dp
-                                )
-                            } else {
-                                Modifier
-                                    .background(activeCyan.copy(alpha = 0.14f))
-                                    .border(1.dp, activeCyan.copy(alpha = 0.45f), CircleShape)
-                            }
-                        )
+                        .size(48.dp)
                         .testTag("appearance_close_btn")
                 ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = stringResource(R.string.cancel),
-                        tint = activeCyan,
-                        modifier = Modifier.size(20.dp)
-                    )
+                    Box(
+                        modifier = Modifier
+                            .size(44.dp)
+                            .then(
+                                if (glassConfig.customGlassEnabled) {
+                                    Modifier.liquidGlassSurface(
+                                        shape = CircleShape,
+                                        accentColor = activeCyan,
+                                        isDarkTheme = isDarkTheme,
+                                        isButton = true,
+                                        cornerRadiusOverrideDp = 22.dp
+                                    )
+                                } else {
+                                    Modifier
+                                        .clip(CircleShape)
+                                        .background(activeCyan.copy(alpha = 0.14f))
+                                        .border(1.dp, activeCyan.copy(alpha = 0.45f), CircleShape)
+                                }
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = stringResource(R.string.cancel),
+                            tint = activeCyan,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
                 }
 
                 Column(modifier = Modifier.weight(1f)) {
@@ -349,6 +354,8 @@ fun AppearanceSettingsSheet(
                                             accentColor = accent,
                                             isDarkTheme = isDarkTheme,
                                             isButton = true,
+                                            selected = isSelected,
+                                            isInnerPanel = true,
                                             cornerRadiusOverrideDp = 12.dp
                                         )
                                     } else {
@@ -366,7 +373,7 @@ fun AppearanceSettingsSheet(
                                     }
                                 )
                                 .clickable { viewModel.setThemeMode(mode) }
-                                .padding(horizontal = 8.dp, vertical = 10.dp)
+                                .padding(horizontal = 8.dp, vertical = 12.dp)
                                 .testTag(tag),
                             horizontalArrangement = Arrangement.Center,
                             verticalAlignment = Alignment.CenterVertically
@@ -736,26 +743,30 @@ fun LiquidGlassLabSheet(
                 IconButton(
                     onClick = onDismiss,
                     modifier = Modifier
-                        .minimumInteractiveComponentSize()
-                        .size(44.dp)
-                        .clip(CircleShape)
-                        .liquidGlassSurface(
-                            shape = CircleShape,
-                            accentColor = activeCyan,
-                            isDarkTheme = isDarkTheme,
-                            isButton = true,
-                            configOverride = glassConfig,
-                            cornerRadiusOverrideDp = 22.dp,
-                            forceGlass = true
-                        )
+                        .size(48.dp)
                         .testTag("lab_close_btn")
                 ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = stringResource(R.string.cancel),
-                        tint = activeCyan,
-                        modifier = Modifier.size(20.dp)
-                    )
+                    Box(
+                        modifier = Modifier
+                            .size(44.dp)
+                            .liquidGlassSurface(
+                                shape = CircleShape,
+                                accentColor = activeCyan,
+                                isDarkTheme = isDarkTheme,
+                                isButton = true,
+                                configOverride = glassConfig,
+                                cornerRadiusOverrideDp = 22.dp,
+                                forceGlass = true
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = stringResource(R.string.cancel),
+                            tint = activeCyan,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
                 }
 
                 Column(modifier = Modifier.weight(1f)) {
@@ -985,22 +996,27 @@ fun LiquidGlassLabSheet(
                     onClick = { stageScrollActive = !stageScrollActive },
                     modifier = Modifier
                         .align(Alignment.BottomEnd)
-                        .padding(8.dp)
-                        .minimumInteractiveComponentSize()
-                        .size(36.dp)
-                        .clip(CircleShape)
-                        .background(
-                            if (isDarkTheme) Color(0xB8091224) else Color(0xD8FFFFFF)
-                        )
-                        .border(1.dp, activeCyan.copy(alpha = 0.6f), CircleShape)
+                        .padding(4.dp)
+                        .size(48.dp)
                         .testTag("lab_stage_scroll_toggle_btn")
                 ) {
-                    Icon(
-                        imageVector = if (stageScrollActive) Icons.Default.Pause else Icons.Default.PlayArrow,
-                        contentDescription = if (stageScrollActive) "Pause cards" else "Play cards",
-                        tint = activeCyan,
-                        modifier = Modifier.size(18.dp)
-                    )
+                    Box(
+                        modifier = Modifier
+                            .size(36.dp)
+                            .clip(CircleShape)
+                            .background(
+                                if (isDarkTheme) Color(0xB8091224) else Color(0xD8FFFFFF)
+                            )
+                            .border(1.dp, activeCyan.copy(alpha = 0.6f), CircleShape),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = if (stageScrollActive) Icons.Default.Pause else Icons.Default.PlayArrow,
+                            contentDescription = if (stageScrollActive) "Pause cards" else "Play cards",
+                            tint = activeCyan,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
                 }
             }
 
@@ -1052,7 +1068,7 @@ fun LiquidGlassLabSheet(
                             viewModel.resetLiquidGlassOptics()
                         },
                         modifier = Modifier
-                            .height(40.dp)
+                            .height(48.dp)
                             .testTag("lab_reset_optics_btn"),
                         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
                     ) {

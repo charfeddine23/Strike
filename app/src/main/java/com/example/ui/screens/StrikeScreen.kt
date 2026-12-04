@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -96,6 +97,7 @@ import com.example.ui.components.GlassTypeBadge
 import com.example.ui.components.LiquidGlassCard
 import com.example.ui.components.StrikerStatus
 import com.example.ui.components.StrikerStatusBadge
+import com.example.ui.components.liquidGlassSurface
 import com.example.ui.map.MapStyleHelper
 import com.example.ui.theme.DayCyan
 import com.example.ui.theme.DayEmerald
@@ -103,6 +105,7 @@ import com.example.ui.theme.DayOrange
 import com.example.ui.theme.DayPurple
 import com.example.ui.theme.DayRose
 import com.example.ui.theme.LocalAppDarkTheme
+import com.example.ui.theme.LocalLiquidGlassConfig
 import com.example.ui.theme.LocalScaffoldContentPadding
 import com.example.ui.theme.NeonAmber
 import com.example.ui.theme.NeonCyan
@@ -237,12 +240,25 @@ fun StrikeScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
+                            val useCustomGlass = LocalLiquidGlassConfig.current.customGlassEnabled
                             Row(
                                 modifier = Modifier
                                     .minimumInteractiveComponentSize()
-                                    .clip(RoundedCornerShape(14.dp))
-                                    .background(if (isDarkTheme) Color(0x281E293B) else Color(0xE8FFFFFF))
-                                    .border(1.dp, strikeAccent.copy(alpha = 0.50f), RoundedCornerShape(14.dp))
+                                    .then(
+                                        if (useCustomGlass) {
+                                            Modifier.liquidGlassSurface(
+                                                accentColor = strikeAccent,
+                                                isDarkTheme = isDarkTheme,
+                                                isButton = true,
+                                                cornerRadiusOverrideDp = 14.dp
+                                            )
+                                        } else {
+                                            Modifier
+                                                .clip(RoundedCornerShape(14.dp))
+                                                .background(if (isDarkTheme) Color(0x281E293B) else Color(0xE8FFFFFF))
+                                                .border(1.dp, strikeAccent.copy(alpha = 0.50f), RoundedCornerShape(14.dp))
+                                        }
+                                    )
                                     .clickable {
                                         HapticHelper.triggerActionHaptic(context, isHapticFeedbackEnabled)
                                         onNavigateBack()
@@ -347,10 +363,11 @@ fun StrikeScreen(
                     // Chronological Feed Quick Filter Strip
                     val filterOptions = listOf(
                         Triple(StrikeFeedFilter.ALL, if (isAr) "الكل (${allStrikeEvents.size})" else "All (${allStrikeEvents.size})", accentCyan),
-                        Triple(StrikeFeedFilter.FIRST, if (isAr) "أولى" else "First", NeonAmber),
-                        Triple(StrikeFeedFilter.ROUTINE, if (isAr) "روتينية" else "Routine", Color(0xFFD946EF)),
-                        Triple(StrikeFeedFilter.NO_LOCATION, if (isAr) "بدون موقع ($unpinnedCount)" else "Unpinned ($unpinnedCount)", NeonEmerald)
+                        Triple(StrikeFeedFilter.FIRST, if (isAr) "أولى" else "First", if (isDarkTheme) NeonAmber else DayOrange),
+                        Triple(StrikeFeedFilter.ROUTINE, if (isAr) "روتينية" else "Routine", if (isDarkTheme) Color(0xFFD946EF) else Color(0xFFA21CAF)),
+                        Triple(StrikeFeedFilter.NO_LOCATION, if (isAr) "بدون موقع ($unpinnedCount)" else "Unpinned ($unpinnedCount)", if (isDarkTheme) NeonEmerald else DayEmerald)
                     )
+                    val useCustomGlass = LocalLiquidGlassConfig.current.customGlassEnabled
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -361,19 +378,35 @@ fun StrikeScreen(
                             val selected = feedFilter == option
                             Box(
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(
-                                        if (selected) pillAccent.copy(alpha = if (isDarkTheme) 0.22f else 0.15f)
-                                        else if (isDarkTheme) Color(0x1E1E293B) else Color(0xFFF1F5F9)
-                                    )
-                                    .border(
-                                        1.dp,
-                                        if (selected) pillAccent else pillAccent.copy(alpha = 0.30f),
-                                        RoundedCornerShape(10.dp)
+                                    .heightIn(min = 48.dp)
+                                    .minimumInteractiveComponentSize()
+                                    .then(
+                                        if (useCustomGlass) {
+                                            Modifier.liquidGlassSurface(
+                                                accentColor = pillAccent,
+                                                isDarkTheme = isDarkTheme,
+                                                selected = selected,
+                                                isButton = true,
+                                                cornerRadiusOverrideDp = 10.dp
+                                            )
+                                        } else {
+                                            Modifier
+                                                .clip(RoundedCornerShape(10.dp))
+                                                .background(
+                                                    if (selected) pillAccent.copy(alpha = if (isDarkTheme) 0.22f else 0.15f)
+                                                    else if (isDarkTheme) Color(0x1E1E293B) else Color(0xFFF1F5F9)
+                                                )
+                                                .border(
+                                                    1.dp,
+                                                    if (selected) pillAccent else pillAccent.copy(alpha = 0.30f),
+                                                    RoundedCornerShape(10.dp)
+                                                )
+                                        }
                                     )
                                     .clickable { feedFilter = option }
-                                    .padding(horizontal = 10.dp, vertical = 6.dp)
-                                    .testTag("strike_feed_filter_${option.name.lowercase()}")
+                                    .padding(horizontal = 12.dp, vertical = 10.dp)
+                                    .testTag("strike_feed_filter_${option.name.lowercase()}"),
+                                contentAlignment = Alignment.Center
                             ) {
                                 Text(
                                     text = labelText,
@@ -692,18 +725,32 @@ private fun StrikeTargetPickerDialog(
                     onClick = onDismiss
                 )
         )
+        val useCustomGlass = LocalLiquidGlassConfig.current.customGlassEnabled
         Box(
             modifier = Modifier
                 .fillMaxWidth(0.92f)
                 .widthIn(max = 460.dp)
                 .pointerInput(Unit) { detectTapGestures { } }
-                .shadow(22.dp, RoundedCornerShape(24.dp))
-                .clip(RoundedCornerShape(24.dp))
-                .background(panelBg)
-                .border(
-                    1.25.dp,
-                    Brush.linearGradient(listOf(accentCyan, accentViolet)),
-                    RoundedCornerShape(24.dp)
+                .then(
+                    if (useCustomGlass) {
+                        Modifier.liquidGlassSurface(
+                            shape = RoundedCornerShape(24.dp),
+                            accentColor = accentCyan,
+                            secondaryColor = accentViolet,
+                            isDarkTheme = isDarkTheme,
+                            cornerRadiusOverrideDp = 24.dp
+                        )
+                    } else {
+                        Modifier
+                            .shadow(22.dp, RoundedCornerShape(24.dp))
+                            .clip(RoundedCornerShape(24.dp))
+                            .background(panelBg)
+                            .border(
+                                1.25.dp,
+                                Brush.linearGradient(listOf(accentCyan, accentViolet)),
+                                RoundedCornerShape(24.dp)
+                            )
+                    }
                 )
                 .padding(18.dp)
                 .testTag("strike_target_picker_dialog")
@@ -775,18 +822,35 @@ private fun StrikeTargetPickerDialog(
                             val isFreqSelected = selectedId == person.id
                             Box(
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(
-                                        if (isFreqSelected) accentCyan.copy(alpha = 0.24f)
-                                        else if (isDarkTheme) Color(0x1E1E293B) else Color(0xFFE2E8F0)
-                                    )
-                                    .border(
-                                        1.dp,
-                                        if (isFreqSelected) accentCyan else accentCyan.copy(alpha = 0.35f),
-                                        RoundedCornerShape(10.dp)
+                                    .heightIn(min = 48.dp)
+                                    .minimumInteractiveComponentSize()
+                                    .then(
+                                        if (useCustomGlass) {
+                                            Modifier.liquidGlassSurface(
+                                                accentColor = accentCyan,
+                                                isDarkTheme = isDarkTheme,
+                                                selected = isFreqSelected,
+                                                isButton = true,
+                                                isInnerPanel = true,
+                                                cornerRadiusOverrideDp = 10.dp
+                                            )
+                                        } else {
+                                            Modifier
+                                                .clip(RoundedCornerShape(10.dp))
+                                                .background(
+                                                    if (isFreqSelected) accentCyan.copy(alpha = 0.24f)
+                                                    else if (isDarkTheme) Color(0x1E1E293B) else Color(0xFFE2E8F0)
+                                                )
+                                                .border(
+                                                    1.dp,
+                                                    if (isFreqSelected) accentCyan else accentCyan.copy(alpha = 0.35f),
+                                                    RoundedCornerShape(10.dp)
+                                                )
+                                        }
                                     )
                                     .clickable { selectedId = person.id }
-                                    .padding(horizontal = 10.dp, vertical = 6.dp)
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                contentAlignment = Alignment.Center
                             ) {
                                 Text(
                                     text = "${person.fullName} (${person.strikeCount})",
@@ -831,9 +895,21 @@ private fun StrikeTargetPickerDialog(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(
-                                if (isDarkTheme) Color(0x181E293B) else Color(0xFFE2E8F0).copy(alpha = 0.5f)
+                            .then(
+                                if (useCustomGlass) {
+                                    Modifier.liquidGlassSurface(
+                                        accentColor = accentCyan,
+                                        isDarkTheme = isDarkTheme,
+                                        isInnerPanel = true,
+                                        cornerRadiusOverrideDp = 16.dp
+                                    )
+                                } else {
+                                    Modifier
+                                        .clip(RoundedCornerShape(16.dp))
+                                        .background(
+                                            if (isDarkTheme) Color(0x181E293B) else Color(0xFFE2E8F0).copy(alpha = 0.5f)
+                                        )
+                                }
                             )
                             .padding(18.dp),
                         contentAlignment = Alignment.Center
@@ -877,9 +953,23 @@ private fun StrikeTargetPickerDialog(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(14.dp))
-                                    .background(rowBg)
-                                    .border(if (isSelected) 1.5.dp else 1.dp, rowBorder, RoundedCornerShape(14.dp))
+                                    .heightIn(min = 48.dp)
+                                    .then(
+                                        if (useCustomGlass) {
+                                            Modifier.liquidGlassSurface(
+                                                accentColor = accentCyan,
+                                                isDarkTheme = isDarkTheme,
+                                                selected = isSelected,
+                                                isInnerPanel = true,
+                                                cornerRadiusOverrideDp = 14.dp
+                                            )
+                                        } else {
+                                            Modifier
+                                                .clip(RoundedCornerShape(14.dp))
+                                                .background(rowBg)
+                                                .border(if (isSelected) 1.5.dp else 1.dp, rowBorder, RoundedCornerShape(14.dp))
+                                        }
+                                    )
                                     .clickable { selectedId = person.id }
                                     .padding(horizontal = 12.dp, vertical = 10.dp)
                                     .testTag("strike_picker_item_${person.id}"),
@@ -935,16 +1025,28 @@ private fun StrikeTargetPickerDialog(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(if (isDarkTheme) Color(0x1C1E293B) else Color(0xFFEFF6FF))
-                        .border(0.9.dp, accentCyan.copy(alpha = 0.30f), RoundedCornerShape(14.dp))
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                        .then(
+                            if (useCustomGlass) {
+                                Modifier.liquidGlassSurface(
+                                    accentColor = accentCyan,
+                                    isDarkTheme = isDarkTheme,
+                                    isInnerPanel = true,
+                                    cornerRadiusOverrideDp = 14.dp
+                                )
+                            } else {
+                                Modifier
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(if (isDarkTheme) Color(0x1C1E293B) else Color(0xFFEFF6FF))
+                                    .border(0.9.dp, accentCyan.copy(alpha = 0.30f), RoundedCornerShape(14.dp))
+                            }
+                        )
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        horizontalArrangement = Arrangement.spacedBy(2.dp)
                     ) {
                         Text(
                             text = when {
@@ -959,9 +1061,17 @@ private fun StrikeTargetPickerDialog(
                         IconButton(
                             onClick = { if (quantity > 1) quantity -= 1 },
                             enabled = quantity > 1,
-                            modifier = Modifier.size(32.dp)
+                            modifier = Modifier.size(48.dp)
                         ) {
-                            Icon(imageVector = Icons.Default.Remove, contentDescription = "-", tint = accentCyan, modifier = Modifier.size(16.dp))
+                            Box(
+                                modifier = Modifier
+                                    .size(32.dp)
+                                    .clip(CircleShape)
+                                    .background(accentCyan.copy(alpha = if (quantity > 1) 0.14f else 0.06f)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(imageVector = Icons.Default.Remove, contentDescription = "-", tint = accentCyan, modifier = Modifier.size(16.dp))
+                            }
                         }
                         Text(
                             text = "${quantity}×",
@@ -972,9 +1082,17 @@ private fun StrikeTargetPickerDialog(
                         )
                         IconButton(
                             onClick = { if (quantity < 20) quantity += 1 },
-                            modifier = Modifier.size(32.dp)
+                            modifier = Modifier.size(48.dp)
                         ) {
-                            Icon(imageVector = Icons.Default.Add, contentDescription = "+", tint = accentCyan, modifier = Modifier.size(16.dp))
+                            Box(
+                                modifier = Modifier
+                                    .size(32.dp)
+                                    .clip(CircleShape)
+                                    .background(accentCyan.copy(alpha = 0.14f)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(imageVector = Icons.Default.Add, contentDescription = "+", tint = accentCyan, modifier = Modifier.size(16.dp))
+                            }
                         }
                     }
 
@@ -1144,18 +1262,32 @@ fun BiometricDeleteStrikeDialog(
                     onClick = onDismiss
                 )
         )
+        val useCustomGlass = LocalLiquidGlassConfig.current.customGlassEnabled
         Box(
             modifier = Modifier
                 .fillMaxWidth(0.90f)
                 .widthIn(max = 430.dp)
                 .pointerInput(Unit) { detectTapGestures { } }
-                .shadow(22.dp, RoundedCornerShape(24.dp))
-                .clip(RoundedCornerShape(24.dp))
-                .background(panelBg)
-                .border(
-                    1.25.dp,
-                    Brush.linearGradient(listOf(accentRose, accentCyan)),
-                    RoundedCornerShape(24.dp)
+                .then(
+                    if (useCustomGlass) {
+                        Modifier.liquidGlassSurface(
+                            shape = RoundedCornerShape(24.dp),
+                            accentColor = accentRose,
+                            secondaryColor = accentCyan,
+                            isDarkTheme = isDarkTheme,
+                            cornerRadiusOverrideDp = 24.dp
+                        )
+                    } else {
+                        Modifier
+                            .shadow(22.dp, RoundedCornerShape(24.dp))
+                            .clip(RoundedCornerShape(24.dp))
+                            .background(panelBg)
+                            .border(
+                                1.25.dp,
+                                Brush.linearGradient(listOf(accentRose, accentCyan)),
+                                RoundedCornerShape(24.dp)
+                            )
+                    }
                 )
                 .padding(20.dp)
                 .testTag("delete_strike_biometric_dialog")
@@ -1165,9 +1297,21 @@ fun BiometricDeleteStrikeDialog(
                     Box(
                         modifier = Modifier
                             .size(44.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(accentRose.copy(alpha = 0.16f))
-                            .border(1.dp, accentRose.copy(alpha = 0.6f), RoundedCornerShape(12.dp)),
+                            .then(
+                                if (useCustomGlass) {
+                                    Modifier.liquidGlassSurface(
+                                        accentColor = accentRose,
+                                        isDarkTheme = isDarkTheme,
+                                        isInnerPanel = true,
+                                        cornerRadiusOverrideDp = 12.dp
+                                    )
+                                } else {
+                                    Modifier
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(accentRose.copy(alpha = 0.16f))
+                                        .border(1.dp, accentRose.copy(alpha = 0.6f), RoundedCornerShape(12.dp))
+                                }
+                            ),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
@@ -1219,9 +1363,21 @@ fun BiometricDeleteStrikeDialog(
                         modifier = Modifier
                             .fillMaxWidth()
                             .testTag("biometric_delete_error_msg")
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(accentRose.copy(alpha = 0.14f))
-                            .border(1.dp, accentRose.copy(alpha = 0.45f), RoundedCornerShape(10.dp))
+                            .then(
+                                if (useCustomGlass) {
+                                    Modifier.liquidGlassSurface(
+                                        accentColor = accentRose,
+                                        isDarkTheme = isDarkTheme,
+                                        isInnerPanel = true,
+                                        cornerRadiusOverrideDp = 10.dp
+                                    )
+                                } else {
+                                    Modifier
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(accentRose.copy(alpha = 0.14f))
+                                        .border(1.dp, accentRose.copy(alpha = 0.45f), RoundedCornerShape(10.dp))
+                                }
+                            )
                             .padding(10.dp)
                     ) {
                         Text(
@@ -1367,9 +1523,11 @@ fun StrikeLogItem(
     darkTheme: Boolean = LocalAppDarkTheme.current,
     isAr: Boolean = true
 ) {
+    val useCustomGlass = LocalLiquidGlassConfig.current.customGlassEnabled
+    val firstAmber = if (darkTheme) NeonAmber else DayOrange
     val cardBg = if (darkTheme) Color(0xFF0D1527) else Color(0xFFFFFFFF)
     val cardBorder = if (event.isFirstStrike) {
-        NeonAmber.copy(alpha = 0.42f)
+        firstAmber.copy(alpha = 0.42f)
     } else if (darkTheme) {
         Color(0x3538BDF8)
     } else {
@@ -1377,13 +1535,13 @@ fun StrikeLogItem(
     }
     val routineMagenta = Color(0xFFD946EF)
     val boltBg = if (event.isFirstStrike) {
-        NeonAmber.copy(alpha = 0.2f)
+        firstAmber.copy(alpha = 0.2f)
     } else if (darkTheme) {
         routineMagenta.copy(alpha = 0.16f)
     } else {
         Color(0x208B5CF6)
     }
-    val boltColor = if (event.isFirstStrike) NeonAmber else if (darkTheme) routineMagenta else DayPurple
+    val boltColor = if (event.isFirstStrike) firstAmber else if (darkTheme) routineMagenta else DayPurple
     val yearColor = if (darkTheme) NeonAmber else DayOrange
     val countColor = if (darkTheme) NeonEmerald else DayEmerald
     val countBg = if (darkTheme) NeonEmerald.copy(alpha = 0.2f) else Color(0x2010B981)
@@ -1392,9 +1550,20 @@ fun StrikeLogItem(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(cardBg)
-            .border(1.dp, cardBorder, RoundedCornerShape(14.dp))
+            .then(
+                if (useCustomGlass) {
+                    Modifier.liquidGlassSurface(
+                        accentColor = boltColor,
+                        isDarkTheme = darkTheme,
+                        cornerRadiusOverrideDp = 14.dp
+                    )
+                } else {
+                    Modifier
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(cardBg)
+                        .border(1.dp, cardBorder, RoundedCornerShape(14.dp))
+                }
+            )
             .padding(start = 12.dp, top = 8.dp, bottom = 8.dp, end = 6.dp)
             .testTag("recent_strike_item_${event.id}")
     ) {
@@ -1486,40 +1655,52 @@ fun StrikeLogItem(
                         } else {
                             "Pin Location"
                         }
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        Box(
                             modifier = Modifier
-                                .padding(top = 2.dp)
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(
-                                    if (event.hasLocation) locCyan.copy(alpha = 0.13f) else Color.Transparent
-                                )
-                                .border(
-                                    0.8.dp,
-                                    (if (event.hasLocation) locCyan else MaterialTheme.colorScheme.onSurfaceVariant).copy(alpha = 0.4f),
-                                    RoundedCornerShape(8.dp)
-                                )
                                 .then(
-                                    if (onEditLocation != null) Modifier.clickable(onClick = onEditLocation) else Modifier
+                                    if (onEditLocation != null) {
+                                        Modifier
+                                            .heightIn(min = 48.dp)
+                                            .minimumInteractiveComponentSize()
+                                            .clickable(onClick = onEditLocation)
+                                    } else {
+                                        Modifier
+                                    }
                                 )
-                                .padding(horizontal = 6.dp, vertical = 2.dp)
-                                .testTag("strike_event_loc_btn_${event.id}")
+                                .testTag("strike_event_loc_btn_${event.id}"),
+                            contentAlignment = Alignment.CenterStart
                         ) {
-                            Icon(
-                                imageVector = if (event.hasLocation) Icons.Default.LocationOn else Icons.Default.AddLocationAlt,
-                                contentDescription = null,
-                                tint = if (event.hasLocation) boltColor else locCyan,
-                                modifier = Modifier.size(11.dp)
-                            )
-                            Text(
-                                text = locLabel,
-                                fontSize = 9.5.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = if (event.hasLocation) MaterialTheme.colorScheme.onSurface else locCyan,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                modifier = Modifier
+                                    .padding(top = 2.dp)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(
+                                        if (event.hasLocation) locCyan.copy(alpha = 0.13f) else Color.Transparent
+                                    )
+                                    .border(
+                                        0.8.dp,
+                                        (if (event.hasLocation) locCyan else MaterialTheme.colorScheme.onSurfaceVariant).copy(alpha = 0.4f),
+                                        RoundedCornerShape(8.dp)
+                                    )
+                                    .padding(horizontal = 6.dp, vertical = 2.dp)
+                            ) {
+                                Icon(
+                                    imageVector = if (event.hasLocation) Icons.Default.LocationOn else Icons.Default.AddLocationAlt,
+                                    contentDescription = null,
+                                    tint = if (event.hasLocation) boltColor else locCyan,
+                                    modifier = Modifier.size(11.dp)
+                                )
+                                Text(
+                                    text = locLabel,
+                                    fontSize = 9.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = if (event.hasLocation) MaterialTheme.colorScheme.onSurface else locCyan,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
                         }
                     }
                 }

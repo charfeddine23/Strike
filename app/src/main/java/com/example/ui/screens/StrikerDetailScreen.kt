@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -104,6 +105,7 @@ import com.example.ui.components.QuickDimensionsEditSheet
 import com.example.ui.components.QuickPhoneEditSheet
 import com.example.ui.components.ScoreCategorySelectorPopup
 import com.example.ui.components.StrikerStatusBadge
+import com.example.ui.components.liquidGlassSurface
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Size
 import com.example.ui.map.HeatmapDisplayMode
@@ -118,6 +120,7 @@ import com.example.ui.theme.DayPurple
 import com.example.ui.theme.DayRose
 import com.example.ui.theme.DayTextPrimary
 import com.example.ui.theme.LocalAppDarkTheme
+import com.example.ui.theme.LocalLiquidGlassConfig
 import com.example.ui.theme.LocalScaffoldContentPadding
 import com.example.ui.theme.NeonAmber
 import com.example.ui.theme.NeonCyan
@@ -185,7 +188,9 @@ fun StrikerDetailScreen(
     val accentAmber = if (isDarkTheme) NeonAmber else DayOrange
     val accentViolet = if (isDarkTheme) NeonViolet else DayPurple
     val accentRose = if (isDarkTheme) NeonRose else DayRose
-    val routineMagenta = Color(0xFFD946EF)
+    val accentSky = if (isDarkTheme) NeonSky else DayCyan
+    val routineMagenta = if (isDarkTheme) Color(0xFFD946EF) else Color(0xFFA21CAF)
+    val customGlassEnabled = LocalLiquidGlassConfig.current.customGlassEnabled
 
     val individual = remember(allList, individualId) {
         allList.firstOrNull { it.id == individualId }
@@ -263,9 +268,22 @@ fun StrikerDetailScreen(
                     Box(
                         modifier = Modifier
                             .minimumInteractiveComponentSize()
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(accentCyan.copy(alpha = 0.18f))
-                            .border(1.dp, accentCyan.copy(alpha = 0.6f), RoundedCornerShape(14.dp))
+                            .heightIn(min = 48.dp)
+                            .then(
+                                if (customGlassEnabled) {
+                                    Modifier.liquidGlassSurface(
+                                        accentColor = accentCyan,
+                                        isDarkTheme = isDarkTheme,
+                                        isButton = true,
+                                        cornerRadiusOverrideDp = 14.dp
+                                    )
+                                } else {
+                                    Modifier
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .background(accentCyan.copy(alpha = 0.18f))
+                                        .border(1.dp, accentCyan.copy(alpha = 0.6f), RoundedCornerShape(14.dp))
+                                }
+                            )
                             .clickable(onClick = onNavigateBack)
                             .padding(horizontal = 18.dp, vertical = 10.dp)
                             .testTag("striker_detail_back_btn"),
@@ -356,9 +374,22 @@ fun StrikerDetailScreen(
                 Row(
                     modifier = Modifier
                         .minimumInteractiveComponentSize()
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(if (isDarkTheme) Color(0x281E293B) else Color(0xECFFFFFF))
-                        .border(1.dp, accentCyan.copy(alpha = 0.5f), RoundedCornerShape(14.dp))
+                        .heightIn(min = 48.dp)
+                        .then(
+                            if (customGlassEnabled) {
+                                Modifier.liquidGlassSurface(
+                                    accentColor = accentCyan,
+                                    isDarkTheme = isDarkTheme,
+                                    isButton = true,
+                                    cornerRadiusOverrideDp = 14.dp
+                                )
+                            } else {
+                                Modifier
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(if (isDarkTheme) Color(0x281E293B) else Color(0xECFFFFFF))
+                                    .border(1.dp, accentCyan.copy(alpha = 0.5f), RoundedCornerShape(14.dp))
+                            }
+                        )
                         .clickable {
                             HapticHelper.triggerActionHaptic(context, isHapticFeedbackEnabled)
                             onNavigateBack()
@@ -530,12 +561,25 @@ fun StrikerDetailScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .minimumInteractiveComponentSize()
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(if (isDarkTheme) Color(0x201E293B) else Color(0x90F1F5F9))
-                                .border(
-                                    1.dp,
-                                    accentCyan.copy(alpha = if (individual.phoneNumber.isNotBlank()) 0.38f else 0.2f),
-                                    RoundedCornerShape(12.dp)
+                                .then(
+                                    if (customGlassEnabled) {
+                                        Modifier.liquidGlassSurface(
+                                            accentColor = accentCyan,
+                                            isDarkTheme = isDarkTheme,
+                                            isButton = true,
+                                            isInnerPanel = true,
+                                            cornerRadiusOverrideDp = 12.dp
+                                        )
+                                    } else {
+                                        Modifier
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .background(if (isDarkTheme) Color(0x201E293B) else Color(0x90F1F5F9))
+                                            .border(
+                                                1.dp,
+                                                accentCyan.copy(alpha = if (individual.phoneNumber.isNotBlank()) 0.38f else 0.2f),
+                                                RoundedCornerShape(12.dp)
+                                            )
+                                    }
                                 )
                                 .clickable {
                                     HapticHelper.triggerActionHaptic(context, isHapticFeedbackEnabled)
@@ -616,7 +660,7 @@ fun StrikerDetailScreen(
                                     else -> "Total Score"
                                 },
                                 value = "${individual.totalScore}",
-                                accent = NeonSky,
+                                accent = accentSky,
                                 isDarkTheme = isDarkTheme,
                                 modifier = Modifier.weight(1.1f)
                             )
@@ -631,12 +675,23 @@ fun StrikerDetailScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(if (isDarkTheme) Color(0x280B1324) else Color(0xE8F1F5F9))
-                    .border(
-                        1.dp,
-                        if (isDarkTheme) Color(0x33FFFFFF) else Color(0x3094A3B8),
-                        RoundedCornerShape(16.dp)
+                    .then(
+                        if (customGlassEnabled) {
+                            Modifier.liquidGlassSurface(
+                                accentColor = accentCyan,
+                                isDarkTheme = isDarkTheme,
+                                cornerRadiusOverrideDp = 16.dp
+                            )
+                        } else {
+                            Modifier
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(if (isDarkTheme) Color(0x280B1324) else Color(0xE8F1F5F9))
+                                .border(
+                                    1.dp,
+                                    if (isDarkTheme) Color(0x33FFFFFF) else Color(0x3094A3B8),
+                                    RoundedCornerShape(16.dp)
+                                )
+                        }
                     )
                     .padding(5.dp)
             ) {
@@ -681,18 +736,32 @@ fun StrikerDetailScreen(
                             .weight(1f)
                             .testTag("detail_section_tab_${tab.name.lowercase()}")
                             .minimumInteractiveComponentSize()
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(
-                                if (isSelected) {
-                                    tabColor.copy(alpha = if (isDarkTheme) 0.24f else 0.16f)
+                            .then(
+                                if (customGlassEnabled) {
+                                    Modifier.liquidGlassSurface(
+                                        accentColor = tabColor,
+                                        isDarkTheme = isDarkTheme,
+                                        isButton = true,
+                                        selected = isSelected,
+                                        isInnerPanel = true,
+                                        cornerRadiusOverrideDp = 12.dp
+                                    )
                                 } else {
-                                    Color.Transparent
+                                    Modifier
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(
+                                            if (isSelected) {
+                                                tabColor.copy(alpha = if (isDarkTheme) 0.24f else 0.16f)
+                                            } else {
+                                                Color.Transparent
+                                            }
+                                        )
+                                        .border(
+                                            if (isSelected) 1.3.dp else 0.dp,
+                                            if (isSelected) tabColor.copy(alpha = 0.75f) else Color.Transparent,
+                                            RoundedCornerShape(12.dp)
+                                        )
                                 }
-                            )
-                            .border(
-                                if (isSelected) 1.3.dp else 0.dp,
-                                if (isSelected) tabColor.copy(alpha = 0.75f) else Color.Transparent,
-                                RoundedCornerShape(12.dp)
                             )
                             .clickable {
                                 HapticHelper.triggerActionHaptic(context, isHapticFeedbackEnabled)
@@ -836,7 +905,7 @@ fun StrikerDetailScreen(
                                         100.0
                                     },
                                     tagsRaw = individual.sTags,
-                                    accent = NeonSky,
+                                    accent = accentSky,
                                     isDarkTheme = isDarkTheme,
                                     testTag = "striker_detail_score_row_s",
                                     onClick = {
@@ -853,7 +922,7 @@ fun StrikerDetailScreen(
                                         100.0
                                     },
                                     tagsRaw = individual.cTags,
-                                    accent = NeonAmber,
+                                    accent = accentAmber,
                                     isDarkTheme = isDarkTheme,
                                     testTag = "striker_detail_score_row_c",
                                     onClick = {
@@ -870,7 +939,7 @@ fun StrikerDetailScreen(
                                         100.0
                                     },
                                     tagsRaw = individual.fTags,
-                                    accent = NeonViolet,
+                                    accent = accentViolet,
                                     isDarkTheme = isDarkTheme,
                                     testTag = "striker_detail_score_row_f",
                                     onClick = {
@@ -885,16 +954,28 @@ fun StrikerDetailScreen(
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(
-                                    Brush.horizontalGradient(
-                                        listOf(
-                                            accentEmerald.copy(alpha = if (isDarkTheme) 0.16f else 0.10f),
-                                            accentCyan.copy(alpha = if (isDarkTheme) 0.14f else 0.08f)
+                                .then(
+                                    if (customGlassEnabled) {
+                                        Modifier.liquidGlassSurface(
+                                            accentColor = accentEmerald,
+                                            isDarkTheme = isDarkTheme,
+                                            isInnerPanel = true,
+                                            cornerRadiusOverrideDp = 12.dp
                                         )
-                                    )
+                                    } else {
+                                        Modifier
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .background(
+                                                Brush.horizontalGradient(
+                                                    listOf(
+                                                        accentEmerald.copy(alpha = if (isDarkTheme) 0.16f else 0.10f),
+                                                        accentCyan.copy(alpha = if (isDarkTheme) 0.14f else 0.08f)
+                                                    )
+                                                )
+                                            )
+                                            .border(0.9.dp, accentEmerald.copy(alpha = 0.4f), RoundedCornerShape(12.dp))
+                                    }
                                 )
-                                .border(0.9.dp, accentEmerald.copy(alpha = 0.4f), RoundedCornerShape(12.dp))
                                 .padding(horizontal = 12.dp, vertical = 9.dp)
                         ) {
                             Row(
@@ -1397,9 +1478,21 @@ fun StrikerDetailScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(accentViolet.copy(alpha = if (isDarkTheme) 0.18f else 0.12f))
-                                    .border(1.dp, accentViolet.copy(alpha = 0.45f), RoundedCornerShape(10.dp))
+                                    .then(
+                                        if (customGlassEnabled) {
+                                            Modifier.liquidGlassSurface(
+                                                accentColor = accentViolet,
+                                                isDarkTheme = isDarkTheme,
+                                                isInnerPanel = true,
+                                                cornerRadiusOverrideDp = 10.dp
+                                            )
+                                        } else {
+                                            Modifier
+                                                .clip(RoundedCornerShape(10.dp))
+                                                .background(accentViolet.copy(alpha = if (isDarkTheme) 0.18f else 0.12f))
+                                                .border(1.dp, accentViolet.copy(alpha = 0.45f), RoundedCornerShape(10.dp))
+                                        }
+                                    )
                                     .padding(horizontal = 9.dp, vertical = 5.dp)
                                     .testTag("badge_geospatial_view_only_${individual.id}")
                             ) {
@@ -1441,13 +1534,25 @@ fun StrikerDetailScreen(
 
                             // Active Point Quick-Step Bar (Prev / Next without leaving map)
                             if (focusedPoint != null) {
-                                val activeColor = if (focusedPoint.isFirstStrike) NeonAmber else routineMagenta
+                                val activeColor = if (focusedPoint.isFirstStrike) accentAmber else routineMagenta
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .background(activeColor.copy(alpha = if (isDarkTheme) 0.14f else 0.09f))
-                                        .border(1.dp, activeColor.copy(alpha = 0.42f), RoundedCornerShape(12.dp))
+                                        .then(
+                                            if (customGlassEnabled) {
+                                                Modifier.liquidGlassSurface(
+                                                    accentColor = activeColor,
+                                                    isDarkTheme = isDarkTheme,
+                                                    isInnerPanel = true,
+                                                    cornerRadiusOverrideDp = 12.dp
+                                                )
+                                            } else {
+                                                Modifier
+                                                    .clip(RoundedCornerShape(12.dp))
+                                                    .background(activeColor.copy(alpha = if (isDarkTheme) 0.14f else 0.09f))
+                                                    .border(1.dp, activeColor.copy(alpha = 0.42f), RoundedCornerShape(12.dp))
+                                            }
+                                        )
                                         .padding(horizontal = 10.dp, vertical = 6.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.SpaceBetween
@@ -1491,9 +1596,23 @@ fun StrikerDetailScreen(
                                         ) {
                                             Box(
                                                 modifier = Modifier
-                                                    .size(34.dp)
-                                                    .clip(CircleShape)
-                                                    .background(if (isDarkTheme) Color(0x28FFFFFF) else Color(0xFFE2E8F0))
+                                                    .minimumInteractiveComponentSize()
+                                                    .size(44.dp)
+                                                    .then(
+                                                        if (customGlassEnabled) {
+                                                            Modifier.liquidGlassSurface(
+                                                                shape = CircleShape,
+                                                                accentColor = activeColor,
+                                                                isDarkTheme = isDarkTheme,
+                                                                isButton = true,
+                                                                isInnerPanel = true
+                                                            )
+                                                        } else {
+                                                            Modifier
+                                                                .clip(CircleShape)
+                                                                .background(if (isDarkTheme) Color(0x28FFFFFF) else Color(0xFFE2E8F0))
+                                                        }
+                                                    )
                                                     .clickable {
                                                         HapticHelper.triggerActionHaptic(context, isHapticFeedbackEnabled)
                                                         val prevIdx = (focusedIdx - 1 + allMappedPoints.size) % allMappedPoints.size
@@ -1511,9 +1630,23 @@ fun StrikerDetailScreen(
                                             }
                                             Box(
                                                 modifier = Modifier
-                                                    .size(34.dp)
-                                                    .clip(CircleShape)
-                                                    .background(if (isDarkTheme) Color(0x28FFFFFF) else Color(0xFFE2E8F0))
+                                                    .minimumInteractiveComponentSize()
+                                                    .size(44.dp)
+                                                    .then(
+                                                        if (customGlassEnabled) {
+                                                            Modifier.liquidGlassSurface(
+                                                                shape = CircleShape,
+                                                                accentColor = activeColor,
+                                                                isDarkTheme = isDarkTheme,
+                                                                isButton = true,
+                                                                isInnerPanel = true
+                                                            )
+                                                        } else {
+                                                            Modifier
+                                                                .clip(CircleShape)
+                                                                .background(if (isDarkTheme) Color(0x28FFFFFF) else Color(0xFFE2E8F0))
+                                                        }
+                                                    )
                                                     .clickable {
                                                         HapticHelper.triggerActionHaptic(context, isHapticFeedbackEnabled)
                                                         val nextIdx = (focusedIdx + 1) % allMappedPoints.size
@@ -1650,21 +1783,36 @@ fun StrikerDetailScreen(
                                     pinnedLocationEvents.forEach { ev ->
                                         val evKey = "ev_${ev.id}"
                                         val isFocused = focusedLocationKey == evKey
-                                        val pinColor = if (ev.isFirstStrike) NeonAmber else routineMagenta
+                                        val pinColor = if (ev.isFirstStrike) accentAmber else routineMagenta
                                         val coordsLabel = String.format(Locale.US, "%.4f, %.4f", ev.lat, ev.lng)
                                         Row(
                                             modifier = Modifier
                                                 .fillMaxWidth()
+                                                .minimumInteractiveComponentSize()
                                                 .testTag("readonly_location_item_${ev.id}")
-                                                .clip(RoundedCornerShape(12.dp))
-                                                .background(
-                                                    if (isFocused) pinColor.copy(alpha = if (isDarkTheme) 0.16f else 0.10f)
-                                                    else if (isDarkTheme) Color(0x1C1E293B) else Color(0xFFF1F5F9)
-                                                )
-                                                .border(
-                                                    if (isFocused) 1.3.dp else 0.9.dp,
-                                                    pinColor.copy(alpha = if (isFocused) 0.78f else 0.38f),
-                                                    RoundedCornerShape(12.dp)
+                                                .then(
+                                                    if (customGlassEnabled) {
+                                                        Modifier.liquidGlassSurface(
+                                                            accentColor = pinColor,
+                                                            isDarkTheme = isDarkTheme,
+                                                            isButton = true,
+                                                            selected = isFocused,
+                                                            isInnerPanel = true,
+                                                            cornerRadiusOverrideDp = 12.dp
+                                                        )
+                                                    } else {
+                                                        Modifier
+                                                            .clip(RoundedCornerShape(12.dp))
+                                                            .background(
+                                                                if (isFocused) pinColor.copy(alpha = if (isDarkTheme) 0.16f else 0.10f)
+                                                                else if (isDarkTheme) Color(0x1C1E293B) else Color(0xFFF1F5F9)
+                                                            )
+                                                            .border(
+                                                                if (isFocused) 1.3.dp else 0.9.dp,
+                                                                pinColor.copy(alpha = if (isFocused) 0.78f else 0.38f),
+                                                                RoundedCornerShape(12.dp)
+                                                            )
+                                                    }
                                                 )
                                                 .clickable {
                                                     val lat = ev.lat
@@ -1889,9 +2037,9 @@ fun StrikerDetailScreen(
             draftSelection.size.toString()
         }
         val catAccent = when (catKey) {
-            "S" -> NeonSky
-            "C" -> NeonAmber
-            else -> NeonViolet
+            "S" -> accentSky
+            "C" -> accentAmber
+            else -> accentViolet
         }
         ScoreCategorySelectorPopup(
             categoryKey = catKey,
@@ -1926,13 +2074,26 @@ private fun DetailTopActionCircle(
     testTag: String,
     onClick: () -> Unit
 ) {
+    val customGlassEnabled = LocalLiquidGlassConfig.current.customGlassEnabled
     Box(
         modifier = Modifier
             .minimumInteractiveComponentSize()
-            .size(40.dp)
-            .clip(CircleShape)
-            .background(tint.copy(alpha = if (isDarkTheme) 0.16f else 0.12f))
-            .border(1.dp, tint.copy(alpha = 0.5f), CircleShape)
+            .size(48.dp)
+            .then(
+                if (customGlassEnabled) {
+                    Modifier.liquidGlassSurface(
+                        shape = CircleShape,
+                        accentColor = tint,
+                        isDarkTheme = isDarkTheme,
+                        isButton = true
+                    )
+                } else {
+                    Modifier
+                        .clip(CircleShape)
+                        .background(tint.copy(alpha = if (isDarkTheme) 0.16f else 0.12f))
+                        .border(1.dp, tint.copy(alpha = 0.5f), CircleShape)
+                }
+            )
             .clickable(onClick = onClick)
             .testTag(testTag),
         contentAlignment = Alignment.Center
@@ -1954,11 +2115,24 @@ private fun HeroKpiTile(
     isDarkTheme: Boolean,
     modifier: Modifier = Modifier
 ) {
+    val customGlassEnabled = LocalLiquidGlassConfig.current.customGlassEnabled
     Column(
         modifier = modifier
-            .clip(RoundedCornerShape(14.dp))
-            .background(accent.copy(alpha = if (isDarkTheme) 0.14f else 0.10f))
-            .border(1.dp, accent.copy(alpha = 0.45f), RoundedCornerShape(14.dp))
+            .then(
+                if (customGlassEnabled) {
+                    Modifier.liquidGlassSurface(
+                        accentColor = accent,
+                        isDarkTheme = isDarkTheme,
+                        isInnerPanel = true,
+                        cornerRadiusOverrideDp = 14.dp
+                    )
+                } else {
+                    Modifier
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(accent.copy(alpha = if (isDarkTheme) 0.14f else 0.10f))
+                        .border(1.dp, accent.copy(alpha = 0.45f), RoundedCornerShape(14.dp))
+                }
+            )
             .padding(horizontal = 10.dp, vertical = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(3.dp)
@@ -1994,6 +2168,7 @@ private fun SectionHeaderRow(
     isDarkTheme: Boolean,
     onActionClick: () -> Unit
 ) {
+    val customGlassEnabled = LocalLiquidGlassConfig.current.customGlassEnabled
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
@@ -2032,9 +2207,23 @@ private fun SectionHeaderRow(
 
         Box(
             modifier = Modifier
-                .clip(RoundedCornerShape(10.dp))
-                .background(accent.copy(alpha = if (isDarkTheme) 0.18f else 0.12f))
-                .border(1.dp, accent.copy(alpha = 0.55f), RoundedCornerShape(10.dp))
+                .minimumInteractiveComponentSize()
+                .then(
+                    if (customGlassEnabled) {
+                        Modifier.liquidGlassSurface(
+                            accentColor = accent,
+                            isDarkTheme = isDarkTheme,
+                            isButton = true,
+                            isInnerPanel = true,
+                            cornerRadiusOverrideDp = 10.dp
+                        )
+                    } else {
+                        Modifier
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(accent.copy(alpha = if (isDarkTheme) 0.18f else 0.12f))
+                            .border(1.dp, accent.copy(alpha = 0.55f), RoundedCornerShape(10.dp))
+                    }
+                )
                 .clickable(onClick = onActionClick)
                 .padding(horizontal = 10.dp, vertical = 6.dp)
                 .testTag(actionTestTag),
@@ -2069,11 +2258,24 @@ private fun DimensionTile(
     isDarkTheme: Boolean,
     modifier: Modifier = Modifier
 ) {
+    val customGlassEnabled = LocalLiquidGlassConfig.current.customGlassEnabled
     Column(
         modifier = modifier
-            .clip(RoundedCornerShape(12.dp))
-            .background(if (isDarkTheme) Color(0x1E1E293B) else Color(0x88F1F5F9))
-            .border(0.9.dp, accent.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
+            .then(
+                if (customGlassEnabled) {
+                    Modifier.liquidGlassSurface(
+                        accentColor = accent,
+                        isDarkTheme = isDarkTheme,
+                        isInnerPanel = true,
+                        cornerRadiusOverrideDp = 12.dp
+                    )
+                } else {
+                    Modifier
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(if (isDarkTheme) Color(0x1E1E293B) else Color(0x88F1F5F9))
+                        .border(0.9.dp, accent.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
+                }
+            )
             .padding(horizontal = 10.dp, vertical = 9.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(3.dp)
@@ -2221,12 +2423,25 @@ private fun HistoricalAnnualTrendChart(
 ) {
     if (yearlyData.isEmpty()) return
     val maxVal = (yearlyData.maxOfOrNull { it.second } ?: 1).coerceAtLeast(1)
+    val customGlassEnabled = LocalLiquidGlassConfig.current.customGlassEnabled
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(if (isDarkTheme) Color(0x1C1E293B) else Color(0xFFF1F5F9))
-            .border(0.9.dp, accentCyan.copy(alpha = 0.25f), RoundedCornerShape(14.dp))
+            .then(
+                if (customGlassEnabled) {
+                    Modifier.liquidGlassSurface(
+                        accentColor = accentCyan,
+                        isDarkTheme = isDarkTheme,
+                        isInnerPanel = true,
+                        cornerRadiusOverrideDp = 14.dp
+                    )
+                } else {
+                    Modifier
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(if (isDarkTheme) Color(0x1C1E293B) else Color(0xFFF1F5F9))
+                        .border(0.9.dp, accentCyan.copy(alpha = 0.25f), RoundedCornerShape(14.dp))
+                }
+            )
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
@@ -2282,11 +2497,24 @@ private fun HistoricalStatMiniTile(
     isDarkTheme: Boolean,
     modifier: Modifier = Modifier
 ) {
+    val customGlassEnabled = LocalLiquidGlassConfig.current.customGlassEnabled
     Column(
         modifier = modifier
-            .clip(RoundedCornerShape(12.dp))
-            .background(accent.copy(alpha = if (isDarkTheme) 0.14f else 0.09f))
-            .border(0.9.dp, accent.copy(alpha = 0.36f), RoundedCornerShape(12.dp))
+            .then(
+                if (customGlassEnabled) {
+                    Modifier.liquidGlassSurface(
+                        accentColor = accent,
+                        isDarkTheme = isDarkTheme,
+                        isInnerPanel = true,
+                        cornerRadiusOverrideDp = 12.dp
+                    )
+                } else {
+                    Modifier
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(accent.copy(alpha = if (isDarkTheme) 0.14f else 0.09f))
+                        .border(0.9.dp, accent.copy(alpha = 0.36f), RoundedCornerShape(12.dp))
+                }
+            )
             .padding(horizontal = 9.dp, vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(2.dp)
@@ -2350,17 +2578,30 @@ private fun HistoricalYearLedgerRow(
         isFr -> if (count == 1) "strike" else "strikes"
         else -> if (count == 1) "strike" else "strikes"
     }
+    val customGlassEnabled = LocalLiquidGlassConfig.current.customGlassEnabled
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .testTag("hist_year_ledger_row_${individualId}_$year")
-            .clip(RoundedCornerShape(14.dp))
-            .background(if (isDarkTheme) Color(0x201E293B) else Color(0xFFF1F5F9))
-            .border(
-                1.dp,
-                barColor.copy(alpha = if (isPeakYear) 0.55f else 0.34f),
-                RoundedCornerShape(14.dp)
+            .then(
+                if (customGlassEnabled) {
+                    Modifier.liquidGlassSurface(
+                        accentColor = barColor,
+                        isDarkTheme = isDarkTheme,
+                        isInnerPanel = true,
+                        cornerRadiusOverrideDp = 14.dp
+                    )
+                } else {
+                    Modifier
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(if (isDarkTheme) Color(0x201E293B) else Color(0xFFF1F5F9))
+                        .border(
+                            1.dp,
+                            barColor.copy(alpha = if (isPeakYear) 0.55f else 0.34f),
+                            RoundedCornerShape(14.dp)
+                        )
+                }
             )
             .clickable(onClick = onOpenEditor)
             .padding(horizontal = 10.dp, vertical = 9.dp),
@@ -2371,9 +2612,21 @@ private fun HistoricalYearLedgerRow(
         Column(
             modifier = Modifier
                 .width(58.dp)
-                .clip(RoundedCornerShape(11.dp))
-                .background(barColor.copy(alpha = if (isDarkTheme) 0.20f else 0.14f))
-                .border(1.dp, barColor.copy(alpha = 0.55f), RoundedCornerShape(11.dp))
+                .then(
+                    if (customGlassEnabled) {
+                        Modifier.liquidGlassSurface(
+                            accentColor = barColor,
+                            isDarkTheme = isDarkTheme,
+                            isInnerPanel = true,
+                            cornerRadiusOverrideDp = 11.dp
+                        )
+                    } else {
+                        Modifier
+                            .clip(RoundedCornerShape(11.dp))
+                            .background(barColor.copy(alpha = if (isDarkTheme) 0.20f else 0.14f))
+                            .border(1.dp, barColor.copy(alpha = 0.55f), RoundedCornerShape(11.dp))
+                    }
+                )
                 .padding(vertical = 6.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(1.dp)
@@ -2511,6 +2764,8 @@ private fun ReadOnlyPersonLocationsMap(
 
     val panelBg = if (isDarkTheme) Color(0xD80B1324) else Color(0xEEFFFFFF)
     val textPrimary = if (isDarkTheme) Color(0xFFF8FAFC) else DayTextPrimary
+    val customGlassEnabled = LocalLiquidGlassConfig.current.customGlassEnabled
+    val firstStrikeDotColor = if (isDarkTheme) NeonAmber else DayOrange
 
     Box(
         modifier = Modifier
@@ -2663,7 +2918,7 @@ private fun ReadOnlyPersonLocationsMap(
                         screenPt.y <= mapSizePx.height + 24f
                     ) {
                         val isFocused = focusedPointKey == pt.key
-                        val dotColor = if (pt.isFirstStrike) NeonAmber else routineMagenta
+                        val dotColor = if (pt.isFirstStrike) firstStrikeDotColor else routineMagenta
                         Box(
                             modifier = Modifier
                                 .offset {
@@ -2715,7 +2970,7 @@ private fun ReadOnlyPersonLocationsMap(
                 }
                 points.forEachIndexed { idx, pt ->
                     val isFocused = focusedPointKey == pt.key
-                    val dotColor = if (pt.isFirstStrike) NeonAmber else routineMagenta
+                    val dotColor = if (pt.isFirstStrike) firstStrikeDotColor else routineMagenta
                     Box(
                         modifier = Modifier
                             .align(Alignment.TopStart)
@@ -2747,9 +3002,23 @@ private fun ReadOnlyPersonLocationsMap(
                 modifier = Modifier
                     .align(Alignment.TopStart)
                     .padding(10.dp)
-                    .clip(RoundedCornerShape(50))
-                    .background(panelBg)
-                    .border(1.dp, accentCyan.copy(alpha = 0.5f), RoundedCornerShape(50))
+                    .minimumInteractiveComponentSize()
+                    .heightIn(min = 48.dp)
+                    .then(
+                        if (customGlassEnabled) {
+                            Modifier.liquidGlassSurface(
+                                shape = CircleShape,
+                                accentColor = accentCyan,
+                                isDarkTheme = isDarkTheme,
+                                isButton = true
+                            )
+                        } else {
+                            Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(panelBg)
+                                .border(1.dp, accentCyan.copy(alpha = 0.5f), RoundedCornerShape(50))
+                        }
+                    )
                     .clickable {
                         mapLibreRef?.let { map ->
                             MapStyleHelper.fitCameraToPoints(
@@ -2770,7 +3039,7 @@ private fun ReadOnlyPersonLocationsMap(
                     modifier = Modifier
                         .size(8.dp)
                         .clip(CircleShape)
-                        .background(NeonAmber)
+                        .background(firstStrikeDotColor)
                 )
                 Text(
                     text = when {
@@ -2790,9 +3059,21 @@ private fun ReadOnlyPersonLocationsMap(
             modifier = Modifier
                 .align(Alignment.TopEnd)
                 .padding(10.dp)
-                .clip(RoundedCornerShape(50))
-                .background(panelBg)
-                .border(1.dp, accentViolet.copy(alpha = 0.5f), RoundedCornerShape(50))
+                .then(
+                    if (customGlassEnabled) {
+                        Modifier.liquidGlassSurface(
+                            shape = CircleShape,
+                            accentColor = accentViolet,
+                            isDarkTheme = isDarkTheme,
+                            isInnerPanel = true
+                        )
+                    } else {
+                        Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(panelBg)
+                            .border(1.dp, accentViolet.copy(alpha = 0.5f), RoundedCornerShape(50))
+                    }
+                )
                 .padding(horizontal = 9.dp, vertical = 5.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp)

@@ -63,7 +63,11 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.ui.theme.DayCyan
+import com.example.ui.theme.DayEmerald
+import com.example.ui.theme.DayOrange
+import com.example.ui.theme.DayPurple
 import com.example.ui.theme.LocalAppDarkTheme
+import com.example.ui.theme.LocalLiquidGlassConfig
 import com.example.ui.theme.NeonAmber
 import com.example.ui.theme.NeonCyan
 import com.example.ui.theme.NeonEmerald
@@ -100,6 +104,10 @@ fun InAppContactsPickerDialog(
 
     val panelBg = if (isDarkTheme) Color(0xF50B1324) else Color(0xFFF8FAFC)
     val accentCyan = if (isDarkTheme) NeonCyan else DayCyan
+    val accentViolet = if (isDarkTheme) NeonViolet else DayPurple
+    val accentEmerald = if (isDarkTheme) NeonEmerald else DayEmerald
+    val glassConfig = LocalLiquidGlassConfig.current
+    val useCustomGlass = glassConfig.customGlassEnabled
 
     val cardContent: @Composable () -> Unit = {
         Box(
@@ -112,36 +120,47 @@ fun InAppContactsPickerDialog(
                     indication = null,
                     onClick = {}
                 )
-                .shadow(
-                    elevation = 24.dp,
-                    shape = RoundedCornerShape(24.dp),
-                    ambientColor = accentCyan.copy(alpha = 0.25f),
-                    spotColor = NeonViolet.copy(alpha = 0.22f)
-                )
-                .clip(RoundedCornerShape(24.dp))
-                .background(panelBg)
-                .drawBehind {
-                    drawRect(
-                        brush = Brush.radialGradient(
-                            colors = listOf(
-                                accentCyan.copy(alpha = if (isDarkTheme) 0.14f else 0.08f),
-                                Color.Transparent
-                            ),
-                            center = Offset(size.width * 0.2f, 0f),
-                            radius = size.width * 0.8f
+                .then(
+                    if (useCustomGlass) {
+                        Modifier.liquidGlassSurface(
+                            accentColor = accentCyan,
+                            secondaryColor = accentViolet,
+                            isDarkTheme = isDarkTheme
                         )
-                    )
-                }
-                .border(
-                    width = 1.2.dp,
-                    brush = Brush.linearGradient(
-                        listOf(
-                            accentCyan.copy(alpha = 0.7f),
-                            NeonViolet.copy(alpha = 0.4f),
-                            NeonEmerald.copy(alpha = 0.45f)
-                        )
-                    ),
-                    shape = RoundedCornerShape(24.dp)
+                    } else {
+                        Modifier
+                            .shadow(
+                                elevation = 24.dp,
+                                shape = RoundedCornerShape(24.dp),
+                                ambientColor = accentCyan.copy(alpha = 0.25f),
+                                spotColor = accentViolet.copy(alpha = 0.22f)
+                            )
+                            .clip(RoundedCornerShape(24.dp))
+                            .background(panelBg)
+                            .drawBehind {
+                                drawRect(
+                                    brush = Brush.radialGradient(
+                                        colors = listOf(
+                                            accentCyan.copy(alpha = if (isDarkTheme) 0.14f else 0.08f),
+                                            Color.Transparent
+                                        ),
+                                        center = Offset(size.width * 0.2f, 0f),
+                                        radius = size.width * 0.8f
+                                    )
+                                )
+                            }
+                            .border(
+                                width = 1.2.dp,
+                                brush = Brush.linearGradient(
+                                    listOf(
+                                        accentCyan.copy(alpha = 0.7f),
+                                        accentViolet.copy(alpha = 0.4f),
+                                        accentEmerald.copy(alpha = 0.45f)
+                                    )
+                                ),
+                                shape = RoundedCornerShape(24.dp)
+                            )
+                    }
                 )
                 .padding(18.dp)
                 .testTag("in_app_contacts_dialog")
@@ -159,9 +178,22 @@ fun InAppContactsPickerDialog(
                         Box(
                             modifier = Modifier
                                 .size(38.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(accentCyan.copy(alpha = 0.16f))
-                                .border(1.dp, accentCyan.copy(alpha = 0.55f), RoundedCornerShape(12.dp)),
+                                .then(
+                                    if (useCustomGlass) {
+                                        Modifier.liquidGlassSurface(
+                                            shape = RoundedCornerShape(12.dp),
+                                            accentColor = accentCyan,
+                                            isDarkTheme = isDarkTheme,
+                                            isInnerPanel = true,
+                                            cornerRadiusOverrideDp = 12.dp
+                                        )
+                                    } else {
+                                        Modifier
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .background(accentCyan.copy(alpha = 0.16f))
+                                            .border(1.dp, accentCyan.copy(alpha = 0.55f), RoundedCornerShape(12.dp))
+                                    }
+                                ),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
@@ -200,15 +232,28 @@ fun InAppContactsPickerDialog(
                     IconButton(
                         onClick = onDismiss,
                         modifier = Modifier
-                            .minimumInteractiveComponentSize()
+                            .size(48.dp)
                             .testTag("close_in_app_contacts_btn")
                     ) {
                         Box(
                             modifier = Modifier
                                 .size(34.dp)
-                                .clip(CircleShape)
-                                .background(if (isDarkTheme) Color(0x281E293B) else Color(0xFFE2E8F0))
-                                .border(1.dp, accentCyan.copy(alpha = 0.4f), CircleShape),
+                                .then(
+                                    if (useCustomGlass) {
+                                        Modifier.liquidGlassSurface(
+                                            shape = CircleShape,
+                                            accentColor = accentCyan,
+                                            isDarkTheme = isDarkTheme,
+                                            isButton = true,
+                                            isInnerPanel = true
+                                        )
+                                    } else {
+                                        Modifier
+                                            .clip(CircleShape)
+                                            .background(if (isDarkTheme) Color(0x281E293B) else Color(0xFFE2E8F0))
+                                            .border(1.dp, accentCyan.copy(alpha = 0.4f), CircleShape)
+                                    }
+                                ),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
@@ -283,17 +328,35 @@ fun InAppContactsPickerDialog(
                         contentPadding = PaddingValues(bottom = 6.dp)
                     ) {
                         itemsIndexed(filtered) { idx, item ->
+                            val rowCorner = if (useCustomGlass) {
+                                (glassConfig.cornerRadiusDp * 0.60f).coerceIn(8f, 18f).dp
+                            } else 14.dp
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(14.dp))
-                                    .background(
-                                        if (isDarkTheme) Color(0x1E1E293B) else Color(0xFFFFFFFF)
-                                    )
-                                    .border(
-                                        1.dp,
-                                        accentCyan.copy(alpha = if (isDarkTheme) 0.25f else 0.3f),
-                                        RoundedCornerShape(14.dp)
+                                    .heightIn(min = 48.dp)
+                                    .minimumInteractiveComponentSize()
+                                    .then(
+                                        if (useCustomGlass) {
+                                            Modifier.liquidGlassSurface(
+                                                shape = RoundedCornerShape(rowCorner),
+                                                accentColor = accentCyan,
+                                                isDarkTheme = isDarkTheme,
+                                                isInnerPanel = true,
+                                                cornerRadiusOverrideDp = rowCorner
+                                            )
+                                        } else {
+                                            Modifier
+                                                .clip(RoundedCornerShape(14.dp))
+                                                .background(
+                                                    if (isDarkTheme) Color(0x1E1E293B) else Color(0xFFFFFFFF)
+                                                )
+                                                .border(
+                                                    1.dp,
+                                                    accentCyan.copy(alpha = if (isDarkTheme) 0.25f else 0.3f),
+                                                    RoundedCornerShape(14.dp)
+                                                )
+                                        }
                                     )
                                     .clickable { onSelectContact(item) }
                                     .padding(horizontal = 12.dp, vertical = 10.dp)
@@ -332,14 +395,14 @@ fun InAppContactsPickerDialog(
                                             Icon(
                                                 imageVector = Icons.Default.Phone,
                                                 contentDescription = null,
-                                                tint = NeonEmerald,
+                                                tint = accentEmerald,
                                                 modifier = Modifier.size(12.dp)
                                             )
                                             Spacer(modifier = Modifier.width(4.dp))
                                             Text(
                                                 text = item.phone,
                                                 fontSize = 12.sp,
-                                                color = NeonEmerald,
+                                                color = accentEmerald,
                                                 fontWeight = FontWeight.Medium,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis
@@ -396,6 +459,8 @@ fun ContactsPermissionRequiredDialog(
     val isFr = currentLang == "fr"
     val panelBg = if (isDarkTheme) Color(0xF50B1324) else Color(0xFFF8FAFC)
     val accentCyan = if (isDarkTheme) NeonCyan else DayCyan
+    val accentAmber = if (isDarkTheme) NeonAmber else DayOrange
+    val useCustomGlass = LocalLiquidGlassConfig.current.customGlassEnabled
 
     val cardContent: @Composable () -> Unit = {
         Box(
@@ -407,13 +472,24 @@ fun ContactsPermissionRequiredDialog(
                     indication = null,
                     onClick = {}
                 )
-                .shadow(20.dp, RoundedCornerShape(24.dp))
-                .clip(RoundedCornerShape(24.dp))
-                .background(panelBg)
-                .border(
-                    1.2.dp,
-                    Brush.linearGradient(listOf(NeonAmber, accentCyan)),
-                    RoundedCornerShape(24.dp)
+                .then(
+                    if (useCustomGlass) {
+                        Modifier.liquidGlassSurface(
+                            accentColor = accentAmber,
+                            secondaryColor = accentCyan,
+                            isDarkTheme = isDarkTheme
+                        )
+                    } else {
+                        Modifier
+                            .shadow(20.dp, RoundedCornerShape(24.dp))
+                            .clip(RoundedCornerShape(24.dp))
+                            .background(panelBg)
+                            .border(
+                                1.2.dp,
+                                Brush.linearGradient(listOf(accentAmber, accentCyan)),
+                                RoundedCornerShape(24.dp)
+                            )
+                    }
                 )
                 .padding(20.dp)
                 .testTag("contacts_permission_dialog")
@@ -423,15 +499,28 @@ fun ContactsPermissionRequiredDialog(
                     Box(
                         modifier = Modifier
                             .size(40.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(NeonAmber.copy(alpha = 0.18f))
-                            .border(1.dp, NeonAmber.copy(alpha = 0.6f), RoundedCornerShape(12.dp)),
+                            .then(
+                                if (useCustomGlass) {
+                                    Modifier.liquidGlassSurface(
+                                        shape = RoundedCornerShape(12.dp),
+                                        accentColor = accentAmber,
+                                        isDarkTheme = isDarkTheme,
+                                        isInnerPanel = true,
+                                        cornerRadiusOverrideDp = 12.dp
+                                    )
+                                } else {
+                                    Modifier
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(accentAmber.copy(alpha = 0.18f))
+                                        .border(1.dp, accentAmber.copy(alpha = 0.6f), RoundedCornerShape(12.dp))
+                                }
+                            ),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.Default.Contacts,
                             contentDescription = null,
-                            tint = NeonAmber,
+                            tint = accentAmber,
                             modifier = Modifier.size(22.dp)
                         )
                     }

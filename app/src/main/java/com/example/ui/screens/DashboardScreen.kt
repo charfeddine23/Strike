@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -465,12 +466,16 @@ fun DashboardScreen(
                             val useCustomGlassChip = LocalLiquidGlassConfig.current.customGlassEnabled
                             Box(
                                 modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .minimumInteractiveComponentSize()
                                     .then(
                                         if (useCustomGlassChip) {
                                             Modifier.liquidGlassSurface(
                                                 accentColor = accentColor,
                                                 isDarkTheme = isDarkTheme,
+                                                selected = isSelected,
                                                 isButton = true,
+                                                isInnerPanel = true,
                                                 cornerRadiusOverrideDp = 12.dp
                                             )
                                         } else {
@@ -487,7 +492,7 @@ fun DashboardScreen(
                                             viewModel.setFilterType(opt)
                                         }
                                     }
-                                    .padding(horizontal = 14.dp, vertical = 8.dp)
+                                    .padding(horizontal = 14.dp, vertical = 10.dp)
                                     .testTag("filter_chip_$opt"),
                                 contentAlignment = Alignment.Center
                             ) {
@@ -553,12 +558,16 @@ fun DashboardScreen(
                             val useCustomGlassChip = LocalLiquidGlassConfig.current.customGlassEnabled
                             Box(
                                 modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .minimumInteractiveComponentSize()
                                     .then(
                                         if (useCustomGlassChip) {
                                             Modifier.liquidGlassSurface(
                                                 accentColor = color,
                                                 isDarkTheme = isDarkTheme,
+                                                selected = isSelected,
                                                 isButton = true,
+                                                isInnerPanel = true,
                                                 cornerRadiusOverrideDp = 10.dp
                                             )
                                         } else {
@@ -581,7 +590,7 @@ fun DashboardScreen(
                                             if (isSelected && opt != RecordStatusFilter.ALL) RecordStatusFilter.ALL else opt
                                         )
                                     }
-                                    .padding(horizontal = 11.dp, vertical = 6.dp)
+                                    .padding(horizontal = 12.dp, vertical = 8.dp)
                                     .testTag("status_filter_${opt.name}"),
                                 contentAlignment = Alignment.Center
                             ) {
@@ -677,13 +686,29 @@ fun DashboardScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             Spacer(modifier = Modifier.height(14.dp))
+                            val useCustomGlassReset = LocalLiquidGlassConfig.current.customGlassEnabled
                             Box(
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(accentCyan.copy(alpha = if (isDarkTheme) 0.2f else 0.14f))
-                                    .border(1.dp, accentCyan, RoundedCornerShape(12.dp))
+                                    .heightIn(min = 48.dp)
+                                    .minimumInteractiveComponentSize()
+                                    .then(
+                                        if (useCustomGlassReset) {
+                                            Modifier.liquidGlassSurface(
+                                                accentColor = accentCyan,
+                                                isDarkTheme = isDarkTheme,
+                                                isButton = true,
+                                                isInnerPanel = true,
+                                                cornerRadiusOverrideDp = 12.dp
+                                            )
+                                        } else {
+                                            Modifier
+                                                .clip(RoundedCornerShape(12.dp))
+                                                .background(accentCyan.copy(alpha = if (isDarkTheme) 0.2f else 0.14f))
+                                                .border(1.dp, accentCyan, RoundedCornerShape(12.dp))
+                                        }
+                                    )
                                     .clickable { viewModel.resetFilters() }
-                                    .padding(horizontal = 18.dp, vertical = 8.dp)
+                                    .padding(horizontal = 18.dp, vertical = 10.dp)
                                     .testTag("reset_search_mismatch_btn"),
                                 contentAlignment = Alignment.Center
                             ) {
@@ -877,33 +902,56 @@ fun IndividualRecordCard(
                     GlassTypeBadge(type = individual.type, darkTheme = darkTheme)
                 }
 
-                Spacer(modifier = Modifier.width(6.dp))
+                Spacer(modifier = Modifier.width(4.dp))
+
+                val useCustomGlassCard = LocalLiquidGlassConfig.current.customGlassEnabled
+                val skyAccent = if (darkTheme) NeonSky else DayCyan
 
                 Box(
                     modifier = Modifier
-                        .minimumInteractiveComponentSize()
-                        .size(34.dp)
-                        .clip(CircleShape)
-                        .background(if (darkTheme) Color(0x2238BDF8) else Color(0x140284C7))
-                        .border(
-                            1.dp,
-                            if (darkTheme) Color(0x4538BDF8) else Color(0x450284C7),
-                            CircleShape
-                        )
+                        .size(48.dp)
                         .clickable(onClick = onOpenProfile)
                         .testTag("record_expand_btn_${individual.id}"),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                        contentDescription = stringResource(R.string.open_profile),
-                        tint = accentCyan,
-                        modifier = Modifier.size(20.dp)
-                    )
+                    Box(
+                        modifier = Modifier
+                            .size(34.dp)
+                            .then(
+                                if (useCustomGlassCard) {
+                                    Modifier.liquidGlassSurface(
+                                        shape = CircleShape,
+                                        accentColor = accentCyan,
+                                        isDarkTheme = darkTheme,
+                                        isButton = true,
+                                        isInnerPanel = true
+                                    )
+                                } else {
+                                    Modifier
+                                        .clip(CircleShape)
+                                        .background(if (darkTheme) Color(0x2238BDF8) else Color(0x140284C7))
+                                        .border(
+                                            1.dp,
+                                            if (darkTheme) Color(0x4538BDF8) else Color(0x450284C7),
+                                            CircleShape
+                                        )
+                                }
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                            contentDescription = stringResource(R.string.open_profile),
+                            tint = accentCyan,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
                 }
             }
 
             // Compact Telemetry Summary Chips (Strikes, Score, Locations)
+            val useCustomGlassCard = LocalLiquidGlassConfig.current.customGlassEnabled
+            val skyAccent = if (darkTheme) NeonSky else DayCyan
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -913,9 +961,21 @@ fun IndividualRecordCard(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                     modifier = Modifier
-                        .clip(RoundedCornerShape(9.dp))
-                        .background(accentAmber.copy(alpha = if (darkTheme) 0.14f else 0.12f))
-                        .border(0.8.dp, accentAmber.copy(alpha = 0.4f), RoundedCornerShape(9.dp))
+                        .then(
+                            if (useCustomGlassCard) {
+                                Modifier.liquidGlassSurface(
+                                    accentColor = accentAmber,
+                                    isDarkTheme = darkTheme,
+                                    isInnerPanel = true,
+                                    cornerRadiusOverrideDp = 9.dp
+                                )
+                            } else {
+                                Modifier
+                                    .clip(RoundedCornerShape(9.dp))
+                                    .background(accentAmber.copy(alpha = if (darkTheme) 0.14f else 0.12f))
+                                    .border(0.8.dp, accentAmber.copy(alpha = 0.4f), RoundedCornerShape(9.dp))
+                            }
+                        )
                         .padding(horizontal = 8.dp, vertical = 4.dp)
                         .testTag("record_strike_count_${individual.id}")
                 ) {
@@ -938,15 +998,27 @@ fun IndividualRecordCard(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                     modifier = Modifier
-                        .clip(RoundedCornerShape(9.dp))
-                        .background(NeonSky.copy(alpha = if (darkTheme) 0.12f else 0.10f))
-                        .border(0.8.dp, NeonSky.copy(alpha = 0.35f), RoundedCornerShape(9.dp))
+                        .then(
+                            if (useCustomGlassCard) {
+                                Modifier.liquidGlassSurface(
+                                    accentColor = skyAccent,
+                                    isDarkTheme = darkTheme,
+                                    isInnerPanel = true,
+                                    cornerRadiusOverrideDp = 9.dp
+                                )
+                            } else {
+                                Modifier
+                                    .clip(RoundedCornerShape(9.dp))
+                                    .background(skyAccent.copy(alpha = if (darkTheme) 0.12f else 0.10f))
+                                    .border(0.8.dp, skyAccent.copy(alpha = 0.35f), RoundedCornerShape(9.dp))
+                            }
+                        )
                         .padding(horizontal = 8.dp, vertical = 4.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Default.Speed,
                         contentDescription = null,
-                        tint = if (darkTheme) NeonSky else DayCyan,
+                        tint = skyAccent,
                         modifier = Modifier.size(13.dp)
                     )
                     Text(
@@ -954,7 +1026,7 @@ fun IndividualRecordCard(
                         fontSize = 11.5.sp,
                         fontWeight = FontWeight.Bold,
                         fontFamily = PlusJakartaSans,
-                        color = if (darkTheme) NeonSky else DayCyan
+                        color = skyAccent
                     )
                 }
 
@@ -963,9 +1035,21 @@ fun IndividualRecordCard(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(3.dp),
                         modifier = Modifier
-                            .clip(RoundedCornerShape(9.dp))
-                            .background(accentCyan.copy(alpha = if (darkTheme) 0.12f else 0.10f))
-                            .border(0.8.dp, accentCyan.copy(alpha = 0.35f), RoundedCornerShape(9.dp))
+                            .then(
+                                if (useCustomGlassCard) {
+                                    Modifier.liquidGlassSurface(
+                                        accentColor = accentCyan,
+                                        isDarkTheme = darkTheme,
+                                        isInnerPanel = true,
+                                        cornerRadiusOverrideDp = 9.dp
+                                    )
+                                } else {
+                                    Modifier
+                                        .clip(RoundedCornerShape(9.dp))
+                                        .background(accentCyan.copy(alpha = if (darkTheme) 0.12f else 0.10f))
+                                        .border(0.8.dp, accentCyan.copy(alpha = 0.35f), RoundedCornerShape(9.dp))
+                                }
+                            )
                             .padding(horizontal = 7.dp, vertical = 4.dp)
                     ) {
                         Icon(
@@ -1030,9 +1114,22 @@ fun IndividualRecordCard(
 
                 Box(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(boostBg)
-                        .border(1.dp, boostColor.copy(alpha = 0.6f), RoundedCornerShape(10.dp))
+                        .then(
+                            if (useCustomGlassCard) {
+                                Modifier.liquidGlassSurface(
+                                    accentColor = boostColor,
+                                    secondaryColor = accentCyan,
+                                    isDarkTheme = darkTheme,
+                                    isInnerPanel = true,
+                                    cornerRadiusOverrideDp = 10.dp
+                                )
+                            } else {
+                                Modifier
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(boostBg)
+                                    .border(1.dp, boostColor.copy(alpha = 0.6f), RoundedCornerShape(10.dp))
+                            }
+                        )
                         .padding(horizontal = 10.dp, vertical = 4.dp)
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1064,11 +1161,26 @@ fun IndividualRecordCard(
                 Box(
                     modifier = Modifier
                         .weight(1f)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(accentAmber.copy(alpha = if (darkTheme) 0.14f else 0.11f))
-                        .border(0.9.dp, accentAmber.copy(alpha = 0.45f), RoundedCornerShape(10.dp))
+                        .heightIn(min = 48.dp)
+                        .minimumInteractiveComponentSize()
+                        .then(
+                            if (useCustomGlassCard) {
+                                Modifier.liquidGlassSurface(
+                                    accentColor = accentAmber,
+                                    isDarkTheme = darkTheme,
+                                    isButton = true,
+                                    isInnerPanel = true,
+                                    cornerRadiusOverrideDp = 12.dp
+                                )
+                            } else {
+                                Modifier
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(accentAmber.copy(alpha = if (darkTheme) 0.14f else 0.11f))
+                                    .border(0.9.dp, accentAmber.copy(alpha = 0.45f), RoundedCornerShape(10.dp))
+                            }
+                        )
                         .clickable(onClick = onQuickStrike)
-                        .padding(horizontal = 8.dp, vertical = 6.dp)
+                        .padding(horizontal = 8.dp, vertical = 8.dp)
                         .testTag("card_quick_strike_btn_${individual.id}"),
                     contentAlignment = Alignment.Center
                 ) {
@@ -1095,11 +1207,26 @@ fun IndividualRecordCard(
                 Box(
                     modifier = Modifier
                         .weight(1f)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(compareColor.copy(alpha = if (darkTheme) 0.14f else 0.11f))
-                        .border(0.9.dp, compareColor.copy(alpha = 0.45f), RoundedCornerShape(10.dp))
+                        .heightIn(min = 48.dp)
+                        .minimumInteractiveComponentSize()
+                        .then(
+                            if (useCustomGlassCard) {
+                                Modifier.liquidGlassSurface(
+                                    accentColor = compareColor,
+                                    isDarkTheme = darkTheme,
+                                    isButton = true,
+                                    isInnerPanel = true,
+                                    cornerRadiusOverrideDp = 12.dp
+                                )
+                            } else {
+                                Modifier
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(compareColor.copy(alpha = if (darkTheme) 0.14f else 0.11f))
+                                    .border(0.9.dp, compareColor.copy(alpha = 0.45f), RoundedCornerShape(10.dp))
+                            }
+                        )
                         .clickable(onClick = onQuickCompare)
-                        .padding(horizontal = 8.dp, vertical = 6.dp)
+                        .padding(horizontal = 8.dp, vertical = 8.dp)
                         .testTag("card_quick_compare_btn_${individual.id}"),
                     contentAlignment = Alignment.Center
                 ) {
@@ -1126,14 +1253,29 @@ fun IndividualRecordCard(
                 Box(
                     modifier = Modifier
                         .weight(1f)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(accentCyan.copy(alpha = if (darkTheme) 0.14f else 0.10f))
-                        .border(0.9.dp, accentCyan.copy(alpha = 0.45f), RoundedCornerShape(10.dp))
+                        .heightIn(min = 48.dp)
+                        .minimumInteractiveComponentSize()
+                        .then(
+                            if (useCustomGlassCard) {
+                                Modifier.liquidGlassSurface(
+                                    accentColor = accentCyan,
+                                    isDarkTheme = darkTheme,
+                                    isButton = true,
+                                    isInnerPanel = true,
+                                    cornerRadiusOverrideDp = 12.dp
+                                )
+                            } else {
+                                Modifier
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(accentCyan.copy(alpha = if (darkTheme) 0.14f else 0.10f))
+                                    .border(0.9.dp, accentCyan.copy(alpha = 0.45f), RoundedCornerShape(10.dp))
+                            }
+                        )
                         .clickable {
                             HapticHelper.triggerActionHaptic(context, isHapticFeedbackEnabled)
                             onEdit()
                         }
-                        .padding(horizontal = 8.dp, vertical = 6.dp)
+                        .padding(horizontal = 8.dp, vertical = 8.dp)
                         .testTag("card_quick_edit_btn_${individual.id}"),
                     contentAlignment = Alignment.Center
                 ) {
@@ -1350,42 +1492,55 @@ private fun LuxurySortButtonPopup(
             ),
             label = "luxury_sort_button_emerge"
         ) {
+            val useCustomGlassSort = LocalLiquidGlassConfig.current.customGlassEnabled
             Box(
                 modifier = Modifier
                     .fillMaxWidth(0.88f)
                     .widthIn(min = 270.dp, max = 340.dp)
                     .padding(start = 4.dp, end = 4.dp, top = 2.dp, bottom = 12.dp)
-                    .shadow(
-                        elevation = if (darkTheme) 18.dp else 12.dp,
-                        shape = popoverShape,
-                        ambientColor = accentCyan.copy(alpha = 0.28f),
-                        spotColor = accentViolet.copy(alpha = 0.26f)
-                    )
-                    .clip(popoverShape)
-                    .background(containerBg)
-                    .drawBehind {
-                        drawCircle(
-                            brush = Brush.radialGradient(
-                                colors = listOf(
-                                    accentCyan.copy(alpha = if (darkTheme) 0.18f else 0.11f),
-                                    accentViolet.copy(alpha = if (darkTheme) 0.09f else 0.05f),
-                                    Color.Transparent
-                                ),
-                                center = Offset(
-                                    x = if (isRtl) size.width * 0.12f else size.width * 0.88f,
-                                    y = size.height * 0.08f
-                                ),
-                                radius = size.width * 0.85f
+                    .then(
+                        if (useCustomGlassSort) {
+                            Modifier.liquidGlassSurface(
+                                shape = popoverShape,
+                                accentColor = accentCyan,
+                                secondaryColor = accentViolet,
+                                isDarkTheme = darkTheme
                             )
-                        )
-                        drawLine(
-                            color = if (darkTheme) Color(0x40FFFFFF) else Color(0xAAFFFFFF),
-                            start = Offset(20.dp.toPx(), 1.dp.toPx()),
-                            end = Offset(size.width - 20.dp.toPx(), 1.dp.toPx()),
-                            strokeWidth = 1.4.dp.toPx()
-                        )
-                    }
-                    .border(1.4.dp, borderBrush, popoverShape)
+                        } else {
+                            Modifier
+                                .shadow(
+                                    elevation = if (darkTheme) 18.dp else 12.dp,
+                                    shape = popoverShape,
+                                    ambientColor = accentCyan.copy(alpha = 0.28f),
+                                    spotColor = accentViolet.copy(alpha = 0.26f)
+                                )
+                                .clip(popoverShape)
+                                .background(containerBg)
+                                .drawBehind {
+                                    drawCircle(
+                                        brush = Brush.radialGradient(
+                                            colors = listOf(
+                                                accentCyan.copy(alpha = if (darkTheme) 0.18f else 0.11f),
+                                                accentViolet.copy(alpha = if (darkTheme) 0.09f else 0.05f),
+                                                Color.Transparent
+                                            ),
+                                            center = Offset(
+                                                x = if (isRtl) size.width * 0.12f else size.width * 0.88f,
+                                                y = size.height * 0.08f
+                                            ),
+                                            radius = size.width * 0.85f
+                                        )
+                                    )
+                                    drawLine(
+                                        color = if (darkTheme) Color(0x40FFFFFF) else Color(0xAAFFFFFF),
+                                        start = Offset(20.dp.toPx(), 1.dp.toPx()),
+                                        end = Offset(size.width - 20.dp.toPx(), 1.dp.toPx()),
+                                        strokeWidth = 1.4.dp.toPx()
+                                    )
+                                }
+                                .border(1.4.dp, borderBrush, popoverShape)
+                        }
+                    )
                     .padding(16.dp)
                     .testTag("luxury_sort_dialog")
             ) {
@@ -1408,16 +1563,29 @@ private fun LuxurySortButtonPopup(
                         Box(
                             modifier = Modifier
                                 .size(40.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(
-                                    Brush.linearGradient(
-                                        listOf(
-                                            accentCyan.copy(alpha = 0.24f),
-                                            accentViolet.copy(alpha = 0.20f)
+                                .then(
+                                    if (useCustomGlassSort) {
+                                        Modifier.liquidGlassSurface(
+                                            accentColor = accentCyan,
+                                            secondaryColor = accentViolet,
+                                            isDarkTheme = darkTheme,
+                                            isInnerPanel = true,
+                                            cornerRadiusOverrideDp = 12.dp
                                         )
-                                    )
-                                )
-                                .border(1.dp, accentCyan.copy(alpha = 0.7f), RoundedCornerShape(12.dp)),
+                                    } else {
+                                        Modifier
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .background(
+                                                Brush.linearGradient(
+                                                    listOf(
+                                                        accentCyan.copy(alpha = 0.24f),
+                                                        accentViolet.copy(alpha = 0.20f)
+                                                    )
+                                                )
+                                            )
+                                            .border(1.dp, accentCyan.copy(alpha = 0.7f), RoundedCornerShape(12.dp))
+                                    }
+                                ),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
@@ -1451,18 +1619,36 @@ private fun LuxurySortButtonPopup(
                     IconButton(
                         onClick = onDismiss,
                         modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .size(36.dp)
-                            .clip(CircleShape)
-                            .background(if (darkTheme) Color(0x1E38BDF8) else Color(0x140284C7))
+                            .size(48.dp)
                             .testTag("close_sort_dialog_btn")
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.Close,
-                            contentDescription = stringResource(R.string.cancel),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(18.dp)
-                        )
+                        Box(
+                            modifier = Modifier
+                                .size(36.dp)
+                                .then(
+                                    if (useCustomGlassSort) {
+                                        Modifier.liquidGlassSurface(
+                                            shape = CircleShape,
+                                            accentColor = accentCyan,
+                                            isDarkTheme = darkTheme,
+                                            isButton = true,
+                                            isInnerPanel = true
+                                        )
+                                    } else {
+                                        Modifier
+                                            .clip(CircleShape)
+                                            .background(if (darkTheme) Color(0x1E38BDF8) else Color(0x140284C7))
+                                    }
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Close,
+                                contentDescription = stringResource(R.string.cancel),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
                     }
                 }
 
@@ -1495,9 +1681,23 @@ private fun LuxurySortButtonPopup(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(itemBg)
-                            .border(if (isSelected) 1.5.dp else 1.dp, itemBorderColor, RoundedCornerShape(16.dp))
+                            .heightIn(min = 48.dp)
+                            .then(
+                                if (useCustomGlassSort) {
+                                    Modifier.liquidGlassSurface(
+                                        accentColor = option.accent,
+                                        isDarkTheme = darkTheme,
+                                        selected = isSelected,
+                                        isInnerPanel = true,
+                                        cornerRadiusOverrideDp = 16.dp
+                                    )
+                                } else {
+                                    Modifier
+                                        .clip(RoundedCornerShape(16.dp))
+                                        .background(itemBg)
+                                        .border(if (isSelected) 1.5.dp else 1.dp, itemBorderColor, RoundedCornerShape(16.dp))
+                                }
+                            )
                             .clickable { onSelectSortOrder(option.order) }
                             .padding(horizontal = 12.dp, vertical = 12.dp)
                             .testTag("sort_option_${option.order.name}"),

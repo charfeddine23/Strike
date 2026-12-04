@@ -77,10 +77,12 @@ import com.example.data.profile.SkipKeyType
 import com.example.data.profile.TitleItem
 import com.example.ui.components.GlassButton
 import com.example.ui.components.getAvatarVector
+import com.example.ui.components.liquidGlassSurface
 import com.example.ui.theme.DayCyan
 import com.example.ui.theme.DayEmerald
 import com.example.ui.theme.DayOrange
 import com.example.ui.theme.DayPurple
+import com.example.ui.theme.LocalLiquidGlassConfig
 import com.example.ui.theme.LocalScaffoldContentPadding
 import com.example.ui.theme.NeonAmber
 import com.example.ui.theme.NeonCyan
@@ -863,12 +865,14 @@ private fun Luxury7DayAutoShieldCard(
         end = Offset(200f * (1f + dx), 100f * (1f + dy))
     )
 
+    val glassConfig = LocalLiquidGlassConfig.current
+    val effectiveShape = RoundedCornerShape(if (glassConfig.customGlassEnabled) glassConfig.cornerRadiusDp.dp else 20.dp)
     LongPressTooltipContainer(onLongPress1s = onLongPress1s, modifier = modifier) { isHolding, progress ->
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .heightIn(min = 186.dp)
-                .clip(RoundedCornerShape(20.dp))
+                .clip(effectiveShape)
                 .drawBehind {
                     drawCircle(
                         brush = Brush.radialGradient(
@@ -891,7 +895,7 @@ private fun Luxury7DayAutoShieldCard(
                         )
                     )
                 )
-                .border(1.8.dp, luxuryBorder, RoundedCornerShape(20.dp))
+                .border(1.8.dp, luxuryBorder, effectiveShape)
                 .testTag("inv_shield_7day_luxury")
         ) {
             Column(
@@ -1061,26 +1065,39 @@ private fun InventoryShieldCard(
     val buttonContentLuminance = accentColor.red * 0.299f + accentColor.green * 0.587f + accentColor.blue * 0.114f
     val buttonContentColor = if (buttonContentLuminance > 0.55f) Color(0xFF03141F) else Color.White
 
+    val customGlassEnabled = LocalLiquidGlassConfig.current.customGlassEnabled
     LongPressTooltipContainer(onLongPress1s = onLongPress1s, modifier = modifier) { isHolding, progress ->
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .heightIn(min = 186.dp)
-                .clip(RoundedCornerShape(20.dp))
-                .drawBehind {
-                    drawCircle(
-                        brush = Brush.radialGradient(
-                            colors = listOf(accentColor.copy(alpha = 0.16f), Color.Transparent),
-                            center = Offset(size.width * 0.85f, size.height * 0.15f),
-                            radius = size.width * 0.65f
+                .then(
+                    if (customGlassEnabled) {
+                        Modifier.liquidGlassSurface(
+                            accentColor = if (isCurrentlyActive) activeEmerald else accentColor,
+                            isDarkTheme = isDarkTheme,
+                            selected = isCurrentlyActive,
+                            cornerRadiusOverrideDp = 20.dp
                         )
-                    )
-                }
-                .background(cardGlassBackground(isDarkTheme))
-                .border(
-                    width = if (isCurrentlyActive) 1.8.dp else 1.2.dp,
-                    color = if (isCurrentlyActive) activeEmerald else accentColor.copy(alpha = 0.55f),
-                    shape = RoundedCornerShape(20.dp)
+                    } else {
+                        Modifier
+                            .clip(RoundedCornerShape(20.dp))
+                            .drawBehind {
+                                drawCircle(
+                                    brush = Brush.radialGradient(
+                                        colors = listOf(accentColor.copy(alpha = 0.16f), Color.Transparent),
+                                        center = Offset(size.width * 0.85f, size.height * 0.15f),
+                                        radius = size.width * 0.65f
+                                    )
+                                )
+                            }
+                            .background(cardGlassBackground(isDarkTheme))
+                            .border(
+                                width = if (isCurrentlyActive) 1.8.dp else 1.2.dp,
+                                color = if (isCurrentlyActive) activeEmerald else accentColor.copy(alpha = 0.55f),
+                                shape = RoundedCornerShape(20.dp)
+                            )
+                    }
                 )
                 .testTag(cardTag)
         ) {
@@ -1214,23 +1231,35 @@ private fun InventoryKeyCard(
     testTag: String,
     modifier: Modifier = Modifier
 ) {
+    val customGlassEnabled = LocalLiquidGlassConfig.current.customGlassEnabled
     LongPressTooltipContainer(onLongPress1s = onLongPress1s, modifier = modifier) { isHolding, progress ->
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .heightIn(min = 152.dp)
-                .clip(RoundedCornerShape(20.dp))
-                .drawBehind {
-                    drawCircle(
-                        brush = Brush.radialGradient(
-                            colors = listOf(accentColor.copy(alpha = 0.16f), Color.Transparent),
-                            center = Offset(size.width * 0.85f, size.height * 0.18f),
-                            radius = size.width * 0.65f
+                .then(
+                    if (customGlassEnabled) {
+                        Modifier.liquidGlassSurface(
+                            accentColor = accentColor,
+                            isDarkTheme = isDarkTheme,
+                            cornerRadiusOverrideDp = 20.dp
                         )
-                    )
-                }
-                .background(cardGlassBackground(isDarkTheme))
-                .border(1.3.dp, accentColor.copy(alpha = 0.6f), RoundedCornerShape(20.dp))
+                    } else {
+                        Modifier
+                            .clip(RoundedCornerShape(20.dp))
+                            .drawBehind {
+                                drawCircle(
+                                    brush = Brush.radialGradient(
+                                        colors = listOf(accentColor.copy(alpha = 0.16f), Color.Transparent),
+                                        center = Offset(size.width * 0.85f, size.height * 0.18f),
+                                        radius = size.width * 0.65f
+                                    )
+                                )
+                            }
+                            .background(cardGlassBackground(isDarkTheme))
+                            .border(1.3.dp, accentColor.copy(alpha = 0.6f), RoundedCornerShape(20.dp))
+                    }
+                )
                 .testTag(testTag)
         ) {
             Column(
@@ -1346,23 +1375,36 @@ private fun InventoryPotionCard(
     val buttonContentLuminance = accentColor.red * 0.299f + accentColor.green * 0.587f + accentColor.blue * 0.114f
     val buttonContentColor = if (buttonContentLuminance > 0.55f) Color(0xFF03141F) else Color.White
 
+    val customGlassEnabled = LocalLiquidGlassConfig.current.customGlassEnabled
     LongPressTooltipContainer(onLongPress1s = onLongPress1s, modifier = modifier) { isHolding, progress ->
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .heightIn(min = 186.dp)
-                .clip(RoundedCornerShape(20.dp))
-                .drawBehind {
-                    drawCircle(
-                        brush = Brush.radialGradient(
-                            colors = listOf(accentColor.copy(alpha = 0.16f), Color.Transparent),
-                            center = Offset(size.width * 0.85f, size.height * 0.16f),
-                            radius = size.width * 0.68f
+                .then(
+                    if (customGlassEnabled) {
+                        Modifier.liquidGlassSurface(
+                            accentColor = if (!statusBadge.isNullOrBlank()) activeEmerald else accentColor,
+                            isDarkTheme = isDarkTheme,
+                            selected = !statusBadge.isNullOrBlank(),
+                            cornerRadiusOverrideDp = 20.dp
                         )
-                    )
-                }
-                .background(cardGlassBackground(isDarkTheme))
-                .border(1.2.dp, accentColor.copy(alpha = 0.55f), RoundedCornerShape(20.dp))
+                    } else {
+                        Modifier
+                            .clip(RoundedCornerShape(20.dp))
+                            .drawBehind {
+                                drawCircle(
+                                    brush = Brush.radialGradient(
+                                        colors = listOf(accentColor.copy(alpha = 0.16f), Color.Transparent),
+                                        center = Offset(size.width * 0.85f, size.height * 0.16f),
+                                        radius = size.width * 0.68f
+                                    )
+                                )
+                            }
+                            .background(cardGlassBackground(isDarkTheme))
+                            .border(1.2.dp, accentColor.copy(alpha = 0.55f), RoundedCornerShape(20.dp))
+                    }
+                )
                 .testTag(cardTag)
         ) {
             Column(
@@ -1552,12 +1594,14 @@ private fun EternalResurgenceLegendaryCard(
         end = Offset(220f * (1f + dx), 120f * (1f + dy))
     )
 
+    val glassConfig = LocalLiquidGlassConfig.current
+    val effectiveShape = RoundedCornerShape(if (glassConfig.customGlassEnabled) glassConfig.cornerRadiusDp.dp else 20.dp)
     LongPressTooltipContainer(onLongPress1s = onLongPress1s, modifier = modifier) { isHolding, progress ->
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .heightIn(min = 186.dp)
-                .clip(RoundedCornerShape(20.dp))
+                .clip(effectiveShape)
                 .drawBehind {
                     drawCircle(
                         brush = Brush.radialGradient(
@@ -1580,7 +1624,7 @@ private fun EternalResurgenceLegendaryCard(
                         )
                     )
                 )
-                .border(2.dp, ultraLuxuryBrush, RoundedCornerShape(20.dp))
+                .border(2.dp, ultraLuxuryBrush, effectiveShape)
                 .testTag("inv_potion_eternal_resurgence")
         ) {
             Column(
@@ -1772,24 +1816,37 @@ private fun InventoryTitleCard(
         else -> locText(currentLang, "مقفل", "Verrouillé", "Locked")
     }
 
+    val customGlassEnabled = LocalLiquidGlassConfig.current.customGlassEnabled
     LongPressTooltipContainer(onLongPress1s = onLongPress1s, modifier = modifier) { isHolding, progress ->
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .heightIn(min = 172.dp)
-                .clip(RoundedCornerShape(18.dp))
-                .background(
-                    if (isEquipped) accentColor.copy(alpha = if (isDarkTheme) 0.18f else 0.12f)
-                    else cardGlassBackground(isDarkTheme)
-                )
-                .border(
-                    width = if (isEquipped) 1.8.dp else 1.1.dp,
-                    color = when {
-                        isEquipped -> accentColor
-                        isUnlocked -> accentColor.copy(alpha = 0.55f)
-                        else -> Color(0x4464748B)
-                    },
-                    shape = RoundedCornerShape(18.dp)
+                .then(
+                    if (customGlassEnabled) {
+                        Modifier.liquidGlassSurface(
+                            accentColor = if (isUnlocked) accentColor else Color(0xFF64748B),
+                            isDarkTheme = isDarkTheme,
+                            selected = isEquipped,
+                            cornerRadiusOverrideDp = 18.dp
+                        )
+                    } else {
+                        Modifier
+                            .clip(RoundedCornerShape(18.dp))
+                            .background(
+                                if (isEquipped) accentColor.copy(alpha = if (isDarkTheme) 0.18f else 0.12f)
+                                else cardGlassBackground(isDarkTheme)
+                            )
+                            .border(
+                                width = if (isEquipped) 1.8.dp else 1.1.dp,
+                                color = when {
+                                    isEquipped -> accentColor
+                                    isUnlocked -> accentColor.copy(alpha = 0.55f)
+                                    else -> Color(0x4464748B)
+                                },
+                                shape = RoundedCornerShape(18.dp)
+                            )
+                    }
                 )
                 .testTag("inv_title_card_${title.id}")
         ) {
@@ -1986,6 +2043,8 @@ fun AvatarsSubPage(
     }
     val scaffoldPadding = LocalScaffoldContentPadding.current
 
+    val avatarPinkAccent = if (isDarkTheme) Color(0xFFEC4899) else Color(0xFFBE185D)
+
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
@@ -2007,7 +2066,7 @@ fun AvatarsSubPage(
                     "Débloqués : ${unlockedAvatarIds.size} / ${allGameAvatars.size} • Actif : ${equippedAvatar.getLocalizedName(currentLang)}",
                     "Unlocked: ${unlockedAvatarIds.size} / ${allGameAvatars.size} • Active: ${equippedAvatar.getLocalizedName(currentLang)}"
                 ),
-                accentColor = Color(0xFFEC4899),
+                accentColor = avatarPinkAccent,
                 icon = getAvatarVector(equippedAvatar.badgeIconName),
                 currentLang = currentLang,
                 isDarkTheme = isDarkTheme,
@@ -2022,7 +2081,7 @@ fun AvatarsSubPage(
                 selected = unlockFilter,
                 onSelect = { unlockFilter = it },
                 currentLang = currentLang,
-                accentColor = Color(0xFFEC4899),
+                accentColor = avatarPinkAccent,
                 isDarkTheme = isDarkTheme,
                 allCount = allGameAvatars.size,
                 unlockedCount = unlockedAvatarIds.size,
@@ -2100,24 +2159,37 @@ private fun InventoryAvatarCard(
         )
     }
 
+    val customGlassEnabled = LocalLiquidGlassConfig.current.customGlassEnabled
     LongPressTooltipContainer(onLongPress1s = onLongPress1s, modifier = modifier) { isHolding, progress ->
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .heightIn(min = 172.dp)
-                .clip(RoundedCornerShape(18.dp))
-                .background(
-                    if (isEquipped) accentColor.copy(alpha = if (isDarkTheme) 0.18f else 0.12f)
-                    else cardGlassBackground(isDarkTheme)
-                )
-                .border(
-                    width = if (isEquipped) 1.8.dp else 1.1.dp,
-                    color = when {
-                        isEquipped -> accentColor
-                        isUnlocked -> accentColor.copy(alpha = 0.55f)
-                        else -> Color(0x4464748B)
-                    },
-                    shape = RoundedCornerShape(18.dp)
+                .then(
+                    if (customGlassEnabled) {
+                        Modifier.liquidGlassSurface(
+                            accentColor = if (isUnlocked) accentColor else Color(0xFF64748B),
+                            isDarkTheme = isDarkTheme,
+                            selected = isEquipped,
+                            cornerRadiusOverrideDp = 18.dp
+                        )
+                    } else {
+                        Modifier
+                            .clip(RoundedCornerShape(18.dp))
+                            .background(
+                                if (isEquipped) accentColor.copy(alpha = if (isDarkTheme) 0.18f else 0.12f)
+                                else cardGlassBackground(isDarkTheme)
+                            )
+                            .border(
+                                width = if (isEquipped) 1.8.dp else 1.1.dp,
+                                color = when {
+                                    isEquipped -> accentColor
+                                    isUnlocked -> accentColor.copy(alpha = 0.55f)
+                                    else -> Color(0x4464748B)
+                                },
+                                shape = RoundedCornerShape(18.dp)
+                            )
+                    }
                 )
                 .testTag("inv_avatar_card_${avatar.id}")
         ) {
@@ -2319,21 +2391,37 @@ private fun InventoryUnlockFilterRow(
             InventoryUnlockFilter.UNLOCKED to locText(currentLang, "المفتوح ($unlockedCount)", "Débloqués ($unlockedCount)", "Unlocked ($unlockedCount)"),
             InventoryUnlockFilter.LOCKED to locText(currentLang, "المقفل ($lockedCount)", "Verrouillés ($lockedCount)", "Locked ($lockedCount)")
         )
+        val customGlassEnabled = LocalLiquidGlassConfig.current.customGlassEnabled
         options.forEach { (filter, label) ->
             val isSel = selected == filter
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .height(36.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(
-                        if (isSel) accentColor.copy(alpha = if (isDarkTheme) 0.22f else 0.16f)
-                        else if (isDarkTheme) Color(0x181E293B) else Color(0xFFF1F5F9)
-                    )
-                    .border(
-                        1.dp,
-                        if (isSel) accentColor else if (isDarkTheme) Color(0x28FFFFFF) else Color(0xFFCBD5E1),
-                        RoundedCornerShape(10.dp)
+                    .minimumInteractiveComponentSize()
+                    .heightIn(min = 48.dp)
+                    .then(
+                        if (customGlassEnabled) {
+                            Modifier.liquidGlassSurface(
+                                accentColor = accentColor,
+                                isDarkTheme = isDarkTheme,
+                                isButton = true,
+                                selected = isSel,
+                                isInnerPanel = true,
+                                cornerRadiusOverrideDp = 10.dp
+                            )
+                        } else {
+                            Modifier
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(
+                                    if (isSel) accentColor.copy(alpha = if (isDarkTheme) 0.22f else 0.16f)
+                                    else if (isDarkTheme) Color(0x181E293B) else Color(0xFFF1F5F9)
+                                )
+                                .border(
+                                    1.dp,
+                                    if (isSel) accentColor else if (isDarkTheme) Color(0x28FFFFFF) else Color(0xFFCBD5E1),
+                                    RoundedCornerShape(10.dp)
+                                )
+                        }
                     )
                     .clickable { onSelect(filter) }
                     .testTag("${tagPrefix}_${filter.name}"),

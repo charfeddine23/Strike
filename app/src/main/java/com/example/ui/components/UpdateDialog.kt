@@ -58,6 +58,13 @@ import androidx.compose.ui.window.DialogProperties
 import com.example.data.update.AppUpdateManager
 import com.example.data.update.AppUpdateState
 import com.example.data.update.GitHubReleaseInfo
+import com.example.ui.theme.DayGlassBg
+import com.example.ui.theme.DayRose
+import com.example.ui.theme.DayTextPrimary
+import com.example.ui.theme.DayTextSecondary
+import com.example.ui.theme.LocalAppDarkTheme
+import com.example.ui.theme.LocalLiquidGlassConfig
+import com.example.ui.theme.NeonRose
 import java.io.File
 
 /**
@@ -76,12 +83,22 @@ fun AppUpdateCardDialog(
     isMandatory: Boolean = false
 ) {
     val context = LocalContext.current
+    val isDarkTheme = LocalAppDarkTheme.current
+    val glassConfig = LocalLiquidGlassConfig.current
+    val useCustomGlass = glassConfig.customGlassEnabled
     val isAr = currentLang == "ar"
     val isFr = currentLang == "fr"
-    val primaryRed = Color(0xFFD80D15)
-    val subtitleRed = Color(0xFFE11D25)
-    val cardBg = Color(0xFF13131A)
-    val mutedText = Color(0xFF9CA3AF)
+    val primaryRed = if (isDarkTheme) Color(0xFFD80D15) else DayRose
+    val subtitleRed = if (isDarkTheme) Color(0xFFE11D25) else DayRose
+    val cardBg = if (isDarkTheme) Color(0xFF13131A) else DayGlassBg
+    val cardBorderColor = if (isDarkTheme) Color(0x22FFFFFF) else primaryRed.copy(alpha = 0.28f)
+    val closeBtnBg = if (isDarkTheme) Color(0x18FFFFFF) else Color(0xFFE2E8F0)
+    val titleTextColor = if (isDarkTheme) Color.White else DayTextPrimary
+    val mutedText = if (isDarkTheme) Color(0xFF9CA3AF) else DayTextSecondary
+    val outlinedBorderColor = if (isDarkTheme) Color(0x33FFFFFF) else primaryRed.copy(alpha = 0.35f)
+    val glassCorner = RoundedCornerShape(
+        if (useCustomGlass) glassConfig.cornerRadiusDp.dp else 24.dp
+    )
     val isDownloading = state is AppUpdateState.Downloading
 
     val laterLabel = when {
@@ -109,9 +126,21 @@ fun AppUpdateCardDialog(
             modifier = Modifier
                 .fillMaxWidth(0.90f)
                 .widthIn(max = 380.dp)
-                .clip(RoundedCornerShape(24.dp))
-                .background(cardBg)
-                .border(1.dp, Color(0x22FFFFFF), RoundedCornerShape(24.dp))
+                .then(
+                    if (useCustomGlass) {
+                        Modifier.liquidGlassSurface(
+                            shape = glassCorner,
+                            accentColor = primaryRed,
+                            secondaryColor = if (isDarkTheme) NeonRose else DayRose,
+                            isDarkTheme = isDarkTheme
+                        )
+                    } else {
+                        Modifier
+                            .clip(glassCorner)
+                            .background(cardBg)
+                            .border(1.dp, cardBorderColor, glassCorner)
+                    }
+                )
                 .padding(horizontal = 24.dp, vertical = 28.dp)
                 .testTag(if (isMandatory) "mandatory_update_dialog" else "optional_update_dialog")
         ) {
@@ -120,17 +149,36 @@ fun AppUpdateCardDialog(
                     onClick = onDismiss,
                     modifier = Modifier
                         .align(Alignment.TopEnd)
-                        .minimumInteractiveComponentSize()
-                        .clip(CircleShape)
-                        .background(Color(0x18FFFFFF))
+                        .size(48.dp)
                         .testTag("modal_close_update_btn")
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.Close,
-                        contentDescription = laterLabel,
-                        tint = mutedText,
-                        modifier = Modifier.size(18.dp)
-                    )
+                    Box(
+                        modifier = Modifier
+                            .size(36.dp)
+                            .then(
+                                if (useCustomGlass) {
+                                    Modifier.liquidGlassSurface(
+                                        shape = CircleShape,
+                                        accentColor = primaryRed,
+                                        isDarkTheme = isDarkTheme,
+                                        isButton = true,
+                                        isInnerPanel = true
+                                    )
+                                } else {
+                                    Modifier
+                                        .clip(CircleShape)
+                                        .background(closeBtnBg)
+                                }
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Close,
+                            contentDescription = laterLabel,
+                            tint = mutedText,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
                 }
             }
 
@@ -174,7 +222,7 @@ fun AppUpdateCardDialog(
                     },
                     fontSize = 22.sp,
                     fontWeight = FontWeight.ExtraBold,
-                    color = Color.White,
+                    color = titleTextColor,
                     textAlign = TextAlign.Center
                 )
 
@@ -266,7 +314,7 @@ fun AppUpdateCardDialog(
                                     text = pctText,
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = Color.White
+                                    color = titleTextColor
                                 )
                                 Text(
                                     text = "${AppUpdateManager.formatBytes(state.bytesDownloaded)} / ${AppUpdateManager.formatBytes(state.totalBytes)}",
@@ -347,8 +395,7 @@ fun AppUpdateCardDialog(
                                     else -> "Update Now"
                                 },
                                 fontSize = 16.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = Color.White
+                                fontWeight = FontWeight.ExtraBold
                             )
                         }
 
@@ -402,7 +449,7 @@ fun AppUpdateCardDialog(
                             GlassOutlinedButton(
                                 onClick = onCancelDownload,
                                 shape = RoundedCornerShape(50),
-                                border = BorderStroke(1.dp, Color(0x33FFFFFF)),
+                                border = BorderStroke(1.dp, outlinedBorderColor),
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(48.dp)
@@ -442,8 +489,7 @@ fun AppUpdateCardDialog(
                                     else -> "Install Update Now"
                                 },
                                 fontSize = 16.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = Color.White
+                                fontWeight = FontWeight.ExtraBold
                             )
                         }
 
@@ -486,15 +532,15 @@ fun AppUpdateCardDialog(
                                     else -> "Retry"
                                 },
                                 fontSize = 16.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = Color.White
+                                fontWeight = FontWeight.ExtraBold
                             )
                         }
 
                         Spacer(modifier = Modifier.height(6.dp))
 
                         TextButton(
-                            onClick = { AppUpdateManager.openUrlExternally(context, state.fallbackUrl) }
+                            onClick = { AppUpdateManager.openUrlExternally(context, state.fallbackUrl) },
+                            modifier = Modifier.minimumInteractiveComponentSize()
                         ) {
                             Text(
                                 text = when {

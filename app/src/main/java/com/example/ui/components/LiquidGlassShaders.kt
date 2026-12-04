@@ -48,7 +48,7 @@ import com.example.ui.theme.NeonViolet
 /**
  * AGSL RuntimeShader for live optical backdrop refraction (Android 13+ / API 33+).
  * Uniforms driven in real time by [LiquidGlassConfig]:
- * - uCornerRadius, uEdgeFalloff: smooth rounded-rectangle SDF & inward edge proximity mask
+ * - uCornerRadii, uEdgeFalloff: per-corner rounded-rectangle SDF (supports CircleShape & asymmetric drawers)
  * - uRefraction, uRefractionCurve, uLensZoom: center lens magnification + radial/normal edge warp
  * - uDispersion: RGB channel separation along edge normal for realistic chromatic dispersion
  * - uTintScrim, uAccentGlow, uSpecularRim: translucent tinting, perimeter glow, specular rim
@@ -56,7 +56,7 @@ import com.example.ui.theme.NeonViolet
 const val LIQUID_GLASS_REFRACTION_AGSL = """
 uniform shader uBackground;
 uniform float2 uSize;
-uniform float uCornerRadius;
+uniform float4 uCornerRadii;
 uniform float uRefraction;
 uniform float uSpecularRim;
 uniform float uTintScrim;
@@ -68,34 +68,44 @@ uniform float uDispersion;
 uniform float4 uTintColor;
 uniform float4 uAccentColor;
 
-float sdRoundedBox(float2 p, float2 halfExtents, float r) {
-    float2 q = abs(p) - halfExtents + float2(r);
-    return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
+float cornerRadiusForPoint(float2 p, float4 radii) {
+    float rightSide = step(0.0, p.x);
+    float bottomSide = step(0.0, p.y);
+    float topR = mix(radii.x, radii.y, rightSide);
+    float botR = mix(radii.w, radii.z, rightSide);
+    return mix(topR, botR, bottomSide);
+}
+
+float sdRoundedBox4(float2 p, float2 halfExtents, float4 radii) {
+    float cr = cornerRadiusForPoint(p, radii);
+    float2 q = abs(p) - halfExtents + float2(cr);
+    return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - cr;
 }
 
 half4 main(float2 fragCoord) {
     float2 safeSize = max(uSize, float2(2.0));
     float2 center = safeSize * 0.5;
     float minDim = min(safeSize.x, safeSize.y);
-    float r = clamp(uCornerRadius, 1.0, minDim * 0.5 - 1.0);
+    float maxR = max(minDim * 0.5 - 0.5, 0.0);
+    float4 radii = clamp(uCornerRadii, float4(0.0), float4(maxR));
     float2 halfExtents = center - float2(0.5);
     float2 p = fragCoord - center;
 
-    float sd = sdRoundedBox(p, halfExtents, r);
+    float sd = sdRoundedBox4(p, halfExtents, radii);
     float insideMask = 1.0 - smoothstep(-0.85, 0.85, sd);
     if (insideMask <= 0.001) {
         return half4(0.0);
     }
 
-    // 1. Smooth rounded-rectangle SDF / edge proximity mask using uCornerRadius & uEdgeFalloff
+    // 1. Smooth per-corner SDF / edge proximity mask
     float falloffDist = max(minDim * 0.5 * clamp(uEdgeFalloff, 0.10, 0.60), 2.0);
     float inwardDist = max(-sd, 0.0);
     float edgeFactor = smoothstep(0.0, 1.0, clamp(1.0 - (inwardDist / falloffDist), 0.0, 1.0));
 
     // Smooth outward SDF normal
     float2 grad = float2(
-        sdRoundedBox(p + float2(1.0, 0.0), halfExtents, r) - sdRoundedBox(p - float2(1.0, 0.0), halfExtents, r),
-        sdRoundedBox(p + float2(0.0, 1.0), halfExtents, r) - sdRoundedBox(p - float2(0.0, 1.0), halfExtents, r)
+        sdRoundedBox4(p + float2(1.0, 0.0), halfExtents, radii) - sdRoundedBox4(p - float2(1.0, 0.0), halfExtents, radii),
+        sdRoundedBox4(p + float2(0.0, 1.0), halfExtents, radii) - sdRoundedBox4(p - float2(0.0, 1.0), halfExtents, radii)
     );
     float2 edgeNormal = normalize(grad + float2(0.0001));
     float2 radialDir = normalize(p + float2(0.0001));
@@ -125,12 +135,12 @@ half4 main(float2 fragCoord) {
     half3 tintedRgb = mix(refractedRgb, half3(uTintColor.rgb), half(clamp(uTintScrim, 0.0, 0.85)));
 
     float glowBand = 0.22 + 0.78 * edgeFactor;
-    half3 glowRgb = half3(uAccentColor.rgb) * half(clamp(uAccentGlow, 0.0, 1.0) * 0.32 * glowBand);
+    half3 glowRgb = half3(uAccentColor.rgb) * half(clamp(uAccentGlow, 0.0, 1.0) * 0.30 * glowBand);
 
-    float rimMask = smoothstep(3.2, 0.0, abs(sd));
+    float rimMask = smoothstep(3.0, 0.0, abs(sd));
     float lightDir = clamp(dot(edgeNormal, normalize(float2(-0.55, -1.0))) * 0.5 + 0.5, 0.25, 1.0);
     float topArcBoost = smoothstep(0.65, 0.0, abs(sd - (-1.2))) * clamp((-edgeNormal.y) * 0.7 + 0.3, 0.0, 1.0);
-    half3 specularRgb = half3(1.0) * half(clamp(uSpecularRim, 0.0, 1.0) * (rimMask * 0.65 * lightDir + topArcBoost * 0.35));
+    half3 specularRgb = half3(1.0) * half(clamp(uSpecularRim, 0.0, 1.0) * (rimMask * 0.44 * lightDir + topArcBoost * 0.28));
 
     half3 finalRgb = clamp(tintedRgb + glowRgb + specularRgb, half3(0.0), half3(1.0));
     return half4(finalRgb * half(insideMask), half(insideMask));
@@ -143,7 +153,7 @@ half4 main(float2 fragCoord) {
  */
 const val LIQUID_GLASS_SURFACE_AGSL = """
 uniform float2 uSize;
-uniform float uCornerRadius;
+uniform float4 uCornerRadii;
 uniform float uRefraction;
 uniform float uSpecularRim;
 uniform float uTintScrim;
@@ -157,20 +167,30 @@ uniform float4 uTintColor;
 uniform float4 uAccentColor;
 uniform float4 uSecondaryColor;
 
-float sdRoundedBox(float2 p, float2 halfExtents, float r) {
-    float2 q = abs(p) - halfExtents + float2(r);
-    return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
+float cornerRadiusForPoint(float2 p, float4 radii) {
+    float rightSide = step(0.0, p.x);
+    float bottomSide = step(0.0, p.y);
+    float topR = mix(radii.x, radii.y, rightSide);
+    float botR = mix(radii.w, radii.z, rightSide);
+    return mix(topR, botR, bottomSide);
+}
+
+float sdRoundedBox4(float2 p, float2 halfExtents, float4 radii) {
+    float cr = cornerRadiusForPoint(p, radii);
+    float2 q = abs(p) - halfExtents + float2(cr);
+    return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - cr;
 }
 
 half4 main(float2 fragCoord) {
     float2 safeSize = max(uSize, float2(2.0));
     float2 center = safeSize * 0.5;
     float minDim = min(safeSize.x, safeSize.y);
-    float r = clamp(uCornerRadius, 1.0, minDim * 0.5 - 1.0);
+    float maxR = max(minDim * 0.5 - 0.5, 0.0);
+    float4 radii = clamp(uCornerRadii, float4(0.0), float4(maxR));
     float2 halfExtents = center - float2(0.5);
     float2 p = fragCoord - center;
 
-    float sd = sdRoundedBox(p, halfExtents, r);
+    float sd = sdRoundedBox4(p, halfExtents, radii);
     float insideMask = 1.0 - smoothstep(-0.75, 0.75, sd);
     if (insideMask <= 0.001) {
         return half4(0.0);
@@ -183,8 +203,8 @@ half4 main(float2 fragCoord) {
     float curvedEdge = (edgeFactor > 0.0001) ? pow(edgeFactor, curve) : 0.0;
 
     float2 grad = float2(
-        sdRoundedBox(p + float2(1.0, 0.0), halfExtents, r) - sdRoundedBox(p - float2(1.0, 0.0), halfExtents, r),
-        sdRoundedBox(p + float2(0.0, 1.0), halfExtents, r) - sdRoundedBox(p - float2(0.0, 1.0), halfExtents, r)
+        sdRoundedBox4(p + float2(1.0, 0.0), halfExtents, radii) - sdRoundedBox4(p - float2(1.0, 0.0), halfExtents, radii),
+        sdRoundedBox4(p + float2(0.0, 1.0), halfExtents, radii) - sdRoundedBox4(p - float2(0.0, 1.0), halfExtents, radii)
     );
     float2 edgeNormal = normalize(grad + float2(0.0001));
 
@@ -205,15 +225,15 @@ half4 main(float2 fragCoord) {
         max(0.0, prismPhase),
         0.35 * (1.0 - abs(prismPhase)),
         max(0.0, -prismPhase)
-    ) * half(dispStrength * 0.55);
+    ) * half(dispStrength * 0.52);
 
-    // Anisotropic specular rim (softens slightly as blur intensity rises)
-    float rimWidth = 2.6 + blurNorm * 1.6;
+    // Soft anisotropic caustic glow inside the crisp Compose outline
+    float rimWidth = 2.8 + blurNorm * 1.6;
     float rimMask = smoothstep(rimWidth, 0.0, abs(sd));
     float lightDot = clamp(dot(edgeNormal, normalize(float2(-0.55, -1.0))) * 0.5 + 0.5, 0.25, 1.0);
-    half3 specRgb = half3(1.0) * half(clamp(uSpecularRim, 0.0, 1.0) * (rimMask * 0.70 * lightDot + lensHighlight * 0.24));
+    half3 specRgb = half3(1.0) * half(clamp(uSpecularRim, 0.0, 1.0) * (rimMask * 0.34 * lightDot + lensHighlight * 0.22));
 
-    float baseAlpha = clamp(uTintScrim * 0.85 + 0.12 + blurNorm * 0.10 + curvedEdge * uRefraction * 0.22 + rimMask * uSpecularRim * 0.35 + uAccentGlow * 0.10, 0.12, 0.86);
+    float baseAlpha = clamp(uTintScrim * 0.85 + 0.12 + blurNorm * 0.10 + curvedEdge * uRefraction * 0.20 + rimMask * uSpecularRim * 0.20 + uAccentGlow * 0.10, 0.10, 0.86);
     half3 finalRgb = clamp(baseRgb + prismRgb + specRgb, half3(0.0), half3(1.0));
     return half4(finalRgb * half(baseAlpha * insideMask), half(baseAlpha * insideMask));
 }
@@ -226,6 +246,32 @@ internal fun isRobolectricTestRuntime(): Boolean {
 
 internal fun isAgslDeviceSupported(): Boolean {
     return Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !isRobolectricTestRuntime()
+}
+
+private fun resolveCornerRadiiPx(
+    shape: Shape,
+    fallbackRadiusPx: Float,
+    size: Size,
+    layoutDirection: androidx.compose.ui.unit.LayoutDirection,
+    density: androidx.compose.ui.unit.Density
+): FloatArray {
+    val maxR = (minOf(size.width, size.height) * 0.5f - 0.5f).coerceAtLeast(0f)
+    if (shape === androidx.compose.foundation.shape.CircleShape) {
+        return floatArrayOf(maxR, maxR, maxR, maxR)
+    }
+    if (shape is androidx.compose.foundation.shape.CornerBasedShape) {
+        val tl = shape.topStart.toPx(size, density).coerceIn(0f, maxR)
+        val tr = shape.topEnd.toPx(size, density).coerceIn(0f, maxR)
+        val br = shape.bottomEnd.toPx(size, density).coerceIn(0f, maxR)
+        val bl = shape.bottomStart.toPx(size, density).coerceIn(0f, maxR)
+        return if (layoutDirection == androidx.compose.ui.unit.LayoutDirection.Rtl) {
+            floatArrayOf(tr, tl, bl, br)
+        } else {
+            floatArrayOf(tl, tr, br, bl)
+        }
+    }
+    val safeFallback = fallbackRadiusPx.coerceIn(0f, maxR)
+    return floatArrayOf(safeFallback, safeFallback, safeFallback, safeFallback)
 }
 
 /**
@@ -250,10 +296,36 @@ fun configureLiquidGlassBackdropShader(
     isDarkTheme: Boolean,
     accentColor: Color
 ) {
+    val safe = cornerRadiusPx.coerceAtLeast(0f)
+    configureLiquidGlassBackdropShader(
+        shader = shader,
+        widthPx = widthPx,
+        heightPx = heightPx,
+        cornerRadiiPx = floatArrayOf(safe, safe, safe, safe),
+        config = config,
+        isDarkTheme = isDarkTheme,
+        accentColor = accentColor
+    )
+}
+
+@RequiresApi(Build.VERSION_CODES.TIRAMISU)
+fun configureLiquidGlassBackdropShader(
+    shader: RuntimeShader,
+    widthPx: Float,
+    heightPx: Float,
+    cornerRadiiPx: FloatArray,
+    config: LiquidGlassConfig,
+    isDarkTheme: Boolean,
+    accentColor: Color
+) {
     val safe = config.clamped()
     val tint = if (isDarkTheme) Color(0xFF0A162B) else Color(0xFFF6FAFF)
+    val tl = cornerRadiiPx.getOrElse(0) { 0f }.coerceAtLeast(0f)
+    val tr = cornerRadiiPx.getOrElse(1) { tl }.coerceAtLeast(0f)
+    val br = cornerRadiiPx.getOrElse(2) { tl }.coerceAtLeast(0f)
+    val bl = cornerRadiiPx.getOrElse(3) { tl }.coerceAtLeast(0f)
     shader.setFloatUniform("uSize", widthPx.coerceAtLeast(2f), heightPx.coerceAtLeast(2f))
-    shader.setFloatUniform("uCornerRadius", cornerRadiusPx.coerceAtLeast(1f))
+    shader.setFloatUniform("uCornerRadii", tl, tr, br, bl)
     shader.setFloatUniform("uRefraction", safe.refraction)
     shader.setFloatUniform("uSpecularRim", safe.specularRim)
     shader.setFloatUniform("uTintScrim", safe.tintScrim)
@@ -277,11 +349,35 @@ fun createLiquidGlassBackdropRenderEffect(
     isDarkTheme: Boolean,
     accentColor: Color
 ): ComposeRenderEffect {
+    val safe = cornerRadiusPx.coerceAtLeast(0f)
+    return createLiquidGlassBackdropRenderEffect(
+        shader = shader,
+        widthPx = widthPx,
+        heightPx = heightPx,
+        cornerRadiiPx = floatArrayOf(safe, safe, safe, safe),
+        blurRadiusPx = blurRadiusPx,
+        config = config,
+        isDarkTheme = isDarkTheme,
+        accentColor = accentColor
+    )
+}
+
+@RequiresApi(Build.VERSION_CODES.TIRAMISU)
+fun createLiquidGlassBackdropRenderEffect(
+    shader: RuntimeShader,
+    widthPx: Float,
+    heightPx: Float,
+    cornerRadiiPx: FloatArray,
+    blurRadiusPx: Float,
+    config: LiquidGlassConfig,
+    isDarkTheme: Boolean,
+    accentColor: Color
+): ComposeRenderEffect {
     configureLiquidGlassBackdropShader(
         shader = shader,
         widthPx = widthPx,
         heightPx = heightPx,
-        cornerRadiusPx = cornerRadiusPx,
+        cornerRadiiPx = cornerRadiiPx,
         config = config,
         isDarkTheme = isDarkTheme,
         accentColor = accentColor
@@ -311,6 +407,7 @@ fun Modifier.liquidGlassBackdropRefraction(
     backdropCoordsProvider: (() -> LayoutCoordinates?)? = null,
     explicitOffsetInBackdropPx: Offset? = null,
     cornerRadiusDp: Dp? = null,
+    shape: Shape? = null,
     config: LiquidGlassConfig? = null,
     accentColor: Color? = null,
     isDarkTheme: Boolean? = null
@@ -319,13 +416,15 @@ fun Modifier.liquidGlassBackdropRefraction(
     val dark = isDarkTheme ?: LocalAppDarkTheme.current
     val resolvedAccent = accentColor ?: if (dark) NeonCyan else DayCyan
     val resolvedCornerDp = cornerRadiusDp ?: activeConfig.cornerRadiusDp.dp
+    val resolvedShape = shape ?: RoundedCornerShape(resolvedCornerDp)
     val density = LocalDensity.current
+    val layoutDirection = androidx.compose.ui.platform.LocalLayoutDirection.current
     val cornerPx = with(density) { resolvedCornerDp.toPx() }
     val blurPx = with(density) { activeConfig.blurIntensityDp.dp.toPx() }
 
     if (backdropLayer == null || !isAgslDeviceSupported() || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
         return@composed this.liquidGlassSurface(
-            shape = RoundedCornerShape(resolvedCornerDp),
+            shape = resolvedShape,
             accentColor = resolvedAccent,
             isDarkTheme = dark,
             configOverride = activeConfig,
@@ -345,7 +444,7 @@ fun Modifier.liquidGlassBackdropRefraction(
 
     this
         .onGloballyPositioned { holder.selfCoords = it }
-        .clip(RoundedCornerShape(resolvedCornerDp))
+        .clip(resolvedShape)
         .drawBehind {
             val w = size.width
             val h = size.height
@@ -361,8 +460,16 @@ fun Modifier.liquidGlassBackdropRefraction(
                 }
             }
 
+            val radii = resolveCornerRadiiPx(
+                shape = resolvedShape,
+                fallbackRadiusPx = cornerPx,
+                size = size,
+                layoutDirection = layoutDirection,
+                density = density
+            )
+            val radiiKey = ((radii[0].toInt() * 31 + radii[1].toInt()) * 31 + radii[2].toInt()) * 31 + radii[3].toInt()
             val effectKey = (((w.toInt() * 31 + h.toInt()) * 31 + activeConfig.hashCode()) * 31 + dark.hashCode()) * 31 +
-                resolvedAccent.hashCode() + (cornerPx.toInt() * 17)
+                resolvedAccent.hashCode() + radiiKey
             val renderEffect = if (holder.lastKey == effectKey && holder.cachedEffect != null) {
                 holder.cachedEffect!!
             } else {
@@ -370,7 +477,7 @@ fun Modifier.liquidGlassBackdropRefraction(
                     shader = runtimeShader,
                     widthPx = w,
                     heightPx = h,
-                    cornerRadiusPx = cornerPx,
+                    cornerRadiiPx = radii,
                     blurRadiusPx = blurPx,
                     config = activeConfig,
                     isDarkTheme = dark,
@@ -396,7 +503,7 @@ fun Modifier.liquidGlassBackdropRefraction(
 /**
  * Genuine Liquid Glass surface modifier used for all cards, panels, and buttons when
  * [LiquidGlassConfig.customGlassEnabled] is true (or [forceGlass] is true).
- * On API 33+, uses an AGSL [RuntimeShader] via [ShaderBrush] to compute SDF edge falloff,
+ * On API 33+, uses an AGSL [RuntimeShader] via [ShaderBrush] to compute per-corner SDF edge falloff,
  * chromatic prism rim dispersion, specular sheen, and lens dome depth in GPU at 60–90 FPS.
  */
 fun Modifier.liquidGlassSurface(
@@ -405,6 +512,8 @@ fun Modifier.liquidGlassSurface(
     secondaryColor: Color? = null,
     isDarkTheme: Boolean? = null,
     isButton: Boolean = false,
+    selected: Boolean = false,
+    isInnerPanel: Boolean = false,
     configOverride: LiquidGlassConfig? = null,
     cornerRadiusOverrideDp: Dp? = null,
     forceGlass: Boolean = false
@@ -424,8 +533,26 @@ fun Modifier.liquidGlassSurface(
     }
     val resolvedShape = shape ?: RoundedCornerShape(effectiveCornerDp)
     val density = LocalDensity.current
+    val layoutDirection = androidx.compose.ui.platform.LocalLayoutDirection.current
     val cornerPx = with(density) { effectiveCornerDp.toPx() }
     val tintColor = if (dark) Color(0xFF0B162C) else Color(0xFFF6FAFF)
+
+    val effectiveTintScrim = when {
+        selected -> (activeConfig.tintScrim + 0.14f).coerceIn(0.18f, 0.85f)
+        isInnerPanel -> (activeConfig.tintScrim * 0.60f).coerceIn(0.06f, 0.48f)
+        else -> activeConfig.tintScrim
+    }
+    val effectiveAccentGlow = when {
+        selected -> (activeConfig.accentGlow + 0.32f).coerceIn(0.32f, 1.0f)
+        isInnerPanel -> (activeConfig.accentGlow * 0.72f).coerceIn(0f, 1f)
+        else -> activeConfig.accentGlow
+    }
+    val effectiveSpecularRim = when {
+        selected -> (activeConfig.specularRim + 0.16f).coerceIn(0.28f, 1.0f)
+        isInnerPanel -> (activeConfig.specularRim * 0.78f).coerceIn(0.05f, 1f)
+        else -> activeConfig.specularRim
+    }
+    val effectiveBlurNorm = ((activeConfig.blurIntensityDp / 32f) * (if (isInnerPanel) 0.72f else 1f)).coerceIn(0f, 1f)
 
     val useAgslBrush = isAgslDeviceSupported() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
     val surfaceShader = if (useAgslBrush) {
@@ -434,26 +561,51 @@ fun Modifier.liquidGlassSurface(
         null
     }
 
-    val borderAlpha = (0.28f + activeConfig.specularRim * 0.55f).coerceIn(0.22f, 0.90f)
-    val glassBorderBrush = remember(dark, resolvedAccent, resolvedSecondary, activeConfig.dispersion, activeConfig.specularRim) {
-        if (activeConfig.dispersion > 0.02f) {
-            Brush.linearGradient(
+    val rawBorderAlpha = (0.28f + effectiveSpecularRim * 0.55f).coerceIn(0.22f, 0.90f)
+    val borderAlpha = when {
+        selected -> (rawBorderAlpha + 0.25f).coerceIn(0.72f, 0.98f)
+        isInnerPanel -> (rawBorderAlpha * 0.76f).coerceIn(0.16f, 0.72f)
+        else -> rawBorderAlpha
+    }
+    val glassBorderBrush = remember(
+        dark,
+        resolvedAccent,
+        resolvedSecondary,
+        activeConfig.dispersion,
+        effectiveSpecularRim,
+        selected,
+        isInnerPanel
+    ) {
+        when {
+            selected -> Brush.linearGradient(
                 colors = listOf(
-                    Color.White.copy(alpha = (0.45f + activeConfig.specularRim * 0.45f).coerceIn(0.3f, 0.95f)),
+                    resolvedAccent.copy(alpha = 0.95f),
+                    Color.White.copy(alpha = if (dark) 0.72f else 0.92f),
+                    resolvedAccent.copy(alpha = borderAlpha)
+                )
+            )
+            activeConfig.dispersion > 0.02f -> Brush.linearGradient(
+                colors = listOf(
+                    Color.White.copy(alpha = (0.42f + effectiveSpecularRim * 0.42f).coerceIn(0.25f, 0.90f)),
                     resolvedAccent.copy(alpha = borderAlpha),
-                    Color(0xFFEC4899).copy(alpha = (activeConfig.dispersion * 2.2f).coerceIn(0.15f, 0.65f)),
+                    Color(0xFFEC4899).copy(alpha = (activeConfig.dispersion * 2.0f).coerceIn(0.12f, 0.58f)),
                     resolvedSecondary.copy(alpha = borderAlpha * 0.85f)
                 )
             )
-        } else {
-            Brush.linearGradient(
+            else -> Brush.linearGradient(
                 colors = listOf(
-                    Color.White.copy(alpha = (0.45f + activeConfig.specularRim * 0.45f).coerceIn(0.3f, 0.95f)),
+                    Color.White.copy(alpha = (0.42f + effectiveSpecularRim * 0.42f).coerceIn(0.25f, 0.90f)),
                     resolvedAccent.copy(alpha = borderAlpha),
                     resolvedSecondary.copy(alpha = borderAlpha * 0.75f)
                 )
             )
         }
+    }
+    val strokeWidthDp = when {
+        selected -> 1.4.dp
+        isInnerPanel -> 0.85.dp
+        isButton -> 1.dp
+        else -> 1.1.dp
     }
 
     this
@@ -461,18 +613,25 @@ fun Modifier.liquidGlassSurface(
         .drawWithCache {
             val w = size.width.coerceAtLeast(2f)
             val h = size.height.coerceAtLeast(2f)
+            val radii = resolveCornerRadiiPx(
+                shape = resolvedShape,
+                fallbackRadiusPx = cornerPx,
+                size = size,
+                layoutDirection = layoutDirection,
+                density = density
+            )
             val agslBrush = if (surfaceShader != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 surfaceShader.setFloatUniform("uSize", w, h)
-                surfaceShader.setFloatUniform("uCornerRadius", cornerPx.coerceAtLeast(1f))
+                surfaceShader.setFloatUniform("uCornerRadii", radii[0], radii[1], radii[2], radii[3])
                 surfaceShader.setFloatUniform("uRefraction", activeConfig.refraction)
-                surfaceShader.setFloatUniform("uSpecularRim", activeConfig.specularRim)
-                surfaceShader.setFloatUniform("uTintScrim", activeConfig.tintScrim)
-                surfaceShader.setFloatUniform("uAccentGlow", activeConfig.accentGlow)
+                surfaceShader.setFloatUniform("uSpecularRim", effectiveSpecularRim)
+                surfaceShader.setFloatUniform("uTintScrim", effectiveTintScrim)
+                surfaceShader.setFloatUniform("uAccentGlow", effectiveAccentGlow)
                 surfaceShader.setFloatUniform("uEdgeFalloff", activeConfig.edgeFalloff)
                 surfaceShader.setFloatUniform("uLensZoom", activeConfig.lensZoom)
                 surfaceShader.setFloatUniform("uRefractionCurve", activeConfig.refractionCurve)
                 surfaceShader.setFloatUniform("uDispersion", activeConfig.dispersion)
-                surfaceShader.setFloatUniform("uBlurIntensity", (activeConfig.blurIntensityDp / 32f).coerceIn(0f, 1f))
+                surfaceShader.setFloatUniform("uBlurIntensity", effectiveBlurNorm)
                 surfaceShader.setFloatUniform("uTintColor", tintColor.red, tintColor.green, tintColor.blue, 1f)
                 surfaceShader.setFloatUniform("uAccentColor", resolvedAccent.red, resolvedAccent.green, resolvedAccent.blue, 1f)
                 surfaceShader.setFloatUniform("uSecondaryColor", resolvedSecondary.red, resolvedSecondary.green, resolvedSecondary.blue, 1f)
@@ -481,41 +640,48 @@ fun Modifier.liquidGlassSurface(
                 null
             }
 
-            val blurFactor = (activeConfig.blurIntensityDp / 32f).coerceIn(0f, 1f)
-            val fallbackFillAlpha = (activeConfig.tintScrim * 0.82f + blurFactor * 0.10f + if (dark) 0.16f else 0.24f).coerceIn(0.14f, 0.78f)
+            val fallbackFillAlpha = (
+                effectiveTintScrim * 0.82f +
+                    effectiveBlurNorm * 0.10f +
+                    (if (isInnerPanel) 0.08f else if (dark) 0.16f else 0.24f)
+                ).coerceIn(0.10f, 0.78f)
+            val midAccentAlpha = when {
+                selected -> if (dark) 0.34f else 0.26f
+                isInnerPanel -> (fallbackFillAlpha * 0.28f + effectiveAccentGlow * 0.08f).coerceIn(0.05f, 0.32f)
+                else -> (fallbackFillAlpha * 0.42f + effectiveAccentGlow * 0.14f).coerceIn(0.08f, 0.45f)
+            }
             val fallbackBrush = Brush.verticalGradient(
                 colors = listOf(
-                    tintColor.copy(alpha = (fallbackFillAlpha + activeConfig.specularRim * 0.14f).coerceIn(0.15f, 0.85f)),
-                    resolvedAccent.copy(alpha = (fallbackFillAlpha * 0.42f + activeConfig.accentGlow * 0.14f).coerceIn(0.08f, 0.45f)),
+                    tintColor.copy(alpha = (fallbackFillAlpha + effectiveSpecularRim * 0.12f).coerceIn(0.12f, 0.85f)),
+                    resolvedAccent.copy(alpha = midAccentAlpha),
                     tintColor.copy(alpha = fallbackFillAlpha)
                 )
             )
+            val isCircular = resolvedShape === androidx.compose.foundation.shape.CircleShape ||
+                (radii[0] >= minOf(w, h) * 0.48f && radii[1] >= minOf(w, h) * 0.48f)
 
             onDrawBehind {
                 if (agslBrush != null) {
                     drawRect(brush = agslBrush)
                 } else {
                     drawRect(brush = fallbackBrush)
-                    // Specular top caustic sheen + subtle chromatic edge in fallback path
-                    val rimAlpha = (0.18f + activeConfig.specularRim * 0.55f).coerceIn(0.1f, 0.8f)
-                    drawLine(
-                        color = Color.White.copy(alpha = rimAlpha),
-                        start = Offset(cornerPx.coerceAtMost(w * 0.25f), 1.2.dp.toPx()),
-                        end = Offset(w - cornerPx.coerceAtMost(w * 0.25f), 1.2.dp.toPx()),
-                        strokeWidth = 1.4.dp.toPx()
-                    )
-                    if (activeConfig.dispersion > 0.01f) {
-                        val edgeInset = (minOf(w, h) * activeConfig.edgeFalloff * 0.35f).coerceAtLeast(2f)
-                        drawRoundRect(
-                            color = resolvedAccent.copy(alpha = (activeConfig.dispersion * 1.1f).coerceIn(0.05f, 0.32f)),
-                            topLeft = Offset(edgeInset * 0.2f, edgeInset * 0.2f),
-                            size = Size((w - edgeInset * 0.4f).coerceAtLeast(1f), (h - edgeInset * 0.4f).coerceAtLeast(1f)),
-                            cornerRadius = CornerRadius(cornerPx, cornerPx),
-                            style = Stroke(width = 1.dp.toPx())
-                        )
+                    // Specular top caustic sheen (skipped on circular shapes where radial border already catches top light)
+                    if (!isCircular) {
+                        val rimAlpha = (0.16f + effectiveSpecularRim * 0.50f).coerceIn(0.08f, 0.75f)
+                        val startX = radii[0].coerceAtMost(w * 0.25f)
+                        val endX = (w - radii[1].coerceAtMost(w * 0.25f)).coerceAtLeast(startX)
+                        if (endX - startX >= 4f) {
+                            drawLine(
+                                color = Color.White.copy(alpha = rimAlpha),
+                                start = Offset(startX, 1.2.dp.toPx()),
+                                end = Offset(endX, 1.2.dp.toPx()),
+                                strokeWidth = 1.2.dp.toPx()
+                            )
+                        }
                     }
                 }
             }
         }
-        .border(if (isButton) 1.dp else 1.1.dp, glassBorderBrush, resolvedShape)
+        .border(strokeWidthDp, glassBorderBrush, resolvedShape)
 }
+

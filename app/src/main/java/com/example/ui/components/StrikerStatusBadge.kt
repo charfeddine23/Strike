@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.ui.theme.LocalAppDarkTheme
+import com.example.ui.theme.LocalLiquidGlassConfig
 import com.example.ui.theme.PlusJakartaSans
 import kotlin.math.cos
 import kotlin.math.sin
@@ -258,7 +259,10 @@ fun DynamicAnimatedProfileCard(
         end = Offset(250f * (1f + dirX), 250f * (1f + dirY))
     )
 
-    val shadowElevation = if (darkTheme) 5.dp else 8.dp
+    val glassConfig = LocalLiquidGlassConfig.current
+    val useCustomGlass = glassConfig.customGlassEnabled
+    val resolvedShape = if (useCustomGlass) RoundedCornerShape(glassConfig.cornerRadiusDp.dp) else shape
+    val shadowElevation = if (useCustomGlass) 0.dp else if (darkTheme) 5.dp else 8.dp
     val shadowAmbient = if (darkTheme) Color.Transparent else Color(0x140284C7)
     val shadowSpot = if (darkTheme) Color.Transparent else Color(0x180F172A)
 
@@ -266,38 +270,50 @@ fun DynamicAnimatedProfileCard(
 
     val baseModifier = modifier
         .then(if (testTag != null) Modifier.testTag(testTag) else Modifier)
-        .shadow(
-            elevation = shadowElevation,
-            shape = shape,
-            clip = false,
-            ambientColor = shadowAmbient,
-            spotColor = shadowSpot
-        )
-        .clip(shape)
-        .background(baseBgColor)
-        .drawBehind {
-            // Dynamic breathing background effect (living radial aura from status badge origin)
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(
-                        palette.primary.copy(alpha = bgPulseAlpha),
-                        palette.secondary.copy(alpha = bgPulseAlpha * 0.5f),
-                        Color.Transparent
-                    ),
-                    center = Offset(size.width * 0.25f, size.height * 0.2f),
-                    radius = size.width * 0.8f
+        .then(
+            if (useCustomGlass) {
+                Modifier.liquidGlassSurface(
+                    shape = resolvedShape,
+                    accentColor = palette.primary,
+                    secondaryColor = palette.secondary,
+                    isDarkTheme = darkTheme
                 )
-            )
+            } else {
+                Modifier
+                    .shadow(
+                        elevation = shadowElevation,
+                        shape = resolvedShape,
+                        clip = false,
+                        ambientColor = shadowAmbient,
+                        spotColor = shadowSpot
+                    )
+                    .clip(resolvedShape)
+                    .background(baseBgColor)
+                    .drawBehind {
+                        // Dynamic breathing background effect (living radial aura from status badge origin)
+                        drawCircle(
+                            brush = Brush.radialGradient(
+                                colors = listOf(
+                                    palette.primary.copy(alpha = bgPulseAlpha),
+                                    palette.secondary.copy(alpha = bgPulseAlpha * 0.5f),
+                                    Color.Transparent
+                                ),
+                                center = Offset(size.width * 0.25f, size.height * 0.2f),
+                                radius = size.width * 0.8f
+                            )
+                        )
 
-            // Specular top-light refraction edge
-            drawLine(
-                color = if (darkTheme) Color(0x2AFFFFFF) else Color(0x80FFFFFF),
-                start = Offset(14.dp.toPx(), 1.dp.toPx()),
-                end = Offset(size.width - 14.dp.toPx(), 1.dp.toPx()),
-                strokeWidth = 1.2.dp.toPx()
-            )
-        }
-        .border(borderWidth, animatedBorderBrush, shape)
+                        // Specular top-light refraction edge
+                        drawLine(
+                            color = if (darkTheme) Color(0x2AFFFFFF) else Color(0x80FFFFFF),
+                            start = Offset(14.dp.toPx(), 1.dp.toPx()),
+                            end = Offset(size.width - 14.dp.toPx(), 1.dp.toPx()),
+                            strokeWidth = 1.2.dp.toPx()
+                        )
+                    }
+                    .border(borderWidth, animatedBorderBrush, resolvedShape)
+            }
+        )
 
     val finalModifier = if (onClick != null) {
         baseModifier.clickable(onClick = onClick)

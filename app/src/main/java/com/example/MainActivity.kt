@@ -294,14 +294,23 @@ class MainActivity : FragmentActivity() {
                     darkTheme = isDarkTheme,
                     liquidGlassConfig = liquidGlassConfig
                 ) {
-                    LiquidGlassBackground(darkTheme = isDarkTheme) {
-                        if (!isAppUnlocked) {
+                    if (!isAppUnlocked) {
+                        LiquidGlassBackground(darkTheme = isDarkTheme) {
                             val isHapticEnabled by viewModel.isHapticFeedbackEnabled
                             FullscreenFingerprintUnlockScreen(
                                 onUnlockSuccess = { viewModel.unlockWithFingerprint() },
                                 isHapticEnabled = isHapticEnabled
                             )
-                        } else {
+                        }
+                    } else {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(
+                                    if (isDarkTheme) com.example.ui.theme.CosmicDarkBg
+                                    else com.example.ui.theme.DayGlassBg
+                                )
+                        ) {
                             val notifIndividualId by pendingNotificationIndividualId
                             LiquidGlassApp(
                                 viewModel = viewModel,
@@ -627,15 +636,16 @@ fun LiquidGlassApp(
                             }
                         }
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .clipToBounds()
-                            .edgeFadeInBlur(
-                                topHeight = topBlurHeight,
-                                bottomHeight = bottomBlurHeight
-                            )
-                    ) {
+                    LiquidGlassBackground(darkTheme = isDarkTheme) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .clipToBounds()
+                                .edgeFadeInBlur(
+                                    topHeight = topBlurHeight,
+                                    bottomHeight = bottomBlurHeight
+                                )
+                        ) {
                         AnimatedContent(
                             targetState = currentScreen,
                             modifier = Modifier
@@ -781,6 +791,7 @@ fun LiquidGlassApp(
                         bottomHeight = bottomBlurHeight,
                         isDarkTheme = isDarkTheme
                     )
+                    }
 
             // Downward-expanding Dashboard Panel opened from the Dashboard button next to Filter/Sort
             RecordsDashboardExpandablePanel(
@@ -1111,7 +1122,7 @@ fun LiquidGlassTopBar(
                         Modifier.liquidGlassBackdropRefraction(
                             backdropLayer = backdropCapture?.layer,
                             backdropCoordsProvider = backdropCapture?.getRootCoordinates,
-                            cornerRadiusDp = glassConfig.cornerRadiusDp.coerceAtLeast(16f).dp,
+                            cornerRadiusDp = glassConfig.cornerRadiusDp.dp,
                             config = glassConfig,
                             accentColor = cyanColor,
                             isDarkTheme = isDarkTheme
@@ -1256,17 +1267,39 @@ fun LiquidGlassTopBar(
                 val goldTone = if (isDarkTheme) Color(0xFFFFD700) else Color(0xFFB45309)
                 val secondaryTextTone = if (isDarkTheme) Color(0xFF94A3B8) else DayTextSecondary
 
+                val dropdownShape = RoundedCornerShape(
+                    if (glassConfig.customGlassEnabled) (glassConfig.cornerRadiusDp * 0.72f).coerceIn(10f, 22f).dp
+                    else 14.dp
+                )
+                val dropdownAccent = if (isStreakShieldActive) emeraldTone else amberTone
+
                 DropdownMenu(
                     expanded = showShieldDropdown,
                     onDismissRequest = onDismissShieldDropdown,
                     offset = DpOffset(x = (-12).dp, y = 8.dp),
+                    shape = dropdownShape,
+                    containerColor = if (glassConfig.customGlassEnabled) Color.Transparent else dropdownBg,
+                    tonalElevation = 0.dp,
+                    shadowElevation = if (glassConfig.customGlassEnabled) 0.dp else 4.dp,
                     modifier = Modifier
                         .width(250.dp)
-                        .background(dropdownBg)
-                        .border(
-                            1.2.dp,
-                            if (isStreakShieldActive) emeraldTone.copy(alpha = 0.7f) else amberTone.copy(alpha = 0.6f),
-                            RoundedCornerShape(12.dp)
+                        .then(
+                            if (glassConfig.customGlassEnabled) {
+                                Modifier.liquidGlassSurface(
+                                    shape = dropdownShape,
+                                    accentColor = dropdownAccent,
+                                    isDarkTheme = isDarkTheme
+                                )
+                            } else {
+                                Modifier
+                                    .clip(dropdownShape)
+                                    .background(dropdownBg)
+                                    .border(
+                                        1.2.dp,
+                                        dropdownAccent.copy(alpha = if (isStreakShieldActive) 0.7f else 0.6f),
+                                        dropdownShape
+                                    )
+                            }
                         )
                         .testTag("top_bar_shield_readonly_dropdown")
                 ) {
@@ -1306,8 +1339,21 @@ fun LiquidGlassTopBar(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(dropdownSurfaceInner)
+                                .then(
+                                    if (glassConfig.customGlassEnabled) {
+                                        Modifier.liquidGlassSurface(
+                                            shape = RoundedCornerShape(10.dp),
+                                            accentColor = cyanTone,
+                                            isDarkTheme = isDarkTheme,
+                                            isInnerPanel = true,
+                                            cornerRadiusOverrideDp = 10.dp
+                                        )
+                                    } else {
+                                        Modifier
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .background(dropdownSurfaceInner)
+                                    }
+                                )
                                 .padding(horizontal = 10.dp, vertical = 6.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
@@ -1480,7 +1526,7 @@ fun LiquidGlassBottomBar(
                         Modifier.liquidGlassBackdropRefraction(
                             backdropLayer = backdropCapture?.layer,
                             backdropCoordsProvider = backdropCapture?.getRootCoordinates,
-                            cornerRadiusDp = glassConfig.cornerRadiusDp.coerceAtLeast(18f).dp,
+                            cornerRadiusDp = glassConfig.cornerRadiusDp.dp,
                             config = glassConfig,
                             accentColor = dashColor,
                             isDarkTheme = isDarkTheme
@@ -1585,6 +1631,11 @@ private fun BottomNavItem(
     )
 
     val glassConfig = LocalLiquidGlassConfig.current
+    val navItemCorner = if (glassConfig.customGlassEnabled) {
+        (glassConfig.cornerRadiusDp * 0.68f).coerceIn(8f, 20f).dp
+    } else {
+        18.dp
+    }
     Box(
         modifier = modifier
             .height(48.dp)
@@ -1595,13 +1646,14 @@ private fun BottomNavItem(
                         accentColor = activeColor,
                         isDarkTheme = isDarkTheme,
                         isButton = true,
-                        cornerRadiusOverrideDp = 18.dp
+                        selected = true,
+                        cornerRadiusOverrideDp = navItemCorner
                     )
                 } else {
                     Modifier
-                        .clip(RoundedCornerShape(18.dp))
+                        .clip(RoundedCornerShape(navItemCorner))
                         .background(bgColor)
-                        .border(0.9.dp, borderColor, RoundedCornerShape(18.dp))
+                        .border(0.9.dp, borderColor, RoundedCornerShape(navItemCorner))
                 }
             )
             .clickable(onClick = onClick)

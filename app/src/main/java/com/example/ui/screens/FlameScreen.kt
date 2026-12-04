@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -62,6 +63,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
@@ -72,6 +74,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -633,10 +636,11 @@ fun FlameScreen(
                     val deflameColor = if (isDarkTheme) Color(0xFF38BDF8) else DayCyan
                     val deflameBoostColor = if (isDarkTheme) NeonCyan else DayPurple
                     val girlColor = if (isDarkTheme) Color(0xFFFB7185) else DayRose
+                    val useCustomGlass = com.example.ui.theme.LocalLiquidGlassConfig.current.customGlassEnabled
                     LiquidGlassCard(
                         modifier = Modifier
                             .weight(1f)
-                            .clip(RoundedCornerShape(18.dp))
+                            .then(if (useCustomGlass) Modifier else Modifier.clip(RoundedCornerShape(18.dp)))
                             .clickable {
                                 HapticHelper.triggerActionHaptic(context, isHapticEnabled)
                                 view.playSoundEffect(SoundEffectConstants.CLICK)
@@ -718,7 +722,7 @@ fun FlameScreen(
                     LiquidGlassCard(
                         modifier = Modifier
                             .weight(1f)
-                            .clip(RoundedCornerShape(18.dp))
+                            .then(if (useCustomGlass) Modifier else Modifier.clip(RoundedCornerShape(18.dp)))
                             .clickable {
                                 HapticHelper.triggerActionHaptic(context, isHapticEnabled)
                                 view.playSoundEffect(SoundEffectConstants.CLICK)
@@ -845,6 +849,7 @@ fun FlameScreen(
                     Spacer(modifier = Modifier.height(12.dp))
 
                     val subCardBg = if (isDarkTheme) Color(0x181E293B) else Color(0xCCF1F5F9)
+                    val analyticsUseCustomGlass = com.example.ui.theme.LocalLiquidGlassConfig.current.customGlassEnabled
                     // Key Stats Grid (Peak Flame, Total Accrued, Total Extinguished)
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -854,9 +859,21 @@ fun FlameScreen(
                         Box(
                             modifier = Modifier
                                 .weight(1f)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(subCardBg)
-                                .border(1.dp, amberAccent.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
+                                .then(
+                                    if (analyticsUseCustomGlass) {
+                                        Modifier.liquidGlassSurface(
+                                            accentColor = amberAccent,
+                                            isDarkTheme = isDarkTheme,
+                                            isInnerPanel = true,
+                                            cornerRadiusOverrideDp = 12.dp
+                                        )
+                                    } else {
+                                        Modifier
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .background(subCardBg)
+                                            .border(1.dp, amberAccent.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
+                                    }
+                                )
                                 .padding(8.dp)
                         ) {
                             Column {
@@ -889,9 +906,21 @@ fun FlameScreen(
                         Box(
                             modifier = Modifier
                                 .weight(1f)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(subCardBg)
-                                .border(1.dp, roseAccent.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
+                                .then(
+                                    if (analyticsUseCustomGlass) {
+                                        Modifier.liquidGlassSurface(
+                                            accentColor = roseAccent,
+                                            isDarkTheme = isDarkTheme,
+                                            isInnerPanel = true,
+                                            cornerRadiusOverrideDp = 12.dp
+                                        )
+                                    } else {
+                                        Modifier
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .background(subCardBg)
+                                            .border(1.dp, roseAccent.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
+                                    }
+                                )
                                 .padding(8.dp)
                         ) {
                             Column {
@@ -924,9 +953,21 @@ fun FlameScreen(
                         Box(
                             modifier = Modifier
                                 .weight(1f)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(subCardBg)
-                                .border(1.dp, cyanAccent.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
+                                .then(
+                                    if (analyticsUseCustomGlass) {
+                                        Modifier.liquidGlassSurface(
+                                            accentColor = cyanAccent,
+                                            isDarkTheme = isDarkTheme,
+                                            isInnerPanel = true,
+                                            cornerRadiusOverrideDp = 12.dp
+                                        )
+                                    } else {
+                                        Modifier
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .background(subCardBg)
+                                            .border(1.dp, cyanAccent.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
+                                    }
+                                )
                                 .padding(8.dp)
                         ) {
                             Column {
@@ -1132,6 +1173,7 @@ fun FlameScreen(
                 darkTheme = isDarkTheme
             ) {
                 Column(modifier = Modifier.fillMaxWidth()) {
+                    val logSectionGlass = com.example.ui.theme.LocalLiquidGlassConfig.current.customGlassEnabled
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -1176,18 +1218,38 @@ fun FlameScreen(
                                     showClearConfirmDialog = true
                                 },
                                 modifier = Modifier
-                                    .size(34.dp)
-                                    .clip(CircleShape)
-                                    .background(if (isDarkTheme) Color(0x15FFFFFF) else roseAccent.copy(alpha = 0.12f))
-                                    .border(1.dp, if (isDarkTheme) Color(0x33FFFFFF) else roseAccent.copy(alpha = 0.35f), CircleShape)
+                                    .size(48.dp)
                                     .testTag("flame_clear_logs_btn")
                             ) {
-                                Icon(
-                                    imageVector = Icons.Default.DeleteOutline,
-                                    contentDescription = stringResource(R.string.flame_clear_history),
-                                    tint = roseAccent,
-                                    modifier = Modifier.size(18.dp)
-                                )
+                                Box(
+                                    modifier = Modifier
+                                        .size(34.dp)
+                                        .then(
+                                            if (logSectionGlass) {
+                                                Modifier.liquidGlassSurface(
+                                                    shape = CircleShape,
+                                                    accentColor = roseAccent,
+                                                    isDarkTheme = isDarkTheme,
+                                                    isInnerPanel = true,
+                                                    isButton = true,
+                                                    cornerRadiusOverrideDp = 17.dp
+                                                )
+                                            } else {
+                                                Modifier
+                                                    .clip(CircleShape)
+                                                    .background(if (isDarkTheme) Color(0x15FFFFFF) else roseAccent.copy(alpha = 0.12f))
+                                                    .border(1.dp, if (isDarkTheme) Color(0x33FFFFFF) else roseAccent.copy(alpha = 0.35f), CircleShape)
+                                            }
+                                        ),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.DeleteOutline,
+                                        contentDescription = stringResource(R.string.flame_clear_history),
+                                        tint = roseAccent,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
                             }
                         }
                     }
@@ -1213,22 +1275,39 @@ fun FlameScreen(
                             }
                             Box(
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .background(
-                                        if (isSelected) cyanAccent.copy(alpha = if (isDarkTheme) 0.25f else 0.16f)
-                                        else if (isDarkTheme) Color(0x15FFFFFF) else Color(0xFFF1F5F9)
-                                    )
-                                    .border(
-                                        1.dp,
-                                        if (isSelected) cyanAccent else if (isDarkTheme) Color(0x25FFFFFF) else Color(0xFFCBD5E1),
-                                        RoundedCornerShape(8.dp)
+                                    .heightIn(min = 48.dp)
+                                    .minimumInteractiveComponentSize()
+                                    .then(
+                                        if (logSectionGlass) {
+                                            Modifier.liquidGlassSurface(
+                                                accentColor = cyanAccent,
+                                                isDarkTheme = isDarkTheme,
+                                                selected = isSelected,
+                                                isButton = true,
+                                                isInnerPanel = true,
+                                                cornerRadiusOverrideDp = 10.dp
+                                            )
+                                        } else {
+                                            Modifier
+                                                .clip(RoundedCornerShape(8.dp))
+                                                .background(
+                                                    if (isSelected) cyanAccent.copy(alpha = if (isDarkTheme) 0.25f else 0.16f)
+                                                    else if (isDarkTheme) Color(0x15FFFFFF) else Color(0xFFF1F5F9)
+                                                )
+                                                .border(
+                                                    1.dp,
+                                                    if (isSelected) cyanAccent else if (isDarkTheme) Color(0x25FFFFFF) else Color(0xFFCBD5E1),
+                                                    RoundedCornerShape(8.dp)
+                                                )
+                                        }
                                     )
                                     .clickable {
                                         HapticHelper.triggerActionHaptic(context, isHapticEnabled)
                                         view.playSoundEffect(SoundEffectConstants.CLICK)
                                         selectedFilter = filter
                                     }
-                                    .padding(horizontal = 10.dp, vertical = 5.dp)
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                contentAlignment = Alignment.Center
                             ) {
                                 Text(
                                     text = label,
@@ -1246,8 +1325,20 @@ fun FlameScreen(
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(if (isDarkTheme) Color(0x10FFFFFF) else Color(0xCCF1F5F9))
+                                .then(
+                                    if (logSectionGlass) {
+                                        Modifier.liquidGlassSurface(
+                                            accentColor = cyanAccent,
+                                            isDarkTheme = isDarkTheme,
+                                            isInnerPanel = true,
+                                            cornerRadiusOverrideDp = 12.dp
+                                        )
+                                    } else {
+                                        Modifier
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .background(if (isDarkTheme) Color(0x10FFFFFF) else Color(0xCCF1F5F9))
+                                    }
+                                )
                                 .padding(vertical = 24.dp),
                             contentAlignment = Alignment.Center
                         ) {
@@ -1374,20 +1465,41 @@ private fun FlameSettingsAndSimulatorSheet(
                     }
                 }
 
+                val sheetUseCustomGlass = com.example.ui.theme.LocalLiquidGlassConfig.current.customGlassEnabled
                 IconButton(
                     onClick = onDismiss,
                     modifier = Modifier
-                        .size(32.dp)
-                        .clip(CircleShape)
-                        .background(if (isDarkTheme) Color(0x15FFFFFF) else Color(0x140284C7))
+                        .size(48.dp)
                         .testTag("sheet_close_simulator_btn")
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.Close,
-                        contentDescription = "Close",
-                        tint = if (isDarkTheme) Color.White else DayTextPrimary,
-                        modifier = Modifier.size(16.dp)
-                    )
+                    Box(
+                        modifier = Modifier
+                            .size(32.dp)
+                            .then(
+                                if (sheetUseCustomGlass) {
+                                    Modifier.liquidGlassSurface(
+                                        shape = CircleShape,
+                                        accentColor = accentCyan,
+                                        isDarkTheme = isDarkTheme,
+                                        isInnerPanel = true,
+                                        isButton = true,
+                                        cornerRadiusOverrideDp = 16.dp
+                                    )
+                                } else {
+                                    Modifier
+                                        .clip(CircleShape)
+                                        .background(if (isDarkTheme) Color(0x15FFFFFF) else Color(0x140284C7))
+                                }
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Close,
+                            contentDescription = "Close",
+                            tint = if (isDarkTheme) Color.White else DayTextPrimary,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
                 }
             }
 
@@ -1532,10 +1644,11 @@ private fun FlameSettingsAndSimulatorSheet(
                                 .height(52.dp)
                                 .testTag("sheet_apply_score_btn")
                         ) {
+                            val applyGlass = com.example.ui.theme.LocalLiquidGlassConfig.current.customGlassEnabled
                             Text(
                                 text = stringResource(R.string.flame_simulator_apply),
                                 fontWeight = FontWeight.Bold,
-                                color = if (isDarkTheme) Color.Black else Color.White
+                                color = if (applyGlass) LocalContentColor.current else if (isDarkTheme) Color.Black else Color.White
                             )
                         }
                     }
@@ -1587,6 +1700,7 @@ private fun FlameSettingsAndSimulatorSheet(
                         Pair("100,000", 100000.0)
                     )
 
+                    val presetUseCustomGlass = com.example.ui.theme.LocalLiquidGlassConfig.current.customGlassEnabled
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -1597,15 +1711,31 @@ private fun FlameSettingsAndSimulatorSheet(
                             val isSelected = currentScore == value
                             Box(
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .background(
-                                        if (isSelected) accentCyan.copy(alpha = if (isDarkTheme) 0.25f else 0.16f)
-                                        else if (isDarkTheme) Color(0x221E293B) else Color.White
-                                    )
-                                    .border(
-                                        1.dp,
-                                        if (isSelected) accentCyan else if (isDarkTheme) Color(0x4038BDF8) else Color(0xFFCBD5E1),
-                                        RoundedCornerShape(8.dp)
+                                    .heightIn(min = 48.dp)
+                                    .minimumInteractiveComponentSize()
+                                    .then(
+                                        if (presetUseCustomGlass) {
+                                            Modifier.liquidGlassSurface(
+                                                accentColor = accentCyan,
+                                                isDarkTheme = isDarkTheme,
+                                                selected = isSelected,
+                                                isButton = true,
+                                                isInnerPanel = true,
+                                                cornerRadiusOverrideDp = 10.dp
+                                            )
+                                        } else {
+                                            Modifier
+                                                .clip(RoundedCornerShape(8.dp))
+                                                .background(
+                                                    if (isSelected) accentCyan.copy(alpha = if (isDarkTheme) 0.25f else 0.16f)
+                                                    else if (isDarkTheme) Color(0x221E293B) else Color.White
+                                                )
+                                                .border(
+                                                    1.dp,
+                                                    if (isSelected) accentCyan else if (isDarkTheme) Color(0x4038BDF8) else Color(0xFFCBD5E1),
+                                                    RoundedCornerShape(8.dp)
+                                                )
+                                        }
                                     )
                                     .clickable {
                                         viewModel.previewFlameSimulation(value)
@@ -1613,7 +1743,7 @@ private fun FlameSettingsAndSimulatorSheet(
                                         view.playSoundEffect(SoundEffectConstants.CLICK)
                                         customScoreInput = value.toInt().toString()
                                     }
-                                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
@@ -2278,15 +2408,28 @@ private fun FlameAuditLogItemCard(
     val deltaColor = if (isPositive) amberAccent else if (entry.change < 0) cyanAccent else purpleAccent
     val deltaSign = if (isPositive) "+" else ""
 
+    val itemUseCustomGlass = com.example.ui.theme.LocalLiquidGlassConfig.current.customGlassEnabled
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(if (isDarkTheme) Color(0x181E293B) else Color(0xF5FFFFFF))
-            .border(
-                1.dp,
-                if (isDarkTheme) Color(0x2238BDF8) else Color(0x380284C7),
-                RoundedCornerShape(14.dp)
+            .then(
+                if (itemUseCustomGlass) {
+                    Modifier.liquidGlassSurface(
+                        accentColor = iconColor,
+                        isDarkTheme = isDarkTheme,
+                        isInnerPanel = true,
+                        cornerRadiusOverrideDp = 14.dp
+                    )
+                } else {
+                    Modifier
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(if (isDarkTheme) Color(0x181E293B) else Color(0xF5FFFFFF))
+                        .border(
+                            1.dp,
+                            if (isDarkTheme) Color(0x2238BDF8) else Color(0x380284C7),
+                            RoundedCornerShape(14.dp)
+                        )
+                }
             )
             .padding(12.dp)
     ) {
@@ -2485,12 +2628,26 @@ private fun FlameTrendSparklineCard(
         else -> "Flame Trajectory"
     }
 
+    val sparkUseCustomGlass = com.example.ui.theme.LocalLiquidGlassConfig.current.customGlassEnabled
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(sparkBg)
-            .border(1.dp, sparkBorder, RoundedCornerShape(14.dp))
+            .then(
+                if (sparkUseCustomGlass) {
+                    Modifier.liquidGlassSurface(
+                        accentColor = accentCyan,
+                        secondaryColor = accentStage,
+                        isDarkTheme = isDarkTheme,
+                        isInnerPanel = true,
+                        cornerRadiusOverrideDp = 14.dp
+                    )
+                } else {
+                    Modifier
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(sparkBg)
+                        .border(1.dp, sparkBorder, RoundedCornerShape(14.dp))
+                }
+            )
             .padding(10.dp)
             .testTag("flame_trend_sparkline_card")
     ) {

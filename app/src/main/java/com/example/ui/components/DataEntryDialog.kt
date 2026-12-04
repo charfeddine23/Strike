@@ -58,6 +58,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -95,7 +96,9 @@ import com.example.ui.theme.DayCyan
 import com.example.ui.theme.DayEmerald
 import com.example.ui.theme.DayOrange
 import com.example.ui.theme.DayPurple
+import com.example.ui.theme.DayRose
 import com.example.ui.theme.LocalAppDarkTheme
+import com.example.ui.theme.LocalLiquidGlassConfig
 import com.example.ui.theme.NeonAmber
 import com.example.ui.theme.NeonCyan
 import com.example.ui.theme.NeonEmerald
@@ -264,6 +267,9 @@ fun DataEntryDialog(
     val accentEmerald = if (isDarkTheme) NeonEmerald else DayEmerald
     val accentAmber = if (isDarkTheme) NeonAmber else DayOrange
     val accentViolet = if (isDarkTheme) NeonViolet else DayPurple
+    val accentRose = if (isDarkTheme) NeonRose else DayRose
+    val glassConfig = LocalLiquidGlassConfig.current
+    val customGlassEnabled = glassConfig.customGlassEnabled
     val headerSurface = if (isDarkTheme) Color(0xCC0A1120) else Color(0xF2FFFFFF)
     val borderSubtle = if (isDarkTheme) Color(0x2A38BDF8) else Color(0x380284C7)
 
@@ -349,10 +355,23 @@ fun DataEntryDialog(
                                 onClick = onDismiss,
                                 modifier = Modifier
                                     .minimumInteractiveComponentSize()
-                                    .size(42.dp)
-                                    .clip(CircleShape)
-                                    .background(if (isDarkTheme) Color(0x1E1E293B) else Color(0xFFE2E8F0))
-                                    .border(1.dp, accentCyan.copy(alpha = 0.42f), CircleShape)
+                                    .size(48.dp)
+                                    .then(
+                                        if (customGlassEnabled) {
+                                            Modifier.liquidGlassSurface(
+                                                shape = CircleShape,
+                                                accentColor = accentCyan,
+                                                isDarkTheme = isDarkTheme,
+                                                isButton = true,
+                                                isInnerPanel = true
+                                            )
+                                        } else {
+                                            Modifier
+                                                .clip(CircleShape)
+                                                .background(if (isDarkTheme) Color(0x1E1E293B) else Color(0xFFE2E8F0))
+                                                .border(1.dp, accentCyan.copy(alpha = 0.42f), CircleShape)
+                                        }
+                                    )
                                     .testTag("close_data_entry_dialog_btn")
                             ) {
                                 Icon(
@@ -392,9 +411,21 @@ fun DataEntryDialog(
                             val modeBadgeColor = if (isEditing) accentAmber else accentEmerald
                             Box(
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(modeBadgeColor.copy(alpha = if (isDarkTheme) 0.18f else 0.12f))
-                                    .border(1.dp, modeBadgeColor.copy(alpha = 0.65f), RoundedCornerShape(10.dp))
+                                    .then(
+                                        if (customGlassEnabled) {
+                                            Modifier.liquidGlassSurface(
+                                                accentColor = modeBadgeColor,
+                                                isDarkTheme = isDarkTheme,
+                                                isInnerPanel = true,
+                                                cornerRadiusOverrideDp = 10.dp
+                                            )
+                                        } else {
+                                            Modifier
+                                                .clip(RoundedCornerShape(10.dp))
+                                                .background(modeBadgeColor.copy(alpha = if (isDarkTheme) 0.18f else 0.12f))
+                                                .border(1.dp, modeBadgeColor.copy(alpha = 0.65f), RoundedCornerShape(10.dp))
+                                        }
+                                    )
                                     .padding(horizontal = 10.dp, vertical = 6.dp)
                             ) {
                                 Text(
@@ -442,9 +473,21 @@ fun DataEntryDialog(
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .clip(RoundedCornerShape(14.dp))
-                                        .background(NeonRose.copy(alpha = if (isDarkTheme) 0.16f else 0.10f))
-                                        .border(1.dp, NeonRose.copy(alpha = 0.8f), RoundedCornerShape(14.dp))
+                                        .then(
+                                            if (customGlassEnabled) {
+                                                Modifier.liquidGlassSurface(
+                                                    accentColor = accentRose,
+                                                    isDarkTheme = isDarkTheme,
+                                                    isInnerPanel = true,
+                                                    cornerRadiusOverrideDp = 14.dp
+                                                )
+                                            } else {
+                                                Modifier
+                                                    .clip(RoundedCornerShape(14.dp))
+                                                    .background(accentRose.copy(alpha = if (isDarkTheme) 0.16f else 0.10f))
+                                                    .border(1.dp, accentRose.copy(alpha = 0.8f), RoundedCornerShape(14.dp))
+                                            }
+                                        )
                                         .padding(horizontal = 14.dp, vertical = 12.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -452,12 +495,12 @@ fun DataEntryDialog(
                                     Icon(
                                         imageVector = Icons.Default.ErrorOutline,
                                         contentDescription = null,
-                                        tint = NeonRose,
+                                        tint = accentRose,
                                         modifier = Modifier.size(20.dp)
                                     )
                                     Text(
                                         text = error ?: "",
-                                        color = NeonRose,
+                                        color = accentRose,
                                         fontSize = 13.sp,
                                         fontWeight = FontWeight.SemiBold,
                                         modifier = Modifier.weight(1f)
@@ -619,12 +662,24 @@ fun DataEntryDialog(
                                         Row(
                                             modifier = Modifier
                                                 .fillMaxWidth()
-                                                .clip(RoundedCornerShape(16.dp))
-                                                .background(if (isDarkTheme) Color(0xFF0B1322) else Color(0xFFE2E8F0))
-                                                .border(
-                                                    1.dp,
-                                                    if (isDarkTheme) Color(0x20FFFFFF) else Color(0xFFCBD5E1),
-                                                    RoundedCornerShape(16.dp)
+                                                .then(
+                                                    if (customGlassEnabled) {
+                                                        Modifier.liquidGlassSurface(
+                                                            accentColor = accentCyan,
+                                                            isDarkTheme = isDarkTheme,
+                                                            isInnerPanel = true,
+                                                            cornerRadiusOverrideDp = 16.dp
+                                                        )
+                                                    } else {
+                                                        Modifier
+                                                            .clip(RoundedCornerShape(16.dp))
+                                                            .background(if (isDarkTheme) Color(0xFF0B1322) else Color(0xFFE2E8F0))
+                                                            .border(
+                                                                1.dp,
+                                                                if (isDarkTheme) Color(0x20FFFFFF) else Color(0xFFCBD5E1),
+                                                                RoundedCornerShape(16.dp)
+                                                            )
+                                                    }
                                                 )
                                                 .padding(4.dp),
                                             horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -635,15 +690,29 @@ fun DataEntryDialog(
                                                     modifier = Modifier
                                                         .weight(1f)
                                                         .minimumInteractiveComponentSize()
-                                                        .clip(RoundedCornerShape(12.dp))
-                                                        .background(
-                                                            if (isSelected) accentCyan.copy(alpha = if (isDarkTheme) 0.24f else 0.18f)
-                                                            else Color.Transparent
-                                                        )
-                                                        .border(
-                                                            width = if (isSelected) 1.3.dp else 0.dp,
-                                                            color = if (isSelected) accentCyan else Color.Transparent,
-                                                            shape = RoundedCornerShape(12.dp)
+                                                        .then(
+                                                            if (customGlassEnabled) {
+                                                                Modifier.liquidGlassSurface(
+                                                                    accentColor = accentCyan,
+                                                                    isDarkTheme = isDarkTheme,
+                                                                    isButton = true,
+                                                                    selected = isSelected,
+                                                                    isInnerPanel = true,
+                                                                    cornerRadiusOverrideDp = 12.dp
+                                                                )
+                                                            } else {
+                                                                Modifier
+                                                                    .clip(RoundedCornerShape(12.dp))
+                                                                    .background(
+                                                                        if (isSelected) accentCyan.copy(alpha = if (isDarkTheme) 0.24f else 0.18f)
+                                                                        else Color.Transparent
+                                                                    )
+                                                                    .border(
+                                                                        width = if (isSelected) 1.3.dp else 0.dp,
+                                                                        color = if (isSelected) accentCyan else Color.Transparent,
+                                                                        shape = RoundedCornerShape(12.dp)
+                                                                    )
+                                                            }
                                                         )
                                                         .clickable { viewModel.formType.value = t }
                                                         .padding(vertical = 11.dp)
@@ -720,9 +789,21 @@ fun DataEntryDialog(
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .clip(RoundedCornerShape(14.dp))
-                                            .background(accentCyan.copy(alpha = if (isDarkTheme) 0.14f else 0.10f))
-                                            .border(1.dp, accentCyan.copy(alpha = 0.45f), RoundedCornerShape(14.dp))
+                                            .then(
+                                                if (customGlassEnabled) {
+                                                    Modifier.liquidGlassSurface(
+                                                        accentColor = accentCyan,
+                                                        isDarkTheme = isDarkTheme,
+                                                        isInnerPanel = true,
+                                                        cornerRadiusOverrideDp = 14.dp
+                                                    )
+                                                } else {
+                                                    Modifier
+                                                        .clip(RoundedCornerShape(14.dp))
+                                                        .background(accentCyan.copy(alpha = if (isDarkTheme) 0.14f else 0.10f))
+                                                        .border(1.dp, accentCyan.copy(alpha = 0.45f), RoundedCornerShape(14.dp))
+                                                }
+                                            )
                                             .padding(horizontal = 14.dp, vertical = 12.dp),
                                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                                         verticalAlignment = Alignment.CenterVertically
@@ -849,16 +930,28 @@ fun DataEntryDialog(
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .clip(RoundedCornerShape(16.dp))
-                                            .background(
-                                                Brush.horizontalGradient(
-                                                    listOf(
-                                                        accentEmerald.copy(alpha = if (isDarkTheme) 0.20f else 0.14f),
-                                                        accentCyan.copy(alpha = if (isDarkTheme) 0.14f else 0.10f)
+                                            .then(
+                                                if (customGlassEnabled) {
+                                                    Modifier.liquidGlassSurface(
+                                                        accentColor = accentEmerald,
+                                                        isDarkTheme = isDarkTheme,
+                                                        isInnerPanel = true,
+                                                        cornerRadiusOverrideDp = 16.dp
                                                     )
-                                                )
+                                                } else {
+                                                    Modifier
+                                                        .clip(RoundedCornerShape(16.dp))
+                                                        .background(
+                                                            Brush.horizontalGradient(
+                                                                listOf(
+                                                                    accentEmerald.copy(alpha = if (isDarkTheme) 0.20f else 0.14f),
+                                                                    accentCyan.copy(alpha = if (isDarkTheme) 0.14f else 0.10f)
+                                                                )
+                                                            )
+                                                        )
+                                                        .border(1.dp, accentEmerald.copy(alpha = 0.55f), RoundedCornerShape(16.dp))
+                                                }
                                             )
-                                            .border(1.dp, accentEmerald.copy(alpha = 0.55f), RoundedCornerShape(16.dp))
                                             .padding(14.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -955,15 +1048,16 @@ fun DataEntryDialog(
                                                         viewModel.formFirstStrikePlaceName.value = ""
                                                     },
                                                     modifier = Modifier
-                                                        .size(38.dp)
+                                                        .minimumInteractiveComponentSize()
+                                                        .size(48.dp)
                                                         .clip(RoundedCornerShape(10.dp))
-                                                        .background(NeonRose.copy(alpha = if (isDarkTheme) 0.14f else 0.10f))
+                                                        .background(accentRose.copy(alpha = if (isDarkTheme) 0.14f else 0.10f))
                                                         .testTag("btn_clear_first_strike_location")
                                                 ) {
                                                     Icon(
                                                         imageVector = Icons.Default.DeleteOutline,
                                                         contentDescription = if (isAr) "مسح الموقع" else "Clear Location",
-                                                        tint = NeonRose,
+                                                        tint = accentRose,
                                                         modifier = Modifier.size(18.dp)
                                                     )
                                                 }
@@ -1115,15 +1209,30 @@ fun DataEntryDialog(
                                             Box(
                                                 modifier = Modifier
                                                     .weight(1f)
-                                                    .clip(RoundedCornerShape(10.dp))
-                                                    .background(
-                                                        if (selectedYr) accentCyan.copy(alpha = if (isDarkTheme) 0.22f else 0.14f)
-                                                        else if (isDarkTheme) Color(0x12FFFFFF) else Color(0xFFE2E8F0)
-                                                    )
-                                                    .border(
-                                                        width = if (selectedYr) 1.2.dp else 1.dp,
-                                                        color = if (selectedYr) accentCyan else if (isDarkTheme) Color(0x22FFFFFF) else Color(0xFFCBD5E1),
-                                                        shape = RoundedCornerShape(10.dp)
+                                                    .minimumInteractiveComponentSize()
+                                                    .then(
+                                                        if (customGlassEnabled) {
+                                                            Modifier.liquidGlassSurface(
+                                                                accentColor = accentCyan,
+                                                                isDarkTheme = isDarkTheme,
+                                                                isButton = true,
+                                                                selected = selectedYr,
+                                                                isInnerPanel = true,
+                                                                cornerRadiusOverrideDp = 10.dp
+                                                            )
+                                                        } else {
+                                                            Modifier
+                                                                .clip(RoundedCornerShape(10.dp))
+                                                                .background(
+                                                                    if (selectedYr) accentCyan.copy(alpha = if (isDarkTheme) 0.22f else 0.14f)
+                                                                    else if (isDarkTheme) Color(0x12FFFFFF) else Color(0xFFE2E8F0)
+                                                                )
+                                                                .border(
+                                                                    width = if (selectedYr) 1.2.dp else 1.dp,
+                                                                    color = if (selectedYr) accentCyan else if (isDarkTheme) Color(0x22FFFFFF) else Color(0xFFCBD5E1),
+                                                                    shape = RoundedCornerShape(10.dp)
+                                                                )
+                                                        }
                                                     )
                                                     .clickable {
                                                         inputYear = yr.toString()
@@ -1171,7 +1280,7 @@ fun DataEntryDialog(
                                         shape = RoundedCornerShape(14.dp),
                                         colors = ButtonDefaults.buttonColors(
                                             containerColor = accentCyan,
-                                            contentColor = Color(0xFF021B26)
+                                            contentColor = if (isDarkTheme) Color(0xFF021B26) else Color.White
                                         )
                                     ) {
                                         Icon(
@@ -1333,14 +1442,14 @@ fun DataEntryDialog(
                                     shape = RoundedCornerShape(16.dp),
                                     colors = ButtonDefaults.buttonColors(
                                         containerColor = accentCyan,
-                                        contentColor = Color(0xFF021B26)
+                                        contentColor = if (isDarkTheme) Color(0xFF021B26) else Color.White
                                     )
                                 ) {
                                     if (isSaving) {
                                         CircularProgressIndicator(
                                             modifier = Modifier.size(18.dp),
                                             strokeWidth = 2.dp,
-                                            color = Color(0xFF021B26)
+                                            color = LocalContentColor.current
                                         )
                                     } else {
                                         Icon(

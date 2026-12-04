@@ -128,6 +128,8 @@ import com.example.ui.theme.DayEmerald
 import com.example.ui.theme.DayOrange
 import com.example.ui.theme.DayPurple
 import com.example.ui.theme.DayRose
+import com.example.ui.theme.LiquidGlassConfig
+import com.example.ui.theme.LiquidGlassConfigDefaults
 import com.example.ui.theme.LocalAppDarkTheme
 import com.example.ui.theme.LocalLiquidGlassConfig
 import com.example.ui.theme.NeonAmber
@@ -146,6 +148,16 @@ private enum class SettingsSubPage {
     UPDATES_VERSION,
     BACKUP_RESTORE,
     RESET_LEVELS
+}
+
+internal const val SETTINGS_DRAWER_BLUR_RATIO = 0.90f
+
+internal fun resolveSettingsDrawerGlassConfig(base: LiquidGlassConfig): LiquidGlassConfig {
+    val targetBlurDp = LiquidGlassConfigDefaults.BLUR_INTENSITY_RANGE.endInclusive * SETTINGS_DRAWER_BLUR_RATIO
+    return base.copy(
+        blurIntensityDp = maxOf(base.blurIntensityDp, targetBlurDp),
+        tintScrim = maxOf(base.tintScrim, 0.48f)
+    ).clamped()
 }
 
 /**
@@ -256,6 +268,9 @@ fun SettingsSideDrawer(
                     // Wrap in LTR for rounded corners strictly on physical left face of drawer
                     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                         val glassConfig = LocalLiquidGlassConfig.current
+                        val drawerGlassConfig = remember(glassConfig) {
+                            resolveSettingsDrawerGlassConfig(glassConfig)
+                        }
                         val backdropCapture = LocalAppBackdropCapture.current
                         Box(
                             modifier = Modifier
@@ -268,7 +283,8 @@ fun SettingsSideDrawer(
                                             backdropLayer = backdropCapture?.layer,
                                             backdropCoordsProvider = backdropCapture?.getRootCoordinates,
                                             cornerRadiusDp = 28.dp,
-                                            config = glassConfig,
+                                            shape = panelShape,
+                                            config = drawerGlassConfig,
                                             accentColor = if (isDarkTheme) NeonCyan else DayCyan,
                                             isDarkTheme = isDarkTheme
                                         )
@@ -467,40 +483,58 @@ private fun SettingsPanelBody(
                     IconButton(
                         onClick = { onSelectSubPage(SettingsSubPage.MAIN) },
                         modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .size(38.dp)
-                            .then(
-                                if (glassConfig.customGlassEnabled) {
-                                    Modifier.liquidGlassSurface(
-                                        shape = CircleShape,
-                                        accentColor = activeCyan,
-                                        isDarkTheme = isDarkTheme,
-                                        isButton = true,
-                                        cornerRadiusOverrideDp = 19.dp
-                                    )
-                                } else {
-                                    Modifier
-                                        .clip(CircleShape)
-                                        .background(activeCyan.copy(alpha = 0.15f))
-                                        .border(1.dp, activeCyan.copy(alpha = 0.55f), CircleShape)
-                                }
-                            )
+                            .size(48.dp)
                             .testTag("settings_subpage_back_btn")
                     ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = stringResource(R.string.cancel),
-                            tint = activeCyan,
-                            modifier = Modifier.size(18.dp)
-                        )
+                        Box(
+                            modifier = Modifier
+                                .size(38.dp)
+                                .then(
+                                    if (glassConfig.customGlassEnabled) {
+                                        Modifier.liquidGlassSurface(
+                                            shape = CircleShape,
+                                            accentColor = activeCyan,
+                                            isDarkTheme = isDarkTheme,
+                                            isButton = true,
+                                            cornerRadiusOverrideDp = 19.dp
+                                        )
+                                    } else {
+                                        Modifier
+                                            .clip(CircleShape)
+                                            .background(activeCyan.copy(alpha = 0.15f))
+                                            .border(1.dp, activeCyan.copy(alpha = 0.55f), CircleShape)
+                                    }
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = stringResource(R.string.cancel),
+                                tint = activeCyan,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
                     }
                 } else {
                     Box(
                         modifier = Modifier
                             .size(38.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(activeCyan.copy(alpha = 0.15f))
-                            .border(1.dp, activeCyan, RoundedCornerShape(12.dp)),
+                            .then(
+                                if (glassConfig.customGlassEnabled) {
+                                    Modifier.liquidGlassSurface(
+                                        shape = RoundedCornerShape(12.dp),
+                                        accentColor = activeCyan,
+                                        isDarkTheme = isDarkTheme,
+                                        isInnerPanel = true,
+                                        cornerRadiusOverrideDp = 12.dp
+                                    )
+                                } else {
+                                    Modifier
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(activeCyan.copy(alpha = 0.15f))
+                                        .border(1.dp, activeCyan, RoundedCornerShape(12.dp))
+                                }
+                            ),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
@@ -536,18 +570,35 @@ private fun SettingsPanelBody(
             IconButton(
                 onClick = onDismiss,
                 modifier = Modifier
-                    .minimumInteractiveComponentSize()
-                    .size(36.dp)
-                    .clip(CircleShape)
-                    .background(if (isDarkTheme) Color(0x1E38BDF8) else Color(0x140284C7))
+                    .size(48.dp)
                     .testTag("settings_drawer_close_btn")
             ) {
-                Icon(
-                    imageVector = Icons.Default.Close,
-                    contentDescription = stringResource(R.string.cancel),
-                    tint = descColor,
-                    modifier = Modifier.size(18.dp)
-                )
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .then(
+                            if (glassConfig.customGlassEnabled) {
+                                Modifier.liquidGlassSurface(
+                                    shape = CircleShape,
+                                    accentColor = activeCyan,
+                                    isDarkTheme = isDarkTheme,
+                                    isButton = true
+                                )
+                            } else {
+                                Modifier
+                                    .clip(CircleShape)
+                                    .background(if (isDarkTheme) Color(0x1E38BDF8) else Color(0x140284C7))
+                            }
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Close,
+                        contentDescription = stringResource(R.string.cancel),
+                        tint = descColor,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
             }
         }
 
@@ -674,7 +725,7 @@ private fun SettingsPanelBody(
                                     else -> "Open full-screen geospatial heatmap"
                                 },
                                 icon = Icons.Default.Whatshot,
-                                accentColor = NeonAmber,
+                                accentColor = if (isDarkTheme) NeonAmber else DayOrange,
                                 isDarkTheme = isDarkTheme,
                                 cardBg = cardBg,
                                 cardBorder = cardBorder,
@@ -887,7 +938,7 @@ private fun SettingsPanelBody(
                             },
                             modifier = Modifier
                                 .weight(1f)
-                                .height(38.dp)
+                                .height(48.dp)
                                 .testTag("grant_call_permissions_btn"),
                             shape = RoundedCornerShape(10.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = primaryActionTeal)
@@ -907,7 +958,7 @@ private fun SettingsPanelBody(
                         },
                         modifier = Modifier
                             .weight(1f)
-                            .height(38.dp)
+                            .height(48.dp)
                             .testTag("test_call_alert_btn"),
                         shape = RoundedCornerShape(10.dp),
                         border = androidx.compose.foundation.BorderStroke(1.dp, activeCyan)
@@ -1216,12 +1267,15 @@ private fun SettingsPanelBody(
                             Box(
                                 modifier = Modifier
                                     .weight(1f)
+                                    .minimumInteractiveComponentSize()
                                     .then(
                                         if (glassConfig.customGlassEnabled) {
                                             Modifier.liquidGlassSurface(
                                                 accentColor = activeCyan,
                                                 isDarkTheme = isDarkTheme,
                                                 isButton = true,
+                                                selected = isSelected,
+                                                isInnerPanel = true,
                                                 cornerRadiusOverrideDp = 10.dp
                                             )
                                         } else {
@@ -1236,7 +1290,7 @@ private fun SettingsPanelBody(
                                         }
                                     )
                                     .clickable { viewModel.setLanguage(code) }
-                                    .padding(vertical = 8.dp),
+                                    .padding(vertical = 12.dp),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
@@ -1401,8 +1455,20 @@ private fun SettingsPanelBody(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(activeCyan.copy(alpha = 0.1f))
+                                    .then(
+                                        if (glassConfig.customGlassEnabled) {
+                                            Modifier.liquidGlassSurface(
+                                                accentColor = activeCyan,
+                                                isDarkTheme = isDarkTheme,
+                                                isInnerPanel = true,
+                                                cornerRadiusOverrideDp = 10.dp
+                                            )
+                                        } else {
+                                            Modifier
+                                                .clip(RoundedCornerShape(10.dp))
+                                                .background(activeCyan.copy(alpha = 0.1f))
+                                        }
+                                    )
                                     .padding(10.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
@@ -1427,12 +1493,25 @@ private fun SettingsPanelBody(
                         }
 
                         is AppUpdateState.UpToDate -> {
+                            val upToDateColor = if (isDarkTheme) NeonEmerald else DayEmerald
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(Color(0x1E10B981))
-                                    .border(1.dp, Color(0xFF10B981).copy(alpha = 0.5f), RoundedCornerShape(10.dp))
+                                    .then(
+                                        if (glassConfig.customGlassEnabled) {
+                                            Modifier.liquidGlassSurface(
+                                                accentColor = upToDateColor,
+                                                isDarkTheme = isDarkTheme,
+                                                isInnerPanel = true,
+                                                cornerRadiusOverrideDp = 10.dp
+                                            )
+                                        } else {
+                                            Modifier
+                                                .clip(RoundedCornerShape(10.dp))
+                                                .background(upToDateColor.copy(alpha = 0.12f))
+                                                .border(1.dp, upToDateColor.copy(alpha = 0.5f), RoundedCornerShape(10.dp))
+                                        }
+                                    )
                                     .padding(horizontal = 10.dp, vertical = 8.dp)
                             ) {
                                 Text(
@@ -1443,7 +1522,7 @@ private fun SettingsPanelBody(
                                     },
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = Color(0xFF10B981)
+                                    color = upToDateColor
                                 )
                             }
                             Spacer(modifier = Modifier.height(8.dp))
@@ -1453,9 +1532,21 @@ private fun SettingsPanelBody(
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(activeCyan.copy(alpha = 0.12f))
-                                    .border(1.dp, activeCyan.copy(alpha = 0.55f), RoundedCornerShape(12.dp))
+                                    .then(
+                                        if (glassConfig.customGlassEnabled) {
+                                            Modifier.liquidGlassSurface(
+                                                accentColor = activeCyan,
+                                                isDarkTheme = isDarkTheme,
+                                                isInnerPanel = true,
+                                                cornerRadiusOverrideDp = 12.dp
+                                            )
+                                        } else {
+                                            Modifier
+                                                .clip(RoundedCornerShape(12.dp))
+                                                .background(activeCyan.copy(alpha = 0.12f))
+                                                .border(1.dp, activeCyan.copy(alpha = 0.55f), RoundedCornerShape(12.dp))
+                                        }
+                                    )
                                     .padding(10.dp),
                                 verticalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
@@ -1492,15 +1583,17 @@ private fun SettingsPanelBody(
                                     onClick = { viewModel.downloadAppUpdate(state.release) },
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .height(40.dp)
+                                        .height(48.dp)
                                         .testTag("settings_download_update_btn"),
                                     shape = RoundedCornerShape(10.dp),
-                                    colors = ButtonDefaults.buttonColors(containerColor = primaryActionTeal)
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = primaryActionTeal,
+                                        contentColor = Color.White
+                                    )
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.Download,
                                         contentDescription = null,
-                                        tint = Color.White,
                                         modifier = Modifier.size(16.dp)
                                     )
                                     Spacer(modifier = Modifier.width(6.dp))
@@ -1511,8 +1604,7 @@ private fun SettingsPanelBody(
                                             else -> "Download Update In-App"
                                         },
                                         fontSize = 12.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = Color.White
+                                        fontWeight = FontWeight.Bold
                                     )
                                 }
                             }
@@ -1523,9 +1615,21 @@ private fun SettingsPanelBody(
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(activeCyan.copy(alpha = 0.12f))
-                                    .border(1.dp, activeCyan.copy(alpha = 0.55f), RoundedCornerShape(12.dp))
+                                    .then(
+                                        if (glassConfig.customGlassEnabled) {
+                                            Modifier.liquidGlassSurface(
+                                                accentColor = activeCyan,
+                                                isDarkTheme = isDarkTheme,
+                                                isInnerPanel = true,
+                                                cornerRadiusOverrideDp = 12.dp
+                                            )
+                                        } else {
+                                            Modifier
+                                                .clip(RoundedCornerShape(12.dp))
+                                                .background(activeCyan.copy(alpha = 0.12f))
+                                                .border(1.dp, activeCyan.copy(alpha = 0.55f), RoundedCornerShape(12.dp))
+                                        }
+                                    )
                                     .padding(10.dp),
                                 verticalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
@@ -1572,7 +1676,7 @@ private fun SettingsPanelBody(
                                     onClick = { viewModel.cancelAppUpdateDownload() },
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .height(36.dp),
+                                        .height(48.dp),
                                     shape = RoundedCornerShape(8.dp),
                                     border = androidx.compose.foundation.BorderStroke(1.dp, sensitiveRed.copy(alpha = 0.6f))
                                 ) {
@@ -1592,12 +1696,25 @@ private fun SettingsPanelBody(
                         }
 
                         is AppUpdateState.ReadyToInstall -> {
+                            val readyColor = if (isDarkTheme) NeonEmerald else DayEmerald
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(Color(0x1E10B981))
-                                    .border(1.dp, Color(0xFF10B981).copy(alpha = 0.6f), RoundedCornerShape(12.dp))
+                                    .then(
+                                        if (glassConfig.customGlassEnabled) {
+                                            Modifier.liquidGlassSurface(
+                                                accentColor = readyColor,
+                                                isDarkTheme = isDarkTheme,
+                                                isInnerPanel = true,
+                                                cornerRadiusOverrideDp = 12.dp
+                                            )
+                                        } else {
+                                            Modifier
+                                                .clip(RoundedCornerShape(12.dp))
+                                                .background(readyColor.copy(alpha = 0.12f))
+                                                .border(1.dp, readyColor.copy(alpha = 0.6f), RoundedCornerShape(12.dp))
+                                        }
+                                    )
                                     .padding(10.dp),
                                 verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
@@ -1609,21 +1726,23 @@ private fun SettingsPanelBody(
                                     },
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = Color(0xFF10B981)
+                                    color = readyColor
                                 )
                                 GlassButton(
                                     onClick = { viewModel.installAppUpdate(state.apkFile) },
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .height(40.dp)
+                                        .height(48.dp)
                                         .testTag("settings_install_update_btn"),
                                     shape = RoundedCornerShape(10.dp),
-                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF059669))
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = Color(0xFF059669),
+                                        contentColor = Color.White
+                                    )
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.InstallMobile,
                                         contentDescription = null,
-                                        tint = Color.White,
                                         modifier = Modifier.size(16.dp)
                                     )
                                     Spacer(modifier = Modifier.width(6.dp))
@@ -1634,8 +1753,7 @@ private fun SettingsPanelBody(
                                             else -> "Install Update Now"
                                         },
                                         fontSize = 12.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = Color.White
+                                        fontWeight = FontWeight.Bold
                                     )
                                 }
                             }
@@ -1646,9 +1764,21 @@ private fun SettingsPanelBody(
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(sensitiveRed.copy(alpha = 0.1f))
-                                    .border(1.dp, sensitiveRed.copy(alpha = 0.4f), RoundedCornerShape(10.dp))
+                                    .then(
+                                        if (glassConfig.customGlassEnabled) {
+                                            Modifier.liquidGlassSurface(
+                                                accentColor = sensitiveRed,
+                                                isDarkTheme = isDarkTheme,
+                                                isInnerPanel = true,
+                                                cornerRadiusOverrideDp = 10.dp
+                                            )
+                                        } else {
+                                            Modifier
+                                                .clip(RoundedCornerShape(10.dp))
+                                                .background(sensitiveRed.copy(alpha = 0.1f))
+                                                .border(1.dp, sensitiveRed.copy(alpha = 0.4f), RoundedCornerShape(10.dp))
+                                        }
+                                    )
                                     .padding(10.dp),
                                 verticalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
@@ -1663,7 +1793,7 @@ private fun SettingsPanelBody(
                                         onClick = { viewModel.checkForAppUpdate(isAutoCheck = false) },
                                         modifier = Modifier
                                             .weight(1f)
-                                            .height(34.dp),
+                                            .height(48.dp),
                                         shape = RoundedCornerShape(8.dp)
                                     ) {
                                         Text(
@@ -1680,7 +1810,7 @@ private fun SettingsPanelBody(
                                         onClick = { AppUpdateManager.openUrlExternally(context, state.fallbackUrl) },
                                         modifier = Modifier
                                             .weight(1f)
-                                            .height(34.dp),
+                                            .height(48.dp),
                                         shape = RoundedCornerShape(8.dp)
                                     ) {
                                         Text(
@@ -1707,7 +1837,7 @@ private fun SettingsPanelBody(
                         enabled = appUpdateState !is AppUpdateState.Checking && appUpdateState !is AppUpdateState.Downloading,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(40.dp)
+                            .height(48.dp)
                             .testTag("check_update_btn"),
                         shape = RoundedCornerShape(10.dp),
                         border = androidx.compose.foundation.BorderStroke(1.dp, activeCyan.copy(alpha = 0.65f))
@@ -1849,7 +1979,7 @@ private fun SettingsPanelBody(
                             },
                             modifier = Modifier
                                 .weight(1f)
-                                .height(42.dp),
+                                .height(48.dp),
                             shape = RoundedCornerShape(10.dp),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = primaryActionTeal
@@ -1876,7 +2006,7 @@ private fun SettingsPanelBody(
                             },
                             modifier = Modifier
                                 .weight(1f)
-                                .height(42.dp),
+                                .height(48.dp),
                             shape = RoundedCornerShape(10.dp),
                             border = androidx.compose.foundation.BorderStroke(1.dp, cardBorder)
                         ) {
@@ -1930,7 +2060,7 @@ private fun SettingsPanelBody(
                         onClick = { showResetAllLevelsConfirmDialog = true },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(44.dp)
+                            .height(48.dp)
                             .testTag("reset_all_levels_btn"),
                         shape = RoundedCornerShape(12.dp),
                         colors = ButtonDefaults.buttonColors(

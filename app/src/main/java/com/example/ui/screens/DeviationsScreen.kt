@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -50,6 +51,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -412,35 +414,50 @@ fun DeviationsScreen(
                         }
 
                         // Luxury Glass Info Action Button
+                        val useCustomGlass = LocalLiquidGlassConfig.current.customGlassEnabled
                         Box(
                             modifier = Modifier
                                 .size(50.dp)
                                 .minimumInteractiveComponentSize()
-                                .shadow(
-                                    elevation = if (isDarkTheme) 10.dp else 4.dp,
-                                    shape = infoBtnShape,
-                                    ambientColor = infoAccent.copy(alpha = 0.35f),
-                                    spotColor = infoSecondaryAccent.copy(alpha = 0.3f)
-                                )
-                                .clip(infoBtnShape)
-                                .background(
-                                    Brush.linearGradient(
-                                        listOf(
-                                            if (isDarkTheme) Color(0xE60B1528) else Color(0xFAFFFFFF),
-                                            infoAccent.copy(alpha = if (isDarkTheme) 0.22f else 0.14f)
+                                .then(
+                                    if (useCustomGlass) {
+                                        Modifier.liquidGlassSurface(
+                                            shape = infoBtnShape,
+                                            accentColor = infoAccent,
+                                            secondaryColor = infoSecondaryAccent,
+                                            isDarkTheme = isDarkTheme,
+                                            isButton = true,
+                                            cornerRadiusOverrideDp = 18.dp
                                         )
-                                    )
-                                )
-                                .border(
-                                    width = 1.3.dp,
-                                    brush = Brush.linearGradient(
-                                        listOf(
-                                            infoAccent.copy(alpha = 0.90f),
-                                            infoSecondaryAccent.copy(alpha = 0.72f),
-                                            infoAccent.copy(alpha = 0.45f)
-                                        )
-                                    ),
-                                    shape = infoBtnShape
+                                    } else {
+                                        Modifier
+                                            .shadow(
+                                                elevation = if (isDarkTheme) 10.dp else 4.dp,
+                                                shape = infoBtnShape,
+                                                ambientColor = infoAccent.copy(alpha = 0.35f),
+                                                spotColor = infoSecondaryAccent.copy(alpha = 0.3f)
+                                            )
+                                            .clip(infoBtnShape)
+                                            .background(
+                                                Brush.linearGradient(
+                                                    listOf(
+                                                        if (isDarkTheme) Color(0xE60B1528) else Color(0xFAFFFFFF),
+                                                        infoAccent.copy(alpha = if (isDarkTheme) 0.22f else 0.14f)
+                                                    )
+                                                )
+                                            )
+                                            .border(
+                                                width = 1.3.dp,
+                                                brush = Brush.linearGradient(
+                                                    listOf(
+                                                        infoAccent.copy(alpha = 0.90f),
+                                                        infoSecondaryAccent.copy(alpha = 0.72f),
+                                                        infoAccent.copy(alpha = 0.45f)
+                                                    )
+                                                ),
+                                                shape = infoBtnShape
+                                            )
+                                    }
                                 )
                                 .clickable {
                                     HapticHelper.triggerActionHaptic(context, isHapticEnabled)
@@ -452,9 +469,21 @@ fun DeviationsScreen(
                             Box(
                                 modifier = Modifier
                                     .size(30.dp)
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(infoAccent.copy(alpha = if (isDarkTheme) 0.18f else 0.12f))
-                                    .border(0.8.dp, infoAccent.copy(alpha = 0.45f), RoundedCornerShape(10.dp)),
+                                    .then(
+                                        if (useCustomGlass) {
+                                            Modifier.liquidGlassSurface(
+                                                accentColor = infoAccent,
+                                                isDarkTheme = isDarkTheme,
+                                                isInnerPanel = true,
+                                                cornerRadiusOverrideDp = 10.dp
+                                            )
+                                        } else {
+                                            Modifier
+                                                .clip(RoundedCornerShape(10.dp))
+                                                .background(infoAccent.copy(alpha = if (isDarkTheme) 0.18f else 0.12f))
+                                                .border(0.8.dp, infoAccent.copy(alpha = 0.45f), RoundedCornerShape(10.dp))
+                                        }
+                                    ),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
@@ -470,15 +499,28 @@ fun DeviationsScreen(
                     Spacer(modifier = Modifier.height(12.dp))
 
                     // ENTITY & RANK STATUS BADGE
+                    val statusUseCustomGlass = LocalLiquidGlassConfig.current.customGlassEnabled
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(if (isDarkTheme) Color(0x221E293B) else Color(0xFFF1F5F9))
-                            .border(
-                                1.dp,
-                                if (isDarkTheme) Color(0x3338BDF8) else Color(0x380284C7),
-                                RoundedCornerShape(14.dp)
+                            .then(
+                                if (statusUseCustomGlass) {
+                                    Modifier.liquidGlassSurface(
+                                        accentColor = if (isDarkTrack) roseAccent else cyanAccent,
+                                        isDarkTheme = isDarkTheme,
+                                        isInnerPanel = true,
+                                        cornerRadiusOverrideDp = 14.dp
+                                    )
+                                } else {
+                                    Modifier
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .background(if (isDarkTheme) Color(0x221E293B) else Color(0xFFF1F5F9))
+                                        .border(
+                                            1.dp,
+                                            if (isDarkTheme) Color(0x3338BDF8) else Color(0x380284C7),
+                                            RoundedCornerShape(14.dp)
+                                        )
+                                }
                             )
                             .padding(horizontal = 14.dp, vertical = 10.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -549,9 +591,22 @@ fun DeviationsScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(48.dp)
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(ladderAccent.copy(alpha = if (isDarkTheme) 0.14f else 0.10f))
-                            .border(1.dp, ladderAccent.copy(alpha = 0.45f), RoundedCornerShape(14.dp))
+                            .then(
+                                if (statusUseCustomGlass) {
+                                    Modifier.liquidGlassSurface(
+                                        accentColor = ladderAccent,
+                                        isDarkTheme = isDarkTheme,
+                                        isInnerPanel = true,
+                                        isButton = true,
+                                        cornerRadiusOverrideDp = 14.dp
+                                    )
+                                } else {
+                                    Modifier
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .background(ladderAccent.copy(alpha = if (isDarkTheme) 0.14f else 0.10f))
+                                        .border(1.dp, ladderAccent.copy(alpha = 0.45f), RoundedCornerShape(14.dp))
+                                }
+                            )
                             .clickable {
                                 HapticHelper.triggerActionHaptic(context, isHapticEnabled)
                                 showRankLadderSheet = true
@@ -934,6 +989,7 @@ fun DeviationsScreen(
 
                 Spacer(modifier = Modifier.height(12.dp))
 
+                val ladderUseCustomGlass = LocalLiquidGlassConfig.current.customGlassEnabled
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -944,12 +1000,25 @@ fun DeviationsScreen(
                         modifier = Modifier
                             .weight(1f)
                             .height(48.dp)
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(darkBtnBg)
-                            .border(
-                                1.dp,
-                                if (showDarkTrackTab) roseAccent else Color(0x3364748B),
-                                RoundedCornerShape(14.dp)
+                            .then(
+                                if (ladderUseCustomGlass) {
+                                    Modifier.liquidGlassSurface(
+                                        accentColor = roseAccent,
+                                        isDarkTheme = isDarkTheme,
+                                        selected = showDarkTrackTab,
+                                        isButton = true,
+                                        cornerRadiusOverrideDp = 14.dp
+                                    )
+                                } else {
+                                    Modifier
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .background(darkBtnBg)
+                                        .border(
+                                            1.dp,
+                                            if (showDarkTrackTab) roseAccent else Color(0x3364748B),
+                                            RoundedCornerShape(14.dp)
+                                        )
+                                }
                             )
                             .clickable { showDarkTrackTab = true }
                             .testTag("ladder_tab_dark"),
@@ -973,12 +1042,25 @@ fun DeviationsScreen(
                         modifier = Modifier
                             .weight(1f)
                             .height(48.dp)
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(lightBtnBg)
-                            .border(
-                                1.dp,
-                                if (!showDarkTrackTab) cyanAccent else Color(0x3364748B),
-                                RoundedCornerShape(14.dp)
+                            .then(
+                                if (ladderUseCustomGlass) {
+                                    Modifier.liquidGlassSurface(
+                                        accentColor = cyanAccent,
+                                        isDarkTheme = isDarkTheme,
+                                        selected = !showDarkTrackTab,
+                                        isButton = true,
+                                        cornerRadiusOverrideDp = 14.dp
+                                    )
+                                } else {
+                                    Modifier
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .background(lightBtnBg)
+                                        .border(
+                                            1.dp,
+                                            if (!showDarkTrackTab) cyanAccent else Color(0x3364748B),
+                                            RoundedCornerShape(14.dp)
+                                        )
+                                }
                             )
                             .clickable { showDarkTrackTab = false }
                             .testTag("ladder_tab_light"),
@@ -1112,7 +1194,13 @@ fun DeviationsScreen(
                                             text = "$rankNum",
                                             fontSize = 11.sp,
                                             fontWeight = FontWeight.Black,
-                                            color = if (isCurrent) Color.Black else if (isDarkTheme) Color.White else DayTextPrimary
+                                            color = if (isCurrent) {
+                                                if (isDarkTheme) Color.Black else Color.White
+                                            } else if (isDarkTheme) {
+                                                Color.White
+                                            } else {
+                                                DayTextPrimary
+                                            }
                                         )
                                     }
                                     Spacer(modifier = Modifier.width(12.dp))
@@ -1248,47 +1336,61 @@ fun PulsingCyberWarningBar(
         )
     }
 
+    val barUseCustomGlass = LocalLiquidGlassConfig.current.customGlassEnabled
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .shadow(
-                elevation = if (isDarkTheme) 12.dp else 5.dp,
-                shape = barShape,
-                ambientColor = primaryAccent.copy(alpha = 0.30f),
-                spotColor = secondaryAccent.copy(alpha = 0.25f)
-            )
-            .clip(barShape)
-            .background(cardBaseColor)
-            .drawWithCache {
-                val glowCenter = Offset(size.width * 0.18f, size.height * 0.35f)
-                val glowRadius = size.width * 0.78f
-                val ambientGlow = Brush.radialGradient(
-                    colors = listOf(
-                        primaryAccent.copy(alpha = if (isSanctified) 0.22f else 0.16f),
-                        secondaryAccent.copy(alpha = 0.08f),
-                        Color.Transparent
-                    ),
-                    center = glowCenter,
-                    radius = glowRadius
-                )
-                val topHighlight = if (isDarkTheme) Color(0x55FFFFFF) else Color(0x99FFFFFF)
-                val inset = 14.dp.toPx()
-                val lineY = 1.dp.toPx()
-                val lineWidth = 1.2.dp.toPx()
-                onDrawBehind {
-                    drawCircle(brush = ambientGlow, radius = glowRadius, center = glowCenter)
-                    drawLine(
-                        color = topHighlight,
-                        start = Offset(inset, lineY),
-                        end = Offset(size.width - inset, lineY),
-                        strokeWidth = lineWidth
+            .then(
+                if (barUseCustomGlass) {
+                    Modifier.liquidGlassSurface(
+                        shape = barShape,
+                        accentColor = primaryAccent,
+                        secondaryColor = secondaryAccent,
+                        isDarkTheme = isDarkTheme,
+                        cornerRadiusOverrideDp = 18.dp
                     )
+                } else {
+                    Modifier
+                        .shadow(
+                            elevation = if (isDarkTheme) 12.dp else 5.dp,
+                            shape = barShape,
+                            ambientColor = primaryAccent.copy(alpha = 0.30f),
+                            spotColor = secondaryAccent.copy(alpha = 0.25f)
+                        )
+                        .clip(barShape)
+                        .background(cardBaseColor)
+                        .drawWithCache {
+                            val glowCenter = Offset(size.width * 0.18f, size.height * 0.35f)
+                            val glowRadius = size.width * 0.78f
+                            val ambientGlow = Brush.radialGradient(
+                                colors = listOf(
+                                    primaryAccent.copy(alpha = if (isSanctified) 0.22f else 0.16f),
+                                    secondaryAccent.copy(alpha = 0.08f),
+                                    Color.Transparent
+                                ),
+                                center = glowCenter,
+                                radius = glowRadius
+                            )
+                            val topHighlight = if (isDarkTheme) Color(0x55FFFFFF) else Color(0x99FFFFFF)
+                            val inset = 14.dp.toPx()
+                            val lineY = 1.dp.toPx()
+                            val lineWidth = 1.2.dp.toPx()
+                            onDrawBehind {
+                                drawCircle(brush = ambientGlow, radius = glowRadius, center = glowCenter)
+                                drawLine(
+                                    color = topHighlight,
+                                    start = Offset(inset, lineY),
+                                    end = Offset(size.width - inset, lineY),
+                                    strokeWidth = lineWidth
+                                )
+                            }
+                        }
+                        .border(
+                            width = if (isSanctified || (isDarkTrack && gripProgress > 0.8f)) 1.5.dp else 1.2.dp,
+                            brush = borderBrush,
+                            shape = barShape
+                        )
                 }
-            }
-            .border(
-                width = if (isSanctified || (isDarkTrack && gripProgress > 0.8f)) 1.5.dp else 1.2.dp,
-                brush = borderBrush,
-                shape = barShape
             )
             .padding(horizontal = 13.dp, vertical = 11.dp)
             .testTag("deviations_warning_bar")
@@ -2043,15 +2145,16 @@ fun LuxuryCyberRankFrame(
                         containerColor = if (isDarkTheme) Color(0x331E293B) else cyanAccent.copy(alpha = 0.12f)
                     ),
                     shape = RoundedCornerShape(10.dp),
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                    modifier = Modifier.height(32.dp)
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                    modifier = Modifier.heightIn(min = 48.dp)
                 ) {
-                    Icon(imageVector = Icons.Default.Visibility, contentDescription = null, tint = cyanAccent, modifier = Modifier.size(13.dp))
+                    val btnTint = if (useCustomGlass) LocalContentColor.current else cyanAccent
+                    Icon(imageVector = Icons.Default.Visibility, contentDescription = null, tint = btnTint, modifier = Modifier.size(14.dp))
                     Spacer(modifier = Modifier.width(4.dp))
                     Text(
                         text = if (isAr) "كافة المستويات" else "All Tiers",
-                        fontSize = 10.sp,
-                        color = cyanAccent,
+                        fontSize = 11.sp,
+                        color = btnTint,
                         fontWeight = FontWeight.Bold
                     )
                 }

@@ -74,6 +74,7 @@ import com.example.ui.theme.DayCyan
 import com.example.ui.theme.DayEmerald
 import com.example.ui.theme.DayOrange
 import com.example.ui.theme.DayRose
+import com.example.ui.theme.LocalLiquidGlassConfig
 import com.example.ui.theme.NeonAmber
 import com.example.ui.theme.NeonCyan
 import com.example.ui.theme.NeonEmerald
@@ -174,24 +175,30 @@ fun PersonHistoricalStrikesEditorDialog(
         )
     )
 
+    val useCustomGlass = LocalLiquidGlassConfig.current.customGlassEnabled
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
-        Surface(
+        GlassSurface(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp)
                 .testTag("person_historical_strikes_dialog"),
             shape = RoundedCornerShape(24.dp),
-            color = Color.Transparent
+            color = Color.Transparent,
+            shadowElevation = if (useCustomGlass) 0.dp else 18.dp
         ) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(24.dp))
-                    .background(sheetGradient)
-                    .border(1.1.dp, borderBrush, RoundedCornerShape(24.dp))
+                    .then(
+                        if (useCustomGlass) Modifier
+                        else Modifier
+                            .clip(RoundedCornerShape(24.dp))
+                            .background(sheetGradient)
+                            .border(1.1.dp, borderBrush, RoundedCornerShape(24.dp))
+                    )
                     .padding(16.dp)
             ) {
                 Column(
@@ -251,8 +258,7 @@ fun PersonHistoricalStrikesEditorDialog(
                         IconButton(
                             onClick = onDismiss,
                             modifier = Modifier
-                                .minimumInteractiveComponentSize()
-                                .size(40.dp)
+                                .size(48.dp)
                                 .testTag("btn_close_person_hist_dialog")
                         ) {
                             Icon(
@@ -270,9 +276,21 @@ fun PersonHistoricalStrikesEditorDialog(
                         Box(
                             modifier = Modifier
                                 .weight(1f)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(accentCyan.copy(alpha = 0.12f))
-                                .border(1.dp, accentCyan.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
+                                .then(
+                                    if (useCustomGlass) {
+                                        Modifier.liquidGlassSurface(
+                                            accentColor = accentCyan,
+                                            isDarkTheme = isDarkTheme,
+                                            isInnerPanel = true,
+                                            cornerRadiusOverrideDp = 12.dp
+                                        )
+                                    } else {
+                                        Modifier
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .background(accentCyan.copy(alpha = 0.12f))
+                                            .border(1.dp, accentCyan.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
+                                    }
+                                )
                                 .padding(horizontal = 10.dp, vertical = 8.dp)
                         ) {
                             Column {
@@ -296,9 +314,21 @@ fun PersonHistoricalStrikesEditorDialog(
                         Box(
                             modifier = Modifier
                                 .weight(1f)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(accentAmber.copy(alpha = 0.12f))
-                                .border(1.dp, accentAmber.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
+                                .then(
+                                    if (useCustomGlass) {
+                                        Modifier.liquidGlassSurface(
+                                            accentColor = accentAmber,
+                                            isDarkTheme = isDarkTheme,
+                                            isInnerPanel = true,
+                                            cornerRadiusOverrideDp = 12.dp
+                                        )
+                                    } else {
+                                        Modifier
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .background(accentAmber.copy(alpha = 0.12f))
+                                            .border(1.dp, accentAmber.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
+                                    }
+                                )
                                 .padding(horizontal = 10.dp, vertical = 8.dp)
                         ) {
                             Column {
@@ -322,9 +352,21 @@ fun PersonHistoricalStrikesEditorDialog(
                         Box(
                             modifier = Modifier
                                 .weight(1f)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(accentEmerald.copy(alpha = 0.14f))
-                                .border(1.dp, accentEmerald.copy(alpha = 0.45f), RoundedCornerShape(12.dp))
+                                .then(
+                                    if (useCustomGlass) {
+                                        Modifier.liquidGlassSurface(
+                                            accentColor = accentEmerald,
+                                            isDarkTheme = isDarkTheme,
+                                            isInnerPanel = true,
+                                            cornerRadiusOverrideDp = 12.dp
+                                        )
+                                    } else {
+                                        Modifier
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .background(accentEmerald.copy(alpha = 0.14f))
+                                            .border(1.dp, accentEmerald.copy(alpha = 0.45f), RoundedCornerShape(12.dp))
+                                    }
+                                )
                                 .padding(horizontal = 10.dp, vertical = 8.dp)
                         ) {
                             Column {
@@ -358,9 +400,21 @@ fun PersonHistoricalStrikesEditorDialog(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(impactColor.copy(alpha = if (isDarkTheme) 0.14f else 0.10f))
-                            .border(0.8.dp, impactColor.copy(alpha = 0.42f), RoundedCornerShape(10.dp))
+                            .then(
+                                if (useCustomGlass) {
+                                    Modifier.liquidGlassSurface(
+                                        accentColor = impactColor,
+                                        isDarkTheme = isDarkTheme,
+                                        isInnerPanel = true,
+                                        cornerRadiusOverrideDp = 10.dp
+                                    )
+                                } else {
+                                    Modifier
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(impactColor.copy(alpha = if (isDarkTheme) 0.14f else 0.10f))
+                                        .border(0.8.dp, impactColor.copy(alpha = 0.42f), RoundedCornerShape(10.dp))
+                                }
+                            )
                             .padding(horizontal = 12.dp, vertical = 7.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
@@ -388,8 +442,20 @@ fun PersonHistoricalStrikesEditorDialog(
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(if (isDarkTheme) Color(0x18FFFFFF) else Color(0xFFF1F5F9))
+                                .then(
+                                    if (useCustomGlass) {
+                                        Modifier.liquidGlassSurface(
+                                            accentColor = accentCyan,
+                                            isDarkTheme = isDarkTheme,
+                                            isInnerPanel = true,
+                                            cornerRadiusOverrideDp = 12.dp
+                                        )
+                                    } else {
+                                        Modifier
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .background(if (isDarkTheme) Color(0x18FFFFFF) else Color(0xFFF1F5F9))
+                                    }
+                                )
                                 .padding(14.dp),
                             contentAlignment = Alignment.Center
                         ) {
@@ -416,14 +482,27 @@ fun PersonHistoricalStrikesEditorDialog(
                                 Column(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .background(if (isDarkTheme) Color(0x281E293B) else Color(0xFFF1F5F9))
-                                        .border(
-                                            1.dp,
-                                            if (isRowEditing) accentCyan else accentEmerald.copy(alpha = 0.4f),
-                                            RoundedCornerShape(12.dp)
+                                        .then(
+                                            if (useCustomGlass) {
+                                                Modifier.liquidGlassSurface(
+                                                    accentColor = if (isRowEditing) accentCyan else accentEmerald,
+                                                    isDarkTheme = isDarkTheme,
+                                                    selected = isRowEditing,
+                                                    isInnerPanel = true,
+                                                    cornerRadiusOverrideDp = 12.dp
+                                                )
+                                            } else {
+                                                Modifier
+                                                    .clip(RoundedCornerShape(12.dp))
+                                                    .background(if (isDarkTheme) Color(0x281E293B) else Color(0xFFF1F5F9))
+                                                    .border(
+                                                        1.dp,
+                                                        if (isRowEditing) accentCyan else accentEmerald.copy(alpha = 0.4f),
+                                                        RoundedCornerShape(12.dp)
+                                                    )
+                                            }
                                         )
-                                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                                        .padding(horizontal = 10.dp, vertical = 6.dp),
                                     verticalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
                                     Row(
@@ -451,7 +530,7 @@ fun PersonHistoricalStrikesEditorDialog(
 
                                         Row(
                                             verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(2.dp)
+                                            horizontalArrangement = Arrangement.spacedBy(0.dp)
                                         ) {
                                             IconButton(
                                                 onClick = {
@@ -463,18 +542,23 @@ fun PersonHistoricalStrikesEditorDialog(
                                                 },
                                                 enabled = cnt > 1,
                                                 modifier = Modifier
-                                                    .minimumInteractiveComponentSize()
-                                                    .size(36.dp)
-                                                    .clip(CircleShape)
-                                                    .background(if (isDarkTheme) Color(0x1EFFFFFF) else Color(0xFFE2E8F0))
+                                                    .size(48.dp)
                                                     .testTag("dec_person_hist_year_$yr")
                                             ) {
-                                                Icon(
-                                                    imageVector = Icons.Default.Remove,
-                                                    contentDescription = if (isAr) "إنقاص" else "Decrease",
-                                                    tint = if (cnt > 1) accentCyan else accentCyan.copy(alpha = 0.35f),
-                                                    modifier = Modifier.size(16.dp)
-                                                )
+                                                Box(
+                                                    modifier = Modifier
+                                                        .size(34.dp)
+                                                        .clip(CircleShape)
+                                                        .background(if (isDarkTheme) Color(0x1EFFFFFF) else Color(0xFFE2E8F0)),
+                                                    contentAlignment = Alignment.Center
+                                                ) {
+                                                    Icon(
+                                                        imageVector = Icons.Default.Remove,
+                                                        contentDescription = if (isAr) "إنقاص" else "Decrease",
+                                                        tint = if (cnt > 1) accentCyan else accentCyan.copy(alpha = 0.35f),
+                                                        modifier = Modifier.size(16.dp)
+                                                    )
+                                                }
                                             }
                                             IconButton(
                                                 onClick = {
@@ -483,18 +567,23 @@ fun PersonHistoricalStrikesEditorDialog(
                                                     entries = entries.map { (y, c) -> if (y == yr) y to (c + 1).coerceAtMost(100_000) else y to c }
                                                 },
                                                 modifier = Modifier
-                                                    .minimumInteractiveComponentSize()
-                                                    .size(36.dp)
-                                                    .clip(CircleShape)
-                                                    .background(if (isDarkTheme) Color(0x1EFFFFFF) else Color(0xFFE2E8F0))
+                                                    .size(48.dp)
                                                     .testTag("inc_person_hist_year_$yr")
                                             ) {
-                                                Icon(
-                                                    imageVector = Icons.Default.Add,
-                                                    contentDescription = if (isAr) "زيادة" else "Increase",
-                                                    tint = accentEmerald,
-                                                    modifier = Modifier.size(16.dp)
-                                                )
+                                                Box(
+                                                    modifier = Modifier
+                                                        .size(34.dp)
+                                                        .clip(CircleShape)
+                                                        .background(if (isDarkTheme) Color(0x1EFFFFFF) else Color(0xFFE2E8F0)),
+                                                    contentAlignment = Alignment.Center
+                                                ) {
+                                                    Icon(
+                                                        imageVector = Icons.Default.Add,
+                                                        contentDescription = if (isAr) "زيادة" else "Increase",
+                                                        tint = accentEmerald,
+                                                        modifier = Modifier.size(16.dp)
+                                                    )
+                                                }
                                             }
                                             IconButton(
                                                 onClick = {
@@ -507,18 +596,23 @@ fun PersonHistoricalStrikesEditorDialog(
                                                     }
                                                 },
                                                 modifier = Modifier
-                                                    .minimumInteractiveComponentSize()
-                                                    .size(36.dp)
-                                                    .clip(CircleShape)
-                                                    .background(if (isRowEditing) accentCyan.copy(alpha = 0.2f) else Color.Transparent)
+                                                    .size(48.dp)
                                                     .testTag("edit_person_hist_year_$yr")
                                             ) {
-                                                Icon(
-                                                    imageVector = Icons.Default.Edit,
-                                                    contentDescription = if (isAr) "تعديل" else "Edit",
-                                                    tint = accentCyan,
-                                                    modifier = Modifier.size(16.dp)
-                                                )
+                                                Box(
+                                                    modifier = Modifier
+                                                        .size(34.dp)
+                                                        .clip(CircleShape)
+                                                        .background(if (isRowEditing) accentCyan.copy(alpha = 0.2f) else Color.Transparent),
+                                                    contentAlignment = Alignment.Center
+                                                ) {
+                                                    Icon(
+                                                        imageVector = Icons.Default.Edit,
+                                                        contentDescription = if (isAr) "تعديل" else "Edit",
+                                                        tint = accentCyan,
+                                                        modifier = Modifier.size(16.dp)
+                                                    )
+                                                }
                                             }
                                             IconButton(
                                                 onClick = {
@@ -527,8 +621,7 @@ fun PersonHistoricalStrikesEditorDialog(
                                                     entries = entries.filterNot { it.first == yr }
                                                 },
                                                 modifier = Modifier
-                                                    .minimumInteractiveComponentSize()
-                                                    .size(36.dp)
+                                                    .size(48.dp)
                                                     .testTag("remove_person_hist_year_$yr")
                                             ) {
                                                 Icon(
@@ -600,18 +693,24 @@ fun PersonHistoricalStrikesEditorDialog(
                                                     }
                                                 },
                                                 modifier = Modifier
-                                                    .size(40.dp)
-                                                    .clip(CircleShape)
-                                                    .background(accentEmerald.copy(alpha = 0.22f))
-                                                    .border(1.dp, accentEmerald, CircleShape)
+                                                    .size(48.dp)
                                                     .testTag("person_hist_edit_apply_$yr")
                                             ) {
-                                                Icon(
-                                                    imageVector = Icons.Default.Check,
-                                                    contentDescription = if (isAr) "تأكيد" else "Apply",
-                                                    tint = accentEmerald,
-                                                    modifier = Modifier.size(18.dp)
-                                                )
+                                                Box(
+                                                    modifier = Modifier
+                                                        .size(40.dp)
+                                                        .clip(CircleShape)
+                                                        .background(accentEmerald.copy(alpha = 0.22f))
+                                                        .border(1.dp, accentEmerald, CircleShape),
+                                                    contentAlignment = Alignment.Center
+                                                ) {
+                                                    Icon(
+                                                        imageVector = Icons.Default.Check,
+                                                        contentDescription = if (isAr) "تأكيد" else "Apply",
+                                                        tint = accentEmerald,
+                                                        modifier = Modifier.size(18.dp)
+                                                    )
+                                                }
                                             }
                                         }
                                     }
@@ -704,22 +803,39 @@ fun PersonHistoricalStrikesEditorDialog(
                             val isSelectedYr = newYearInput == yr.toString()
                             Box(
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .background(
-                                        if (isSelectedYr) accentCyan.copy(alpha = 0.22f)
-                                        else if (isDarkTheme) Color(0x18FFFFFF) else Color(0xFFE2E8F0)
-                                    )
-                                    .border(
-                                        1.dp,
-                                        if (isSelectedYr) accentCyan else if (isDarkTheme) Color(0x28FFFFFF) else Color(0xFFCBD5E1),
-                                        RoundedCornerShape(8.dp)
+                                    .heightIn(min = 48.dp)
+                                    .minimumInteractiveComponentSize()
+                                    .then(
+                                        if (useCustomGlass) {
+                                            Modifier.liquidGlassSurface(
+                                                accentColor = accentCyan,
+                                                isDarkTheme = isDarkTheme,
+                                                selected = isSelectedYr,
+                                                isButton = true,
+                                                isInnerPanel = true,
+                                                cornerRadiusOverrideDp = 10.dp
+                                            )
+                                        } else {
+                                            Modifier
+                                                .clip(RoundedCornerShape(8.dp))
+                                                .background(
+                                                    if (isSelectedYr) accentCyan.copy(alpha = 0.22f)
+                                                    else if (isDarkTheme) Color(0x18FFFFFF) else Color(0xFFE2E8F0)
+                                                )
+                                                .border(
+                                                    1.dp,
+                                                    if (isSelectedYr) accentCyan else if (isDarkTheme) Color(0x28FFFFFF) else Color(0xFFCBD5E1),
+                                                    RoundedCornerShape(8.dp)
+                                                )
+                                        }
                                     )
                                     .clickable {
                                         newYearInput = yr.toString()
                                         hasPendingNewInput = true
                                         validationError = null
                                     }
-                                    .padding(horizontal = 10.dp, vertical = 6.dp)
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                contentAlignment = Alignment.Center
                             ) {
                                 Text(
                                     text = "$yr",
@@ -858,8 +974,10 @@ fun PersonMultiStrikeDialog(
     val isAr = currentLang == "ar"
     val isFr = currentLang == "fr"
     val accentCyan = if (isDarkTheme) NeonCyan else DayCyan
-    val routineMagenta = Color(0xFFD946EF)
+    val firstStrikeAccent = if (isDarkTheme) NeonAmber else DayOrange
+    val routineMagenta = if (isDarkTheme) Color(0xFFD946EF) else Color(0xFFA21CAF)
     val panelBg = if (isDarkTheme) Color(0xFA0B1324) else Color(0xFAFFFFFF)
+    val useCustomGlass = LocalLiquidGlassConfig.current.customGlassEnabled
 
     var isFirstStrike by remember(individual.id) {
         mutableStateOf(!individual.hasFirstStrikeLocation && individual.strikeCount == 0)
@@ -871,7 +989,7 @@ fun PersonMultiStrikeDialog(
     var showMapPicker by remember { mutableStateOf(false) }
 
     val parsedCount = (IndividualViewModel.parseLocalizedInt(countText) ?: 1).coerceIn(1, 500)
-    val activeAccent = if (isFirstStrike) NeonAmber else routineMagenta
+    val activeAccent = if (isFirstStrike) firstStrikeAccent else routineMagenta
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -887,14 +1005,18 @@ fun PersonMultiStrikeDialog(
             GlassSurface(
                 shape = RoundedCornerShape(24.dp),
                 color = panelBg,
+                shadowElevation = if (useCustomGlass) 0.dp else 20.dp,
                 modifier = Modifier
                     .fillMaxWidth(0.92f)
                     .widthIn(max = 460.dp)
                     .clickable(enabled = false, onClick = {})
-                    .border(
-                        1.3.dp,
-                        Brush.linearGradient(listOf(NeonAmber, routineMagenta)),
-                        RoundedCornerShape(24.dp)
+                    .then(
+                        if (useCustomGlass) Modifier
+                        else Modifier.border(
+                            1.3.dp,
+                            Brush.linearGradient(listOf(firstStrikeAccent, routineMagenta)),
+                            RoundedCornerShape(24.dp)
+                        )
                     )
                     .testTag("person_multi_strike_dialog")
             ) {
@@ -952,16 +1074,31 @@ fun PersonMultiStrikeDialog(
                         Box(
                             modifier = Modifier
                                 .weight(1f)
+                                .heightIn(min = 48.dp)
                                 .minimumInteractiveComponentSize()
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(
-                                    if (isFirstStrike) NeonAmber.copy(alpha = 0.22f)
-                                    else if (isDarkTheme) Color(0x1E1E293B) else Color(0xFFF1F5F9)
-                                )
-                                .border(
-                                    if (isFirstStrike) 1.5.dp else 1.dp,
-                                    if (isFirstStrike) NeonAmber else accentCyan.copy(alpha = 0.25f),
-                                    RoundedCornerShape(14.dp)
+                                .then(
+                                    if (useCustomGlass) {
+                                        Modifier.liquidGlassSurface(
+                                            accentColor = firstStrikeAccent,
+                                            isDarkTheme = isDarkTheme,
+                                            selected = isFirstStrike,
+                                            isButton = true,
+                                            isInnerPanel = true,
+                                            cornerRadiusOverrideDp = 14.dp
+                                        )
+                                    } else {
+                                        Modifier
+                                            .clip(RoundedCornerShape(14.dp))
+                                            .background(
+                                                if (isFirstStrike) firstStrikeAccent.copy(alpha = 0.22f)
+                                                else if (isDarkTheme) Color(0x1E1E293B) else Color(0xFFF1F5F9)
+                                            )
+                                            .border(
+                                                if (isFirstStrike) 1.5.dp else 1.dp,
+                                                if (isFirstStrike) firstStrikeAccent else accentCyan.copy(alpha = 0.25f),
+                                                RoundedCornerShape(14.dp)
+                                            )
+                                    }
                                 )
                                 .clickable { isFirstStrike = true }
                                 .padding(horizontal = 10.dp, vertical = 10.dp)
@@ -973,7 +1110,7 @@ fun PersonMultiStrikeDialog(
                                     text = "First Strike",
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.ExtraBold,
-                                    color = if (isFirstStrike) NeonAmber else MaterialTheme.colorScheme.onSurface
+                                    color = if (isFirstStrike) firstStrikeAccent else MaterialTheme.colorScheme.onSurface
                                 )
                                 Text(
                                     text = if (isAr) "ضربة أولى (هالة حرارية)" else "Thermal Aura",
@@ -986,16 +1123,31 @@ fun PersonMultiStrikeDialog(
                         Box(
                             modifier = Modifier
                                 .weight(1f)
+                                .heightIn(min = 48.dp)
                                 .minimumInteractiveComponentSize()
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(
-                                    if (!isFirstStrike) routineMagenta.copy(alpha = 0.22f)
-                                    else if (isDarkTheme) Color(0x1E1E293B) else Color(0xFFF1F5F9)
-                                )
-                                .border(
-                                    if (!isFirstStrike) 1.5.dp else 1.dp,
-                                    if (!isFirstStrike) routineMagenta else accentCyan.copy(alpha = 0.25f),
-                                    RoundedCornerShape(14.dp)
+                                .then(
+                                    if (useCustomGlass) {
+                                        Modifier.liquidGlassSurface(
+                                            accentColor = routineMagenta,
+                                            isDarkTheme = isDarkTheme,
+                                            selected = !isFirstStrike,
+                                            isButton = true,
+                                            isInnerPanel = true,
+                                            cornerRadiusOverrideDp = 14.dp
+                                        )
+                                    } else {
+                                        Modifier
+                                            .clip(RoundedCornerShape(14.dp))
+                                            .background(
+                                                if (!isFirstStrike) routineMagenta.copy(alpha = 0.22f)
+                                                else if (isDarkTheme) Color(0x1E1E293B) else Color(0xFFF1F5F9)
+                                            )
+                                            .border(
+                                                if (!isFirstStrike) 1.5.dp else 1.dp,
+                                                if (!isFirstStrike) routineMagenta else accentCyan.copy(alpha = 0.25f),
+                                                RoundedCornerShape(14.dp)
+                                            )
+                                    }
                                 )
                                 .clickable { isFirstStrike = false }
                                 .padding(horizontal = 10.dp, vertical = 10.dp)
@@ -1086,18 +1238,34 @@ fun PersonMultiStrikeDialog(
                             Box(
                                 modifier = Modifier
                                     .weight(1f)
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(
-                                        if (selected) activeAccent.copy(alpha = 0.22f)
-                                        else if (isDarkTheme) Color(0x18FFFFFF) else Color(0xFFE2E8F0)
-                                    )
-                                    .border(
-                                        1.dp,
-                                        if (selected) activeAccent else Color.Transparent,
-                                        RoundedCornerShape(10.dp)
+                                    .heightIn(min = 48.dp)
+                                    .minimumInteractiveComponentSize()
+                                    .then(
+                                        if (useCustomGlass) {
+                                            Modifier.liquidGlassSurface(
+                                                accentColor = activeAccent,
+                                                isDarkTheme = isDarkTheme,
+                                                selected = selected,
+                                                isButton = true,
+                                                isInnerPanel = true,
+                                                cornerRadiusOverrideDp = 10.dp
+                                            )
+                                        } else {
+                                            Modifier
+                                                .clip(RoundedCornerShape(10.dp))
+                                                .background(
+                                                    if (selected) activeAccent.copy(alpha = 0.22f)
+                                                    else if (isDarkTheme) Color(0x18FFFFFF) else Color(0xFFE2E8F0)
+                                                )
+                                                .border(
+                                                    1.dp,
+                                                    if (selected) activeAccent else Color.Transparent,
+                                                    RoundedCornerShape(10.dp)
+                                                )
+                                        }
                                     )
                                     .clickable { countText = preset.toString() }
-                                    .padding(vertical = 6.dp),
+                                    .padding(vertical = 8.dp),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
@@ -1113,9 +1281,23 @@ fun PersonMultiStrikeDialog(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(if (isDarkTheme) Color(0x1E1E293B) else Color(0xFFF1F5F9))
-                            .border(1.dp, activeAccent.copy(alpha = 0.4f), RoundedCornerShape(14.dp))
+                            .heightIn(min = 48.dp)
+                            .then(
+                                if (useCustomGlass) {
+                                    Modifier.liquidGlassSurface(
+                                        accentColor = activeAccent,
+                                        isDarkTheme = isDarkTheme,
+                                        isButton = true,
+                                        isInnerPanel = true,
+                                        cornerRadiusOverrideDp = 14.dp
+                                    )
+                                } else {
+                                    Modifier
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .background(if (isDarkTheme) Color(0x1E1E293B) else Color(0xFFF1F5F9))
+                                        .border(1.dp, activeAccent.copy(alpha = 0.4f), RoundedCornerShape(14.dp))
+                                }
+                            )
                             .clickable { showMapPicker = true }
                             .padding(horizontal = 12.dp, vertical = 10.dp)
                             .testTag("btn_pick_multi_strike_location"),

@@ -95,28 +95,39 @@ fun ElevatedSwipeUpBeaconPill(
         if (p <= 1f) -p * 3.0f else -(2f - p) * 3.0f
     }
 
-    val pillCornerDp = (glassConfig.cornerRadiusDp * 1.15f).coerceIn(10f, 32f).dp
+    val pillCornerDp = if (glassConfig.customGlassEnabled) {
+        (glassConfig.cornerRadiusDp * 1.15f).coerceIn(10f, 32f).dp
+    } else {
+        26.dp
+    }
     val pillShape = RoundedCornerShape(pillCornerDp)
+    val standardBg = if (isMapDark) Color(0xDC08101E) else Color(0xEEFFFFFF)
 
     Box(
         modifier = modifier
             .graphicsLayer {
                 translationY = ((floatProgress - 0.5f) * -4.dp.toPx())
             }
-            .liquidGlassSurface(
-                shape = pillShape,
-                accentColor = accentCyan,
-                secondaryColor = NeonEmerald,
-                isDarkTheme = isMapDark,
-                isButton = true,
-                configOverride = glassConfig,
-                cornerRadiusOverrideDp = pillCornerDp,
-                forceGlass = true
+            .then(
+                if (glassConfig.customGlassEnabled) {
+                    Modifier.liquidGlassSurface(
+                        shape = pillShape,
+                        accentColor = accentCyan,
+                        secondaryColor = NeonEmerald,
+                        isDarkTheme = isMapDark,
+                        isButton = true,
+                        cornerRadiusOverrideDp = pillCornerDp
+                    )
+                } else {
+                    Modifier
+                        .clip(pillShape)
+                        .background(standardBg)
+                        .border(1.25.dp, borderSweep, pillShape)
+                }
             )
-            .border(1.25.dp, borderSweep, pillShape)
-            .clickable(onClick = onClick)
             .minimumInteractiveComponentSize()
-            .padding(horizontal = 18.dp, vertical = 9.dp)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 18.dp, vertical = 12.dp)
             .testTag("heatmap_swipe_up_hide_btn"),
         contentAlignment = Alignment.Center
     ) {

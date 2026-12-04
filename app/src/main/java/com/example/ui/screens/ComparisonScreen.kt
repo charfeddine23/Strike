@@ -71,6 +71,7 @@ import com.example.ui.components.SmartMetricComparisonBar
 import com.example.ui.components.StrikerStatus
 import com.example.ui.components.StrikerStatusBadge
 import com.example.ui.components.DynamicAnimatedProfileCard
+import com.example.ui.components.liquidGlassSurface
 import com.example.ui.theme.DayCyan
 import com.example.ui.theme.DayEmerald
 import com.example.ui.theme.DayGlassSheet
@@ -133,12 +134,25 @@ fun ComparisonScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
+                    val useCustomGlassBack = LocalLiquidGlassConfig.current.customGlassEnabled
                     Row(
                         modifier = Modifier
                             .minimumInteractiveComponentSize()
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(if (isDarkTheme) Color(0x281E293B) else Color(0xE8FFFFFF))
-                            .border(1.dp, accentViolet.copy(alpha = 0.50f), RoundedCornerShape(14.dp))
+                            .then(
+                                if (useCustomGlassBack) {
+                                    Modifier.liquidGlassSurface(
+                                        accentColor = accentViolet,
+                                        isDarkTheme = isDarkTheme,
+                                        isButton = true,
+                                        cornerRadiusOverrideDp = 14.dp
+                                    )
+                                } else {
+                                    Modifier
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .background(if (isDarkTheme) Color(0x281E293B) else Color(0xE8FFFFFF))
+                                        .border(1.dp, accentViolet.copy(alpha = 0.50f), RoundedCornerShape(14.dp))
+                                }
+                            )
                             .clickable {
                                 HapticHelper.triggerActionHaptic(context, isHapticFeedbackEnabled)
                                 onNavigateBack()
@@ -550,7 +564,7 @@ private fun LuxuryComparisonPersonPickerDialog(
                     .testTag("comparison_person_picker_dialog"),
                 shape = RoundedCornerShape(26.dp),
                 color = Color.Transparent,
-                shadowElevation = 24.dp
+                shadowElevation = if (useCustomGlass) 0.dp else 24.dp
             ) {
                 Column(
                     modifier = Modifier
@@ -578,9 +592,21 @@ private fun LuxuryComparisonPersonPickerDialog(
                             Box(
                                 modifier = Modifier
                                     .size(34.dp)
-                                    .clip(CircleShape)
-                                    .background(accentColor.copy(alpha = if (isDarkTheme) 0.18f else 0.12f))
-                                    .border(1.2.dp, accentColor.copy(alpha = 0.8f), CircleShape),
+                                    .then(
+                                        if (useCustomGlass) {
+                                            Modifier.liquidGlassSurface(
+                                                shape = CircleShape,
+                                                accentColor = accentColor,
+                                                isDarkTheme = isDarkTheme,
+                                                isInnerPanel = true
+                                            )
+                                        } else {
+                                            Modifier
+                                                .clip(CircleShape)
+                                                .background(accentColor.copy(alpha = if (isDarkTheme) 0.18f else 0.12f))
+                                                .border(1.2.dp, accentColor.copy(alpha = 0.8f), CircleShape)
+                                        }
+                                    ),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
@@ -738,9 +764,22 @@ private fun LuxuryComparisonPersonPickerDialog(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .defaultMinSize(minHeight = 54.dp)
-                                        .clip(RoundedCornerShape(16.dp))
-                                        .background(rowBg)
-                                        .border(if (isSelected) 1.3.dp else 1.dp, rowBorder, RoundedCornerShape(16.dp))
+                                        .then(
+                                            if (useCustomGlass) {
+                                                Modifier.liquidGlassSurface(
+                                                    accentColor = accentColor,
+                                                    isDarkTheme = isDarkTheme,
+                                                    selected = isSelected,
+                                                    isInnerPanel = true,
+                                                    cornerRadiusOverrideDp = 16.dp
+                                                )
+                                            } else {
+                                                Modifier
+                                                    .clip(RoundedCornerShape(16.dp))
+                                                    .background(rowBg)
+                                                    .border(if (isSelected) 1.3.dp else 1.dp, rowBorder, RoundedCornerShape(16.dp))
+                                            }
+                                        )
                                         .clickable { onSelect(item) }
                                         .padding(horizontal = 12.dp, vertical = 10.dp)
                                         .testTag("comparison_picker_item_${item.id}"),

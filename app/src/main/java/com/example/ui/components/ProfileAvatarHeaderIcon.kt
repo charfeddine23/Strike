@@ -55,6 +55,10 @@ import androidx.compose.ui.unit.dp
 import com.example.data.profile.AvatarItem
 import com.example.data.profile.TitleItem
 import com.example.data.profile.TitleRarity
+import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.ui.semantics.Role
+import com.example.ui.theme.LocalAppDarkTheme
+import com.example.ui.theme.LocalLiquidGlassConfig
 import com.example.ui.theme.NeonRose
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -130,6 +134,9 @@ fun ProfileAvatarHeaderIcon(
     val haloColor2 = rarity.secondaryColor
     val glowColor = rarity.glowColor
 
+    val isDarkTheme = LocalAppDarkTheme.current
+    val glassConfig = LocalLiquidGlassConfig.current
+
     val gestureModifier = if (onLongClick5s != null) {
         Modifier.pointerInput(onLongClick5s, onClick) {
             detectTapGestures(
@@ -152,16 +159,21 @@ fun ProfileAvatarHeaderIcon(
             )
         }
     } else {
-        Modifier.clickable(onClick = onClick)
+        Modifier.clickable(role = Role.Button, onClick = onClick)
     }
 
     Box(
         modifier = modifier
-            .size(size)
+            .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+            .clip(CircleShape)
             .then(gestureModifier)
             .testTag("profile_avatar_header_btn"),
         contentAlignment = Alignment.Center
     ) {
+        Box(
+            modifier = Modifier.size(size),
+            contentAlignment = Alignment.Center
+        ) {
         // Multi-ring fluid halo Canvas
         Canvas(modifier = Modifier.size(size)) {
             val center = this.center
@@ -222,9 +234,21 @@ fun ProfileAvatarHeaderIcon(
         Box(
             modifier = Modifier
                 .size(size - 6.dp)
-                .clip(CircleShape)
-                .background(Color(0xFF0F172A))
-                .border(1.dp, if (isHolding) NeonRose else haloColor1.copy(alpha = 0.7f), CircleShape),
+                .then(
+                    if (glassConfig.customGlassEnabled) {
+                        Modifier.liquidGlassSurface(
+                            shape = CircleShape,
+                            accentColor = if (isHolding) NeonRose else haloColor1,
+                            isDarkTheme = isDarkTheme,
+                            isButton = true
+                        )
+                    } else {
+                        Modifier
+                            .clip(CircleShape)
+                            .background(if (isDarkTheme) Color(0xFF0F172A) else Color(0xFFF1F5F9))
+                            .border(1.dp, if (isHolding) NeonRose else haloColor1.copy(alpha = 0.7f), CircleShape)
+                    }
+                ),
             contentAlignment = Alignment.Center
         ) {
             val icon = getAvatarVector(avatar.badgeIconName)
@@ -236,6 +260,7 @@ fun ProfileAvatarHeaderIcon(
                     .size(size * 0.52f)
                     .scale(pulseScale)
             )
+        }
         }
     }
 }

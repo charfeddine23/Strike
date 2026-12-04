@@ -106,6 +106,7 @@ import com.example.ui.components.WavySnakeStationRow
 import com.example.ui.components.biomePrimaryAccent
 import com.example.ui.components.biomeSecondaryAccent
 import com.example.ui.components.edgeFadeInBlur
+import com.example.ui.components.liquidGlassSurface
 import com.example.ui.components.roadmapBiomeStateForStation
 import com.example.ui.theme.DayCyan
 import com.example.ui.theme.DayOrange
@@ -113,6 +114,7 @@ import com.example.ui.theme.DayPurple
 import com.example.ui.theme.DayTextPrimary
 import com.example.ui.theme.DayTextSecondary
 import com.example.ui.theme.LocalAppDarkTheme
+import com.example.ui.theme.LocalLiquidGlassConfig
 import com.example.ui.theme.LocalScaffoldContentPadding
 import com.example.ui.theme.NeonAmber
 import com.example.ui.theme.NeonViolet
@@ -568,16 +570,29 @@ private fun EliteMissionsSoonPage(
             .testTag("elite_missions_page"),
         contentAlignment = Alignment.Center
     ) {
+        val useCustomGlass = LocalLiquidGlassConfig.current.customGlassEnabled
         Column(
             modifier = Modifier
                 .widthIn(max = 480.dp)
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(28.dp))
-                .background(cardBrush)
-                .border(
-                    width = 1.5.dp,
-                    brush = Brush.linearGradient(listOf(goldAccent.copy(alpha = 0.8f), violetAccent.copy(alpha = 0.7f))),
-                    shape = RoundedCornerShape(28.dp)
+                .then(
+                    if (useCustomGlass) {
+                        Modifier.liquidGlassSurface(
+                            accentColor = goldAccent,
+                            secondaryColor = violetAccent,
+                            isDarkTheme = isDarkTheme,
+                            cornerRadiusOverrideDp = 28.dp
+                        )
+                    } else {
+                        Modifier
+                            .clip(RoundedCornerShape(28.dp))
+                            .background(cardBrush)
+                            .border(
+                                width = 1.5.dp,
+                                brush = Brush.linearGradient(listOf(goldAccent.copy(alpha = 0.8f), violetAccent.copy(alpha = 0.7f))),
+                                shape = RoundedCornerShape(28.dp)
+                            )
+                    }
                 )
                 .padding(horizontal = 24.dp, vertical = 36.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -681,13 +696,27 @@ private fun RoadmapPillTabButton(
         label = "pill_content"
     )
 
+    val useCustomGlass = LocalLiquidGlassConfig.current.customGlassEnabled
     Row(
         modifier = modifier
             .minimumInteractiveComponentSize()
             .height(52.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .background(bgColor)
-            .border(if (selected) 1.2.dp else 1.dp, borderColor, RoundedCornerShape(14.dp))
+            .then(
+                if (useCustomGlass) {
+                    Modifier.liquidGlassSurface(
+                        accentColor = accentColor,
+                        isDarkTheme = isDarkTheme,
+                        selected = selected,
+                        isButton = true,
+                        cornerRadiusOverrideDp = 14.dp
+                    )
+                } else {
+                    Modifier
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(bgColor)
+                        .border(if (selected) 1.2.dp else 1.dp, borderColor, RoundedCornerShape(14.dp))
+                }
+            )
             .clickable(onClick = onClick)
             .padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -749,13 +778,28 @@ private fun RoadmapMergedTabButton(
     val biomeLabel = biomeDisplayLabel(biomeState.dominantBiome, currentLang)
     val biomeIcon = biomeIconFor(biomeState.dominantBiome)
 
+    val useCustomGlass = LocalLiquidGlassConfig.current.customGlassEnabled
     Column(
         modifier = modifier
             .minimumInteractiveComponentSize()
             .height(52.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .background(bgColor)
-            .border(if (selected) 1.2.dp else 1.dp, borderColor, RoundedCornerShape(14.dp))
+            .then(
+                if (useCustomGlass) {
+                    Modifier.liquidGlassSurface(
+                        accentColor = biomeAccent,
+                        secondaryColor = accentColor,
+                        isDarkTheme = isDarkTheme,
+                        selected = selected,
+                        isButton = true,
+                        cornerRadiusOverrideDp = 14.dp
+                    )
+                } else {
+                    Modifier
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(bgColor)
+                        .border(if (selected) 1.2.dp else 1.dp, borderColor, RoundedCornerShape(14.dp))
+                }
+            )
             .padding(horizontal = 6.dp, vertical = 3.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp),
         horizontalAlignment = Alignment.CenterHorizontally
@@ -885,12 +929,24 @@ private fun RoadmapBiomeQuickJumpMenu(
         Triple(RoadmapBiome.VOLCANIC, 526, "526 – 700")
     )
 
+    val useCustomGlass = LocalLiquidGlassConfig.current.customGlassEnabled
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
-            .background(panelBg)
-            .border(1.2.dp, panelBorder, RoundedCornerShape(18.dp))
+            .then(
+                if (useCustomGlass) {
+                    Modifier.liquidGlassSurface(
+                        accentColor = NeonAqua,
+                        isDarkTheme = isDarkTheme,
+                        cornerRadiusOverrideDp = 18.dp
+                    )
+                } else {
+                    Modifier
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(panelBg)
+                        .border(1.2.dp, panelBorder, RoundedCornerShape(18.dp))
+                }
+            )
             .padding(10.dp)
             .testTag("roadmap_biome_jump_menu"),
         verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -902,15 +958,28 @@ private fun RoadmapBiomeQuickJumpMenu(
                 modifier = Modifier
                     .fillMaxWidth()
                     .minimumInteractiveComponentSize()
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(
-                        if (isSelected) biomeAccent.copy(alpha = if (isDarkTheme) 0.18f else 0.12f)
-                        else Color.Transparent
-                    )
-                    .border(
-                        width = if (isSelected) 1.dp else 0.dp,
-                        color = if (isSelected) biomeAccent.copy(alpha = 0.6f) else Color.Transparent,
-                        shape = RoundedCornerShape(12.dp)
+                    .then(
+                        if (useCustomGlass) {
+                            Modifier.liquidGlassSurface(
+                                accentColor = biomeAccent,
+                                isDarkTheme = isDarkTheme,
+                                selected = isSelected,
+                                isInnerPanel = true,
+                                cornerRadiusOverrideDp = 12.dp
+                            )
+                        } else {
+                            Modifier
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(
+                                    if (isSelected) biomeAccent.copy(alpha = if (isDarkTheme) 0.18f else 0.12f)
+                                    else Color.Transparent
+                                )
+                                .border(
+                                    width = if (isSelected) 1.dp else 0.dp,
+                                    color = if (isSelected) biomeAccent.copy(alpha = 0.6f) else Color.Transparent,
+                                    shape = RoundedCornerShape(12.dp)
+                                )
+                        }
                     )
                     .clickable { onJumpToStation(startStation) }
                     .padding(horizontal = 12.dp, vertical = 8.dp)

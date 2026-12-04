@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -89,6 +90,7 @@ import com.example.ui.components.LiquidGlassCard
 import com.example.ui.components.RoadmapAmbientBackground
 import com.example.ui.components.TopFrostedLiquidGlassVeil
 import com.example.ui.components.edgeFadeInBlur
+import com.example.ui.components.liquidGlassSurface
 import com.example.ui.theme.DayCyan
 import com.example.ui.theme.DayEmerald
 import com.example.ui.theme.DayGlassSurfaceElevated
@@ -97,6 +99,7 @@ import com.example.ui.theme.DayPurple
 import com.example.ui.theme.DayTextPrimary
 import com.example.ui.theme.DayTextSecondary
 import com.example.ui.theme.LocalAppDarkTheme
+import com.example.ui.theme.LocalLiquidGlassConfig
 import com.example.ui.theme.LocalScaffoldContentPadding
 import com.example.ui.theme.NeonAmber
 import com.example.ui.theme.NeonCyan
@@ -171,6 +174,7 @@ fun TasksScreen(
     val xpLogsAccent = if (isDarkTheme) NeonViolet else DayPurple
     val amberAccent = if (isDarkTheme) NeonAmber else DayOrange
     val descColor = if (isDarkTheme) Color(0xFF94A3B8) else DayTextSecondary
+    val customGlassEnabled = LocalLiquidGlassConfig.current.customGlassEnabled
 
     val scaffoldPadding = LocalScaffoldContentPadding.current
     val density = LocalDensity.current
@@ -404,7 +408,8 @@ fun TasksScreen(
                                                 if (everlastingFilter != 0 && (selectedTaskPeriod == TaskPeriod.YEARLY || selectedTaskPeriod == TaskPeriod.EVERLASTING)) {
                                                     GlassOutlinedButton(
                                                         onClick = { everlastingFilter = 0 },
-                                                        shape = RoundedCornerShape(10.dp)
+                                                        shape = RoundedCornerShape(10.dp),
+                                                        modifier = Modifier.minimumInteractiveComponentSize()
                                                     ) {
                                                         Text(
                                                             text = if (isAr) "عرض جميع المهام" else "Show all tasks",
@@ -468,12 +473,23 @@ fun TasksScreen(
                                     .fillMaxWidth()
                                     .onSizeChanged { periodChipsRowHeightPx = it.height }
                                     .padding(top = 4.dp, bottom = 10.dp)
-                                    .clip(RoundedCornerShape(15.dp))
-                                    .background(if (isDarkTheme) Color(0xB3091122) else Color(0xF0FFFFFF))
-                                    .border(
-                                        0.9.dp,
-                                        if (isDarkTheme) Color(0x2A38BDF8) else Color(0xFFD6E2F0),
-                                        RoundedCornerShape(15.dp)
+                                    .then(
+                                        if (customGlassEnabled) {
+                                            Modifier.liquidGlassSurface(
+                                                accentColor = cyanAccent,
+                                                isDarkTheme = isDarkTheme,
+                                                cornerRadiusOverrideDp = 15.dp
+                                            )
+                                        } else {
+                                            Modifier
+                                                .clip(RoundedCornerShape(15.dp))
+                                                .background(if (isDarkTheme) Color(0xB3091122) else Color(0xF0FFFFFF))
+                                                .border(
+                                                    0.9.dp,
+                                                    if (isDarkTheme) Color(0x2A38BDF8) else Color(0xFFD6E2F0),
+                                                    RoundedCornerShape(15.dp)
+                                                )
+                                        }
                                     )
                                     .padding(4.dp)
                             ) {
@@ -582,12 +598,26 @@ fun TasksScreen(
                                             Spacer(modifier = Modifier.width(8.dp))
                                             Box(
                                                 modifier = Modifier
-                                                    .clip(RoundedCornerShape(9.dp))
-                                                    .background(
-                                                        amberAccent.copy(alpha = if (isDarkTheme) 0.18f else 0.12f)
-                                                            .compositeOver(if (isDarkTheme) Color(0xFF0D1628) else Color(0xFFFFFFFF))
+                                                    .minimumInteractiveComponentSize()
+                                                    .then(
+                                                        if (customGlassEnabled) {
+                                                            Modifier.liquidGlassSurface(
+                                                                accentColor = amberAccent,
+                                                                isDarkTheme = isDarkTheme,
+                                                                isButton = true,
+                                                                isInnerPanel = true,
+                                                                cornerRadiusOverrideDp = 9.dp
+                                                            )
+                                                        } else {
+                                                            Modifier
+                                                                .clip(RoundedCornerShape(9.dp))
+                                                                .background(
+                                                                    amberAccent.copy(alpha = if (isDarkTheme) 0.18f else 0.12f)
+                                                                        .compositeOver(if (isDarkTheme) Color(0xFF0D1628) else Color(0xFFFFFFFF))
+                                                                )
+                                                                .border(1.dp, amberAccent.copy(alpha = 0.7f), RoundedCornerShape(9.dp))
+                                                        }
                                                     )
-                                                    .border(1.dp, amberAccent.copy(alpha = 0.7f), RoundedCornerShape(9.dp))
                                                     .clickable {
                                                         HapticHelper.triggerActionHaptic(context, isHapticEnabled)
                                                         selectedTab = 1
@@ -682,12 +712,23 @@ fun TasksScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(18.dp))
-                    .background(if (isDarkTheme) Color(0xD90A1224) else Color(0xF5FFFFFF))
-                    .border(
-                        1.dp,
-                        if (isDarkTheme) Color(0x2D38BDF8) else Color(0xFFD6E2F0),
-                        RoundedCornerShape(18.dp)
+                    .then(
+                        if (customGlassEnabled) {
+                            Modifier.liquidGlassSurface(
+                                accentColor = cyanAccent,
+                                isDarkTheme = isDarkTheme,
+                                cornerRadiusOverrideDp = 18.dp
+                            )
+                        } else {
+                            Modifier
+                                .clip(RoundedCornerShape(18.dp))
+                                .background(if (isDarkTheme) Color(0xD90A1224) else Color(0xF5FFFFFF))
+                                .border(
+                                    1.dp,
+                                    if (isDarkTheme) Color(0x2D38BDF8) else Color(0xFFD6E2F0),
+                                    RoundedCornerShape(18.dp)
+                                )
+                        }
                     )
                     .padding(4.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -784,15 +825,30 @@ private fun TasksHubPillTabButton(
         label = "tasks_pill_content"
     )
 
+    val customGlassEnabled = LocalLiquidGlassConfig.current.customGlassEnabled
     Row(
         modifier = modifier
             .minimumInteractiveComponentSize()
-            .height(42.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .background(bgColor)
-            .border(if (selected) 1.dp else 0.dp, borderColor, RoundedCornerShape(14.dp))
+            .heightIn(min = 48.dp)
+            .then(
+                if (customGlassEnabled) {
+                    Modifier.liquidGlassSurface(
+                        accentColor = accentColor,
+                        isDarkTheme = isDarkTheme,
+                        isButton = true,
+                        selected = selected,
+                        isInnerPanel = true,
+                        cornerRadiusOverrideDp = 14.dp
+                    )
+                } else {
+                    Modifier
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(bgColor)
+                        .border(if (selected) 1.dp else 0.dp, borderColor, RoundedCornerShape(14.dp))
+                }
+            )
             .clickable(onClick = onClick)
-            .padding(horizontal = 8.dp),
+            .padding(horizontal = 8.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center
     ) {

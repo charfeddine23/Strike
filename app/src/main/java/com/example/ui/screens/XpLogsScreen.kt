@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -32,6 +33,7 @@ import androidx.compose.material.icons.filled.TaskAlt
 import androidx.compose.material.icons.filled.VpnKey
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -60,6 +62,7 @@ import com.example.ui.components.MilestoneGold
 import com.example.ui.components.NeonAqua
 import com.example.ui.components.RoadmapAmbientBackground
 import com.example.ui.components.WarmFireOrange
+import com.example.ui.components.liquidGlassSurface
 import com.example.ui.theme.DayCyan
 import com.example.ui.theme.DayEmerald
 import com.example.ui.theme.DayGlassSurface
@@ -70,6 +73,7 @@ import com.example.ui.theme.DayRose
 import com.example.ui.theme.DayTextPrimary
 import com.example.ui.theme.DayTextSecondary
 import com.example.ui.theme.LocalAppDarkTheme
+import com.example.ui.theme.LocalLiquidGlassConfig
 import com.example.ui.theme.LocalScaffoldContentPadding
 import com.example.ui.theme.NeonCyan
 import com.example.ui.theme.NeonEmerald
@@ -116,6 +120,7 @@ fun XpLogsContent(
     val emeraldTone = if (isDarkTheme) ElectricMint else DayEmerald
     val orangeTone = if (isDarkTheme) WarmFireOrange else DayOrange
     val descColor = if (isDarkTheme) Color(0xFF94A3B8) else DayTextSecondary
+    val glassConfig = LocalLiquidGlassConfig.current
 
     val scaffoldPadding = LocalScaffoldContentPadding.current
 
@@ -195,28 +200,44 @@ fun XpLogsContent(
                         XpSourceCategory.STRIKE -> orangeTone
                         XpSourceCategory.PERSON -> violetTone
                         XpSourceCategory.DEFLAME -> cyanTone
-                        XpSourceCategory.GIRL -> Color(0xFFEC4899)
+                        XpSourceCategory.GIRL -> if (isDarkTheme) Color(0xFFEC4899) else Color(0xFFBE185D)
                         XpSourceCategory.SKIP_KEY -> if (isDarkTheme) MilestoneGold else DayOrange
                         XpSourceCategory.RETROACTIVE -> cyanTone
                         else -> violetTone
                     }
                     Box(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(
-                                if (isSelected) chipAccent.copy(alpha = if (isDarkTheme) 0.22f else 0.14f)
-                                else if (isDarkTheme) Color(0x33162033) else DayGlassSurface
-                            )
-                            .border(
-                                width = if (isSelected) 1.2.dp else 1.dp,
-                                color = if (isSelected) chipAccent else if (isDarkTheme) Color(0x26FFFFFF) else Color(0xFFCBD5E1),
-                                shape = RoundedCornerShape(10.dp)
+                            .minimumInteractiveComponentSize()
+                            .heightIn(min = 48.dp)
+                            .then(
+                                if (glassConfig.customGlassEnabled) {
+                                    Modifier.liquidGlassSurface(
+                                        accentColor = chipAccent,
+                                        isDarkTheme = isDarkTheme,
+                                        isButton = true,
+                                        selected = isSelected,
+                                        cornerRadiusOverrideDp = 10.dp
+                                    )
+                                } else {
+                                    Modifier
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(
+                                            if (isSelected) chipAccent.copy(alpha = if (isDarkTheme) 0.22f else 0.14f)
+                                            else if (isDarkTheme) Color(0x33162033) else DayGlassSurface
+                                        )
+                                        .border(
+                                            width = if (isSelected) 1.2.dp else 1.dp,
+                                            color = if (isSelected) chipAccent else if (isDarkTheme) Color(0x26FFFFFF) else Color(0xFFCBD5E1),
+                                            shape = RoundedCornerShape(10.dp)
+                                        )
+                                }
                             )
                             .clickable {
                                 HapticHelper.triggerActionHaptic(context, isHapticEnabled)
                                 selectedCategory = cat
                             }
-                            .padding(horizontal = 12.dp, vertical = 7.dp)
+                            .padding(horizontal = 12.dp, vertical = 7.dp),
+                        contentAlignment = Alignment.Center
                     ) {
                         Text(
                             text = label,
@@ -304,6 +325,7 @@ private fun XpLogSummaryCard(
     isDarkTheme: Boolean,
     modifier: Modifier = Modifier
 ) {
+    val glassConfig = LocalLiquidGlassConfig.current
     val bgBrush = if (isDarkTheme) {
         Brush.verticalGradient(listOf(accentColor.copy(alpha = 0.20f), Color(0xCC0D1525)))
     } else {
@@ -311,9 +333,20 @@ private fun XpLogSummaryCard(
     }
     Column(
         modifier = modifier
-            .clip(RoundedCornerShape(14.dp))
-            .background(bgBrush)
-            .border(1.dp, accentColor.copy(alpha = if (isDarkTheme) 0.45f else 0.5f), RoundedCornerShape(14.dp))
+            .then(
+                if (glassConfig.customGlassEnabled) {
+                    Modifier.liquidGlassSurface(
+                        accentColor = accentColor,
+                        isDarkTheme = isDarkTheme,
+                        cornerRadiusOverrideDp = 14.dp
+                    )
+                } else {
+                    Modifier
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(bgBrush)
+                        .border(1.dp, accentColor.copy(alpha = if (isDarkTheme) 0.45f else 0.5f), RoundedCornerShape(14.dp))
+                }
+            )
             .padding(horizontal = 12.dp, vertical = 10.dp)
     ) {
         Text(
@@ -399,6 +432,7 @@ private fun XpLogDetailCard(
     val sourceText = entry.getLocalizedConcernedParty(currentLang)
     val reasonText = entry.getLocalizedDetail(currentLang)
 
+    val glassConfig = LocalLiquidGlassConfig.current
     val cardBg = if (isDarkTheme) Color(0xAA131C30) else DayGlassSurface
     val titleColor = if (isDarkTheme) Color(0xFFF8FAFC) else DayTextPrimary
     val descColor = if (isDarkTheme) Color(0xFF94A3B8) else DayTextSecondary
@@ -406,9 +440,20 @@ private fun XpLogDetailCard(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(cardBg)
-            .border(1.dp, accent.copy(alpha = if (isDarkTheme) 0.32f else 0.4f), RoundedCornerShape(14.dp))
+            .then(
+                if (glassConfig.customGlassEnabled) {
+                    Modifier.liquidGlassSurface(
+                        accentColor = accent,
+                        isDarkTheme = isDarkTheme,
+                        cornerRadiusOverrideDp = 14.dp
+                    )
+                } else {
+                    Modifier
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(cardBg)
+                        .border(1.dp, accent.copy(alpha = if (isDarkTheme) 0.32f else 0.4f), RoundedCornerShape(14.dp))
+                }
+            )
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp)

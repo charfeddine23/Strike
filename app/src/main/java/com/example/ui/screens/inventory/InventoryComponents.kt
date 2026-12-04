@@ -52,6 +52,7 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -66,12 +67,14 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.ui.components.liquidGlassSurface
 import com.example.ui.theme.DayEmerald
 import com.example.ui.theme.DayOrange
 import com.example.ui.theme.DayPurple
 import com.example.ui.theme.DayTextPrimary
 import com.example.ui.theme.DayTextSecondary
 import com.example.ui.theme.LocalAppDarkTheme
+import com.example.ui.theme.LocalLiquidGlassConfig
 import com.example.ui.theme.NeonAmber
 import com.example.ui.theme.NeonCyan
 import com.example.ui.theme.NeonEmerald
@@ -95,6 +98,12 @@ fun cardPrimaryTextColor(isDarkTheme: Boolean): Color =
 @Composable
 fun cardSecondaryTextColor(isDarkTheme: Boolean): Color =
     if (isDarkTheme) Color(0xFF94A3B8) else Color(0xFF475569)
+
+fun readableInventoryAccent(color: Color, isDarkTheme: Boolean): Color {
+    if (isDarkTheme) return color
+    val lum = 0.2126f * color.red + 0.7152f * color.green + 0.0722f * color.blue
+    return if (lum > 0.42f) lerp(color, Color(0xFF0F172A), 0.48f) else color
+}
 
 /**
  * Wraps any inventory card with a smooth 1-second (1000ms) long-press hold detector
@@ -187,32 +196,47 @@ fun InventoryCategoryTile(
     )
 
     val cardBg = cardGlassBackground(isDarkTheme)
+    val glassConfig = LocalLiquidGlassConfig.current
+    val displayAccent = readableInventoryAccent(accentColor, isDarkTheme)
 
     Box(
         modifier = modifier
             .scale(scale)
             .heightIn(min = 158.dp)
-            .clip(RoundedCornerShape(22.dp))
-            .drawBehind {
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(
-                            accentColor.copy(alpha = 0.22f),
-                            secondaryColor.copy(alpha = 0.08f),
-                            Color.Transparent
-                        ),
-                        center = Offset(size.width * 0.85f, size.height * 0.18f),
-                        radius = size.width * 0.72f
+            .then(
+                if (glassConfig.customGlassEnabled) {
+                    Modifier.liquidGlassSurface(
+                        accentColor = accentColor,
+                        secondaryColor = secondaryColor,
+                        isDarkTheme = isDarkTheme,
+                        isButton = true,
+                        cornerRadiusOverrideDp = 22.dp
                     )
-                )
-            }
-            .background(cardBg)
-            .border(
-                width = 1.4.dp,
-                brush = Brush.linearGradient(
-                    colors = listOf(accentColor.copy(alpha = 0.78f), secondaryColor.copy(alpha = 0.42f))
-                ),
-                shape = RoundedCornerShape(22.dp)
+                } else {
+                    Modifier
+                        .clip(RoundedCornerShape(22.dp))
+                        .drawBehind {
+                            drawCircle(
+                                brush = Brush.radialGradient(
+                                    colors = listOf(
+                                        accentColor.copy(alpha = 0.22f),
+                                        secondaryColor.copy(alpha = 0.08f),
+                                        Color.Transparent
+                                    ),
+                                    center = Offset(size.width * 0.85f, size.height * 0.18f),
+                                    radius = size.width * 0.72f
+                                )
+                            )
+                        }
+                        .background(cardBg)
+                        .border(
+                            width = 1.4.dp,
+                            brush = Brush.linearGradient(
+                                colors = listOf(accentColor.copy(alpha = 0.78f), secondaryColor.copy(alpha = 0.42f))
+                            ),
+                            shape = RoundedCornerShape(22.dp)
+                        )
+                }
             )
             .clickable(onClick = onClick)
             .pointerInput(onLongPress1s) {
@@ -269,16 +293,16 @@ fun InventoryCategoryTile(
                         .clip(RoundedCornerShape(14.dp))
                         .background(
                             Brush.radialGradient(
-                                listOf(accentColor.copy(alpha = 0.30f), accentColor.copy(alpha = 0.10f))
+                                listOf(displayAccent.copy(alpha = 0.30f), displayAccent.copy(alpha = 0.10f))
                             )
                         )
-                        .border(1.2.dp, accentColor.copy(alpha = 0.75f), RoundedCornerShape(14.dp)),
+                        .border(1.2.dp, displayAccent.copy(alpha = 0.75f), RoundedCornerShape(14.dp)),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = icon,
                         contentDescription = title,
-                        tint = accentColor,
+                        tint = displayAccent,
                         modifier = Modifier.size(24.dp)
                     )
                 }
@@ -286,15 +310,15 @@ fun InventoryCategoryTile(
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(10.dp))
-                        .background(accentColor.copy(alpha = 0.16f))
-                        .border(1.dp, accentColor.copy(alpha = 0.5f), RoundedCornerShape(10.dp))
+                        .background(displayAccent.copy(alpha = 0.16f))
+                        .border(1.dp, displayAccent.copy(alpha = 0.5f), RoundedCornerShape(10.dp))
                         .padding(horizontal = 8.dp, vertical = 4.dp)
                 ) {
                     Text(
                         text = badgeText,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Black,
-                        color = accentColor,
+                        color = displayAccent,
                         maxLines = 1
                     )
                 }
@@ -351,6 +375,8 @@ fun SubPageTopBar(
 ) {
     val context = LocalContext.current
     val view = LocalView.current
+    val glassConfig = LocalLiquidGlassConfig.current
+    val displayAccent = readableInventoryAccent(accentColor, isDarkTheme)
 
     Row(
         modifier = Modifier
@@ -372,15 +398,27 @@ fun SubPageTopBar(
                 modifier = Modifier
                     .minimumInteractiveComponentSize()
                     .size(48.dp)
-                    .clip(CircleShape)
-                    .background(accentColor.copy(alpha = 0.14f))
-                    .border(1.2.dp, accentColor.copy(alpha = 0.55f), CircleShape)
+                    .then(
+                        if (glassConfig.customGlassEnabled) {
+                            Modifier.liquidGlassSurface(
+                                shape = CircleShape,
+                                accentColor = displayAccent,
+                                isDarkTheme = isDarkTheme,
+                                isButton = true
+                            )
+                        } else {
+                            Modifier
+                                .clip(CircleShape)
+                                .background(displayAccent.copy(alpha = 0.14f))
+                                .border(1.2.dp, displayAccent.copy(alpha = 0.55f), CircleShape)
+                        }
+                    )
                     .testTag("inv_subpage_back_btn")
             ) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                     contentDescription = locText(currentLang, "رجوع", "Retour", "Back"),
-                    tint = accentColor,
+                    tint = displayAccent,
                     modifier = Modifier.size(22.dp)
                 )
             }
@@ -391,14 +429,14 @@ fun SubPageTopBar(
                 modifier = Modifier
                     .size(34.dp)
                     .clip(RoundedCornerShape(10.dp))
-                    .background(accentColor.copy(alpha = 0.16f))
-                    .border(1.dp, accentColor.copy(alpha = 0.5f), RoundedCornerShape(10.dp)),
+                    .background(displayAccent.copy(alpha = 0.16f))
+                    .border(1.dp, displayAccent.copy(alpha = 0.5f), RoundedCornerShape(10.dp)),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
-                    tint = accentColor,
+                    tint = displayAccent,
                     modifier = Modifier.size(18.dp)
                 )
             }
@@ -418,7 +456,7 @@ fun SubPageTopBar(
                 Text(
                     text = subtitle,
                     fontSize = 11.sp,
-                    color = accentColor,
+                    color = displayAccent,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -436,9 +474,21 @@ fun SubPageTopBar(
             modifier = Modifier
                 .minimumInteractiveComponentSize()
                 .size(48.dp)
-                .clip(CircleShape)
-                .background(guideAccent.copy(alpha = 0.15f))
-                .border(1.dp, guideAccent.copy(alpha = 0.6f), CircleShape)
+                .then(
+                    if (glassConfig.customGlassEnabled) {
+                        Modifier.liquidGlassSurface(
+                            shape = CircleShape,
+                            accentColor = guideAccent,
+                            isDarkTheme = isDarkTheme,
+                            isButton = true
+                        )
+                    } else {
+                        Modifier
+                            .clip(CircleShape)
+                            .background(guideAccent.copy(alpha = 0.15f))
+                            .border(1.dp, guideAccent.copy(alpha = 0.6f), CircleShape)
+                    }
+                )
                 .testTag("inventory_longpress_hint_btn")
         ) {
             Icon(
@@ -460,12 +510,25 @@ fun EmptyInventoryCategoryCard(
     isDarkTheme: Boolean,
     testTag: String
 ) {
+    val glassConfig = LocalLiquidGlassConfig.current
+    val displayAccent = readableInventoryAccent(accentColor, isDarkTheme)
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(22.dp))
-            .background(cardGlassBackground(isDarkTheme))
-            .border(1.2.dp, accentColor.copy(alpha = 0.35f), RoundedCornerShape(22.dp))
+            .then(
+                if (glassConfig.customGlassEnabled) {
+                    Modifier.liquidGlassSurface(
+                        accentColor = displayAccent,
+                        isDarkTheme = isDarkTheme,
+                        cornerRadiusOverrideDp = 22.dp
+                    )
+                } else {
+                    Modifier
+                        .clip(RoundedCornerShape(22.dp))
+                        .background(cardGlassBackground(isDarkTheme))
+                        .border(1.2.dp, displayAccent.copy(alpha = 0.35f), RoundedCornerShape(22.dp))
+                }
+            )
             .padding(horizontal = 24.dp, vertical = 34.dp)
             .testTag(testTag),
         contentAlignment = Alignment.Center
@@ -517,15 +580,29 @@ fun InventoryTooltipSheetContent(
     val goldOrAmberAccent = if (isDarkTheme) Color(0xFFFFD700) else Color(0xFFB45309)
     val emeraldAccent = if (isDarkTheme) NeonEmerald else DayEmerald
     val amberAccent = if (isDarkTheme) NeonAmber else DayOrange
+    val glassConfig = LocalLiquidGlassConfig.current
+    val sheetAccent = readableInventoryAccent(spec.accentColor, isDarkTheme)
 
+    val sheetShape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .verticalScroll(rememberScrollState())
-            .border(
-                1.5.dp,
-                Brush.horizontalGradient(listOf(spec.accentColor, spec.secondaryColor)),
-                RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+            .then(
+                if (glassConfig.customGlassEnabled) {
+                    Modifier.liquidGlassSurface(
+                        shape = sheetShape,
+                        accentColor = sheetAccent,
+                        secondaryColor = spec.secondaryColor,
+                        isDarkTheme = isDarkTheme
+                    )
+                } else {
+                    Modifier.border(
+                        1.5.dp,
+                        Brush.horizontalGradient(listOf(sheetAccent, spec.secondaryColor)),
+                        sheetShape
+                    )
+                }
             )
             .padding(horizontal = 20.dp, vertical = 20.dp)
             .testTag("inventory_tooltip_sheet")
@@ -541,14 +618,14 @@ fun InventoryTooltipSheetContent(
                     modifier = Modifier
                         .size(48.dp)
                         .clip(CircleShape)
-                        .background(spec.accentColor.copy(alpha = 0.18f))
-                        .border(1.5.dp, spec.accentColor, CircleShape),
+                        .background(sheetAccent.copy(alpha = 0.18f))
+                        .border(1.5.dp, sheetAccent, CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = spec.icon,
                         contentDescription = spec.title,
-                        tint = spec.accentColor,
+                        tint = sheetAccent,
                         modifier = Modifier.size(24.dp)
                     )
                 }
@@ -564,7 +641,7 @@ fun InventoryTooltipSheetContent(
                         text = "${spec.subtitle} • ${spec.rarityLabel}",
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
-                        color = spec.accentColor
+                        color = sheetAccent
                     )
                 }
             }
@@ -589,7 +666,7 @@ fun InventoryTooltipSheetContent(
             label = locText(currentLang, "الشرح وآلية العمل", "Explication et Mécanisme", "Explanation & Mechanics"),
             body = spec.mechanics,
             icon = Icons.Default.Info,
-            color = spec.accentColor,
+            color = sheetAccent,
             isDarkTheme = isDarkTheme
         )
 
@@ -637,12 +714,25 @@ private fun TooltipRuleBlock(
     isDarkTheme: Boolean = LocalAppDarkTheme.current,
     modifier: Modifier = Modifier
 ) {
+    val glassConfig = LocalLiquidGlassConfig.current
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(color.copy(alpha = if (isDarkTheme) 0.1f else 0.08f))
-            .border(1.dp, color.copy(alpha = 0.35f), RoundedCornerShape(14.dp))
+            .then(
+                if (glassConfig.customGlassEnabled) {
+                    Modifier.liquidGlassSurface(
+                        accentColor = color,
+                        isDarkTheme = isDarkTheme,
+                        isInnerPanel = true,
+                        cornerRadiusOverrideDp = 14.dp
+                    )
+                } else {
+                    Modifier
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(color.copy(alpha = if (isDarkTheme) 0.1f else 0.08f))
+                        .border(1.dp, color.copy(alpha = 0.35f), RoundedCornerShape(14.dp))
+                }
+            )
             .padding(12.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {

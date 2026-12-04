@@ -256,7 +256,7 @@ fun HomeScreen(
                                     accentColor = biomePrimary,
                                     secondaryColor = biomeSecondary,
                                     isDarkTheme = isDarkTheme,
-                                    isButton = true
+                                    isButton = false
                                 )
                             } else {
                                 Modifier
@@ -343,11 +343,25 @@ fun HomeScreen(
                                 }
                             }
 
+                            val biomePillCorner = if (useCustomGlass) (glassConfig.cornerRadiusDp * 0.55f).coerceIn(8f, 18f).dp else 14.dp
                             Row(
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(14.dp))
-                                    .background(biomePrimary.copy(alpha = if (isDarkTheme) 0.18f else 0.13f))
-                                    .border(1.dp, biomePrimary.copy(alpha = 0.55f), RoundedCornerShape(14.dp))
+                                    .then(
+                                        if (useCustomGlass) {
+                                            Modifier.liquidGlassSurface(
+                                                shape = RoundedCornerShape(biomePillCorner),
+                                                accentColor = biomePrimary,
+                                                isDarkTheme = isDarkTheme,
+                                                isInnerPanel = true,
+                                                cornerRadiusOverrideDp = biomePillCorner
+                                            )
+                                        } else {
+                                            Modifier
+                                                .clip(RoundedCornerShape(14.dp))
+                                                .background(biomePrimary.copy(alpha = if (isDarkTheme) 0.18f else 0.13f))
+                                                .border(1.dp, biomePrimary.copy(alpha = 0.55f), RoundedCornerShape(14.dp))
+                                        }
+                                    )
                                     .padding(horizontal = 10.dp, vertical = 6.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(5.dp)
@@ -474,7 +488,7 @@ fun HomeScreen(
                                     accentColor = violetAccent,
                                     secondaryColor = cyanAccent,
                                     isDarkTheme = isDarkTheme,
-                                    isButton = true
+                                    isButton = false
                                 )
                             } else {
                                 Modifier
@@ -612,7 +626,7 @@ fun HomeScreen(
                                         accentColor = cyanAccent,
                                         secondaryColor = roseAccent,
                                         isDarkTheme = isDarkTheme,
-                                        isButton = true
+                                        isButton = false
                                     )
                                 } else {
                                     Modifier
@@ -705,11 +719,25 @@ fun HomeScreen(
                                 )
                             }
 
+                            val stripCorner = if (useCustomGlass) (glassConfig.cornerRadiusDp * 0.50f).coerceIn(8f, 16f).dp else 12.dp
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(cyanAccent.copy(alpha = if (isDarkTheme) 0.14f else 0.11f))
+                                    .then(
+                                        if (useCustomGlass) {
+                                            Modifier.liquidGlassSurface(
+                                                shape = RoundedCornerShape(stripCorner),
+                                                accentColor = cyanAccent,
+                                                isDarkTheme = isDarkTheme,
+                                                isInnerPanel = true,
+                                                cornerRadiusOverrideDp = stripCorner
+                                            )
+                                        } else {
+                                            Modifier
+                                                .clip(RoundedCornerShape(12.dp))
+                                                .background(cyanAccent.copy(alpha = if (isDarkTheme) 0.14f else 0.11f))
+                                        }
+                                    )
                                     .padding(horizontal = 10.dp, vertical = 6.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween
@@ -769,7 +797,7 @@ fun HomeScreen(
                                         accentColor = emeraldAccent,
                                         secondaryColor = cyanAccent,
                                         isDarkTheme = isDarkTheme,
-                                        isButton = true
+                                        isButton = false
                                     )
                                 } else {
                                     Modifier
@@ -843,11 +871,25 @@ fun HomeScreen(
                                 )
                             }
 
+                            val recordsStripCorner = if (useCustomGlass) (glassConfig.cornerRadiusDp * 0.50f).coerceIn(8f, 16f).dp else 12.dp
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(emeraldAccent.copy(alpha = if (isDarkTheme) 0.14f else 0.11f))
+                                    .then(
+                                        if (useCustomGlass) {
+                                            Modifier.liquidGlassSurface(
+                                                shape = RoundedCornerShape(recordsStripCorner),
+                                                accentColor = emeraldAccent,
+                                                isDarkTheme = isDarkTheme,
+                                                isInnerPanel = true,
+                                                cornerRadiusOverrideDp = recordsStripCorner
+                                            )
+                                        } else {
+                                            Modifier
+                                                .clip(RoundedCornerShape(12.dp))
+                                                .background(emeraldAccent.copy(alpha = if (isDarkTheme) 0.14f else 0.11f))
+                                        }
+                                    )
                                     .padding(horizontal = 10.dp, vertical = 6.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween
@@ -911,7 +953,7 @@ fun HomeScreen(
                                     accentColor = roseAccent,
                                     secondaryColor = amberAccent,
                                     isDarkTheme = isDarkTheme,
-                                    isButton = true
+                                    isButton = false
                                 )
                             } else {
                                 Modifier

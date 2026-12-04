@@ -61,6 +61,7 @@ import androidx.compose.material3.TabRowDefaults
 import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -102,6 +103,7 @@ import com.example.ui.components.GlassOutlinedButton
 import com.example.ui.components.LiquidGlassCard
 import com.example.ui.components.ProfileAvatarHeaderIcon
 import com.example.ui.components.getAvatarVector
+import com.example.ui.components.liquidGlassSurface
 import com.example.ui.theme.CaveatHandwriting
 import com.example.ui.theme.DayCyan
 import com.example.ui.theme.DayEmerald
@@ -110,6 +112,7 @@ import com.example.ui.theme.DayPurple
 import com.example.ui.theme.DayTextPrimary
 import com.example.ui.theme.DayTextSecondary
 import com.example.ui.theme.LocalAppDarkTheme
+import com.example.ui.theme.LocalLiquidGlassConfig
 import com.example.ui.theme.LocalScaffoldContentPadding
 import com.example.ui.theme.NeonAmber
 import com.example.ui.theme.NeonCyan
@@ -214,14 +217,28 @@ fun ProfileScreen(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
+            val headerGlass = LocalLiquidGlassConfig.current.customGlassEnabled
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(
                     onClick = onNavigateBack,
                     modifier = Modifier
                         .size(48.dp)
-                        .clip(CircleShape)
-                        .background(if (isDarkTheme) Color(0x221E293B) else Color(0xCCFFFFFF))
-                        .border(1.dp, if (isDarkTheme) Color(0x4038BDF8) else Color(0x660284C7), CircleShape)
+                        .then(
+                            if (headerGlass) {
+                                Modifier.liquidGlassSurface(
+                                    shape = CircleShape,
+                                    accentColor = accentCyan,
+                                    isDarkTheme = isDarkTheme,
+                                    isButton = true,
+                                    cornerRadiusOverrideDp = 24.dp
+                                )
+                            } else {
+                                Modifier
+                                    .clip(CircleShape)
+                                    .background(if (isDarkTheme) Color(0x221E293B) else Color(0xCCFFFFFF))
+                                    .border(1.dp, if (isDarkTheme) Color(0x4038BDF8) else Color(0x660284C7), CircleShape)
+                            }
+                        )
                 ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.ArrowBack,
@@ -281,6 +298,8 @@ fun ProfileScreen(
                         Column(modifier = Modifier.weight(1f)) {
                             Box(
                                 modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .minimumInteractiveComponentSize()
                                     .clip(RoundedCornerShape(10.dp))
                                     .clickable {
                                         HapticHelper.triggerActionHaptic(context, isHapticEnabled)
@@ -289,7 +308,8 @@ fun ProfileScreen(
                                         showEditNameDialog = true
                                     }
                                     .padding(horizontal = 4.dp, vertical = 6.dp)
-                                    .testTag("profile_username_tap")
+                                    .testTag("profile_username_tap"),
+                                contentAlignment = Alignment.CenterStart
                             ) {
                                 Text(
                                     text = userName,
@@ -307,17 +327,33 @@ fun ProfileScreen(
                                 fontWeight = FontWeight.Bold
                             )
                             Spacer(modifier = Modifier.height(8.dp))
+                            val profileGlass = LocalLiquidGlassConfig.current.customGlassEnabled
                             Row(
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(accentCyan.copy(alpha = if (isDarkTheme) 0.16f else 0.12f))
-                                    .border(1.dp, accentCyan.copy(alpha = 0.55f), RoundedCornerShape(10.dp))
+                                    .heightIn(min = 48.dp)
+                                    .minimumInteractiveComponentSize()
+                                    .then(
+                                        if (profileGlass) {
+                                            Modifier.liquidGlassSurface(
+                                                accentColor = accentCyan,
+                                                isDarkTheme = isDarkTheme,
+                                                isInnerPanel = true,
+                                                isButton = true,
+                                                cornerRadiusOverrideDp = 10.dp
+                                            )
+                                        } else {
+                                            Modifier
+                                                .clip(RoundedCornerShape(10.dp))
+                                                .background(accentCyan.copy(alpha = if (isDarkTheme) 0.16f else 0.12f))
+                                                .border(1.dp, accentCyan.copy(alpha = 0.55f), RoundedCornerShape(10.dp))
+                                        }
+                                    )
                                     .clickable {
                                         HapticHelper.triggerActionHaptic(context, isHapticEnabled)
                                         view.playSoundEffect(SoundEffectConstants.CLICK)
                                         onOpenInventory()
                                     }
-                                    .padding(horizontal = 10.dp, vertical = 6.dp)
+                                    .padding(horizontal = 12.dp, vertical = 10.dp)
                                     .testTag("profile_open_inventory_btn"),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -349,15 +385,27 @@ fun ProfileScreen(
             item {
                 val rarity = equippedTitle.rarity
                 val rarityAccent = rarity.adaptiveColor(isDarkTheme)
+                val titleCardGlass = LocalLiquidGlassConfig.current.customGlassEnabled
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(18.dp))
-                        .background(if (isDarkTheme) Color(0x181E293B) else Color(0xF5FFFFFF))
-                        .border(
-                            1.5.dp,
-                            rarityAccent.copy(alpha = titleGlowPulse),
-                            RoundedCornerShape(18.dp)
+                        .then(
+                            if (titleCardGlass) {
+                                Modifier.liquidGlassSurface(
+                                    accentColor = rarityAccent,
+                                    isDarkTheme = isDarkTheme,
+                                    cornerRadiusOverrideDp = 18.dp
+                                )
+                            } else {
+                                Modifier
+                                    .clip(RoundedCornerShape(18.dp))
+                                    .background(if (isDarkTheme) Color(0x181E293B) else Color(0xF5FFFFFF))
+                                    .border(
+                                        1.5.dp,
+                                        rarityAccent.copy(alpha = titleGlowPulse),
+                                        RoundedCornerShape(18.dp)
+                                    )
+                            }
                         )
                         .padding(14.dp)
                 ) {
@@ -534,9 +582,10 @@ fun ProfileScreen(
 
             // 4. TAB SELECTOR (Avatars / Titles / Arsenal)
             item {
+                val tabGlass = LocalLiquidGlassConfig.current.customGlassEnabled
                 TabRow(
                     selectedTabIndex = selectedTab,
-                    containerColor = if (isDarkTheme) Color(0x181E293B) else Color(0xFFE6EFF8),
+                    containerColor = if (tabGlass) Color.Transparent else if (isDarkTheme) Color(0x181E293B) else Color(0xFFE6EFF8),
                     contentColor = accentCyan,
                     indicator = { tabPositions ->
                         TabRowDefaults.SecondaryIndicator(
@@ -547,7 +596,17 @@ fun ProfileScreen(
                     },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(14.dp))
+                        .then(
+                            if (tabGlass) {
+                                Modifier.liquidGlassSurface(
+                                    accentColor = accentCyan,
+                                    isDarkTheme = isDarkTheme,
+                                    cornerRadiusOverrideDp = 14.dp
+                                )
+                            } else {
+                                Modifier.clip(RoundedCornerShape(14.dp))
+                            }
+                        )
                 ) {
                     Tab(
                         selected = selectedTab == 0,
@@ -615,12 +674,24 @@ fun ProfileScreen(
             // TAB 1: 50 TITLES MASTER INVENTORY + MILESTONE (Exclusive 10s Hold-to-Reset Re-Grind)
             if (selectedTab == 1) {
                 item {
+                    val hintGlass = LocalLiquidGlassConfig.current.customGlassEnabled
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(accentAmber.copy(alpha = if (isDarkTheme) 0.11f else 0.09f))
-                            .border(1.dp, accentAmber.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
+                            .then(
+                                if (hintGlass) {
+                                    Modifier.liquidGlassSurface(
+                                        accentColor = accentAmber,
+                                        isDarkTheme = isDarkTheme,
+                                        cornerRadiusOverrideDp = 12.dp
+                                    )
+                                } else {
+                                    Modifier
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(accentAmber.copy(alpha = if (isDarkTheme) 0.11f else 0.09f))
+                                        .border(1.dp, accentAmber.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
+                                }
+                            )
                             .padding(horizontal = 12.dp, vertical = 9.dp)
                             .testTag("profile_titles_hold_reset_hint"),
                         verticalAlignment = Alignment.CenterVertically
@@ -844,40 +915,56 @@ fun ProfileScreen(
             onDismissRequest = { showEditNameDialog = false },
             properties = DialogProperties(usePlatformDefaultWidth = false)
         ) {
+            val dialogGlass = LocalLiquidGlassConfig.current.customGlassEnabled
             Box(
                 modifier = Modifier
                     .fillMaxWidth(0.90f)
                     .widthIn(max = 400.dp)
-                    .clip(RoundedCornerShape(26.dp))
-                    .background(
-                        Brush.verticalGradient(
-                            colors = if (isDarkTheme) {
-                                listOf(Color(0xFF0E1526), Color(0xFF090D18))
-                            } else {
-                                listOf(Color(0xFFFFFFFF), Color(0xFFF1F5F9))
-                            }
-                        )
-                    )
-                    .border(
-                        width = 1.6.dp,
-                        brush = Brush.linearGradient(
-                            colors = listOf(accentCyan, accentViolet, accentAmber)
-                        ),
-                        shape = RoundedCornerShape(26.dp)
+                    .then(
+                        if (dialogGlass) {
+                            Modifier.liquidGlassSurface(
+                                shape = RoundedCornerShape(26.dp),
+                                accentColor = accentCyan,
+                                secondaryColor = accentViolet,
+                                isDarkTheme = isDarkTheme,
+                                cornerRadiusOverrideDp = 26.dp
+                            )
+                        } else {
+                            Modifier
+                                .clip(RoundedCornerShape(26.dp))
+                                .background(
+                                    Brush.verticalGradient(
+                                        colors = if (isDarkTheme) {
+                                            listOf(Color(0xFF0E1526), Color(0xFF090D18))
+                                        } else {
+                                            listOf(Color(0xFFFFFFFF), Color(0xFFF1F5F9))
+                                        }
+                                    )
+                                )
+                                .border(
+                                    width = 1.6.dp,
+                                    brush = Brush.linearGradient(
+                                        colors = listOf(accentCyan, accentViolet, accentAmber)
+                                    ),
+                                    shape = RoundedCornerShape(26.dp)
+                                )
+                        }
                     )
                     .testTag("edit_username_luxury_dialog")
             ) {
                 // Ambient radial cyberpunk glow behind header
-                Canvas(modifier = Modifier.matchParentSize()) {
-                    drawCircle(
-                        brush = Brush.radialGradient(
-                            colors = listOf(accentViolet.copy(alpha = if (isDarkTheme) 0.22f else 0.10f), Color.Transparent),
+                if (!dialogGlass) {
+                    Canvas(modifier = Modifier.matchParentSize()) {
+                        drawCircle(
+                            brush = Brush.radialGradient(
+                                colors = listOf(accentViolet.copy(alpha = if (isDarkTheme) 0.22f else 0.10f), Color.Transparent),
+                                center = Offset(size.width * 0.5f, 0f),
+                                radius = size.width * 0.75f
+                            ),
                             center = Offset(size.width * 0.5f, 0f),
                             radius = size.width * 0.75f
-                        ),
-                        center = Offset(size.width * 0.5f, 0f),
-                        radius = size.width * 0.75f
-                    )
+                        )
+                    }
                 }
 
                 Column(
@@ -893,7 +980,7 @@ fun ProfileScreen(
                     ) {
                         IconButton(
                             onClick = { showEditNameDialog = false },
-                            modifier = Modifier.size(32.dp)
+                            modifier = Modifier.size(48.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Close,
@@ -1060,11 +1147,25 @@ private fun MetricTile(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     color: Color
 ) {
+    val useCustomGlass = LocalLiquidGlassConfig.current.customGlassEnabled
+    val isDarkTheme = LocalAppDarkTheme.current
     Box(
         modifier = modifier
-            .clip(RoundedCornerShape(12.dp))
-            .background(color.copy(alpha = 0.10f))
-            .border(1.dp, color.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
+            .then(
+                if (useCustomGlass) {
+                    Modifier.liquidGlassSurface(
+                        accentColor = color,
+                        isDarkTheme = isDarkTheme,
+                        isInnerPanel = true,
+                        cornerRadiusOverrideDp = 12.dp
+                    )
+                } else {
+                    Modifier
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(color.copy(alpha = 0.10f))
+                        .border(1.dp, color.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
+                }
+            )
             .padding(10.dp)
     ) {
         Column {
@@ -1092,18 +1193,31 @@ private fun AvatarItemCard(
     val isAr = currentLang == "ar"
     val rarityColor = avatar.rarity.adaptiveColor(isDarkTheme)
     val equipColor = if (isDarkTheme) NeonCyan else DayCyan
+    val useCustomGlass = LocalLiquidGlassConfig.current.customGlassEnabled
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(
-                if (isEquipped) rarityColor.copy(alpha = if (isDarkTheme) 0.15f else 0.12f)
-                else if (isDarkTheme) Color(0x181E293B) else Color(0xF5FFFFFF)
-            )
-            .border(
-                1.dp,
-                if (isEquipped) rarityColor else if (isDarkTheme) Color(0x2238BDF8) else Color(0x55CBD5E1),
-                RoundedCornerShape(14.dp)
+            .then(
+                if (useCustomGlass) {
+                    Modifier.liquidGlassSurface(
+                        accentColor = rarityColor,
+                        isDarkTheme = isDarkTheme,
+                        selected = isEquipped,
+                        cornerRadiusOverrideDp = 14.dp
+                    )
+                } else {
+                    Modifier
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(
+                            if (isEquipped) rarityColor.copy(alpha = if (isDarkTheme) 0.15f else 0.12f)
+                            else if (isDarkTheme) Color(0x181E293B) else Color(0xF5FFFFFF)
+                        )
+                        .border(
+                            1.dp,
+                            if (isEquipped) rarityColor else if (isDarkTheme) Color(0x2238BDF8) else Color(0x55CBD5E1),
+                            RoundedCornerShape(14.dp)
+                        )
+                }
             )
             .clickable(enabled = isUnlocked && !isEquipped, onClick = onEquip)
             .padding(12.dp)
@@ -1231,28 +1345,41 @@ private fun TitleItemCard(
     val holdProgress = (holdElapsedMs.toFloat() / TITLE_RESET_HOLD_DURATION_MS.toFloat()).coerceIn(0f, 1f)
     val remainingSeconds = ceil((TITLE_RESET_HOLD_DURATION_MS - holdElapsedMs) / 1000.0).toInt().coerceIn(1, 10)
 
+    val useCustomGlass = LocalLiquidGlassConfig.current.customGlassEnabled
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 48.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .background(
-                when {
-                    isHoldProgressVisible -> resetAccentColor.copy(alpha = if (isDarkTheme) 0.16f else 0.10f)
-                    isEquipped -> rarityColor.copy(alpha = if (isDarkTheme) 0.15f else 0.12f)
-                    isDarkTheme -> Color(0x181E293B)
-                    else -> Color(0xF5FFFFFF)
+            .then(
+                if (useCustomGlass) {
+                    Modifier.liquidGlassSurface(
+                        accentColor = if (isHoldProgressVisible) resetAccentColor else rarityColor,
+                        isDarkTheme = isDarkTheme,
+                        selected = isEquipped || isHoldProgressVisible,
+                        cornerRadiusOverrideDp = 12.dp
+                    )
+                } else {
+                    Modifier
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(
+                            when {
+                                isHoldProgressVisible -> resetAccentColor.copy(alpha = if (isDarkTheme) 0.16f else 0.10f)
+                                isEquipped -> rarityColor.copy(alpha = if (isDarkTheme) 0.15f else 0.12f)
+                                isDarkTheme -> Color(0x181E293B)
+                                else -> Color(0xF5FFFFFF)
+                            }
+                        )
+                        .border(
+                            if (isHoldProgressVisible) 1.5.dp else 1.dp,
+                            when {
+                                isHoldProgressVisible -> resetAccentColor
+                                isEquipped -> rarityColor
+                                isDarkTheme -> Color(0x2238BDF8)
+                                else -> Color(0x55CBD5E1)
+                            },
+                            RoundedCornerShape(12.dp)
+                        )
                 }
-            )
-            .border(
-                if (isHoldProgressVisible) 1.5.dp else 1.dp,
-                when {
-                    isHoldProgressVisible -> resetAccentColor
-                    isEquipped -> rarityColor
-                    isDarkTheme -> Color(0x2238BDF8)
-                    else -> Color(0x55CBD5E1)
-                },
-                RoundedCornerShape(12.dp)
             )
             .then(
                 if (isUnlocked) {
@@ -1525,12 +1652,24 @@ private fun PotionCard(
     val isAr = currentLang == "ar"
     val buttonContentLuminance = color.red * 0.299f + color.green * 0.587f + color.blue * 0.114f
     val buttonContentColor = if (buttonContentLuminance > 0.55f) Color(0xFF0F172A) else Color.White
+    val useCustomGlass = LocalLiquidGlassConfig.current.customGlassEnabled
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(if (isDarkTheme) Color(0x181E293B) else Color(0xF5FFFFFF))
-            .border(1.dp, color.copy(alpha = 0.45f), RoundedCornerShape(14.dp))
+            .then(
+                if (useCustomGlass) {
+                    Modifier.liquidGlassSurface(
+                        accentColor = color,
+                        isDarkTheme = isDarkTheme,
+                        cornerRadiusOverrideDp = 14.dp
+                    )
+                } else {
+                    Modifier
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(if (isDarkTheme) Color(0x181E293B) else Color(0xF5FFFFFF))
+                        .border(1.dp, color.copy(alpha = 0.45f), RoundedCornerShape(14.dp))
+                }
+            )
             .padding(12.dp)
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
@@ -1570,7 +1709,8 @@ private fun PotionCard(
                             contentColor = buttonContentColor
                         ),
                         shape = RoundedCornerShape(8.dp),
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                        modifier = Modifier.heightIn(min = 48.dp)
                     ) {
                         Text(
                             if (isAr) "تفعيل" else "Activate",
@@ -1600,11 +1740,25 @@ private fun KeyTile(
     count: Int,
     color: Color
 ) {
+    val useCustomGlass = LocalLiquidGlassConfig.current.customGlassEnabled
+    val isDarkTheme = LocalAppDarkTheme.current
     Box(
         modifier = modifier
-            .clip(RoundedCornerShape(10.dp))
-            .background(color.copy(alpha = 0.12f))
-            .border(1.dp, color.copy(alpha = 0.4f), RoundedCornerShape(10.dp))
+            .then(
+                if (useCustomGlass) {
+                    Modifier.liquidGlassSurface(
+                        accentColor = color,
+                        isDarkTheme = isDarkTheme,
+                        isInnerPanel = true,
+                        cornerRadiusOverrideDp = 10.dp
+                    )
+                } else {
+                    Modifier
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(color.copy(alpha = 0.12f))
+                        .border(1.dp, color.copy(alpha = 0.4f), RoundedCornerShape(10.dp))
+                }
+            )
             .padding(8.dp),
         contentAlignment = Alignment.Center
     ) {

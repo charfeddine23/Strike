@@ -31,9 +31,12 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.ui.semantics.Role
 import com.example.ui.theme.DayEmerald
 import com.example.ui.theme.DayOrange
 import com.example.ui.theme.LocalAppDarkTheme
+import com.example.ui.theme.LocalLiquidGlassConfig
 import com.example.ui.theme.NeonAmber
 import com.example.ui.theme.NeonEmerald
 import com.example.ui.theme.NeonRose
@@ -88,6 +91,7 @@ fun DynamicStreakShieldHeaderButton(
     val dirY = sin(rad).toFloat()
 
     val scaleBreath = 1f + sin(pulse) * 0.035f
+    val glassConfig = LocalLiquidGlassConfig.current
 
     if (isShieldActive) {
         // 1. ACTIVE SHIELD: Luxurious glowing animated emerald shield
@@ -104,27 +108,9 @@ fun DynamicStreakShieldHeaderButton(
 
         Box(
             modifier = modifier
-                .size(38.dp)
-                .scale(scaleBreath)
+                .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                 .clip(CircleShape)
-                .drawBehind {
-                    val radius = size.width * (0.65f + sin(pulse) * 0.08f)
-                    drawCircle(
-                        brush = Brush.radialGradient(
-                            colors = listOf(
-                                NeonEmerald.copy(alpha = 0.35f),
-                                Color(0x15059669),
-                                Color.Transparent
-                            ),
-                            center = center,
-                            radius = radius
-                        ),
-                        radius = radius
-                    )
-                }
-                .background(if (isDarkTheme) Color(0xD9064E3B) else Color(0xFFF0FDF4))
-                .border(1.5.dp, emeraldBorderBrush, CircleShape)
-                .clickable {
+                .clickable(role = Role.Button) {
                     HapticHelper.triggerActionHaptic(context, isHapticEnabled)
                     view.playSoundEffect(SoundEffectConstants.CLICK)
                     onClick()
@@ -132,12 +118,49 @@ fun DynamicStreakShieldHeaderButton(
                 .testTag("dynamic_shield_active_btn"),
             contentAlignment = Alignment.Center
         ) {
-            Icon(
-                imageVector = Icons.Default.Shield,
-                contentDescription = "Streak Shield Active (Protected)",
-                tint = if (isDarkTheme) Color(0xFF6EE7B7) else DayEmerald,
-                modifier = Modifier.size(20.dp)
-            )
+            Box(
+                modifier = Modifier
+                    .size(38.dp)
+                    .scale(scaleBreath)
+                    .drawBehind {
+                        val radius = size.width * (0.65f + sin(pulse) * 0.08f)
+                        drawCircle(
+                            brush = Brush.radialGradient(
+                                colors = listOf(
+                                    NeonEmerald.copy(alpha = 0.35f),
+                                    Color(0x15059669),
+                                    Color.Transparent
+                                ),
+                                center = center,
+                                radius = radius
+                            ),
+                            radius = radius
+                        )
+                    }
+                    .then(
+                        if (glassConfig.customGlassEnabled) {
+                            Modifier.liquidGlassSurface(
+                                shape = CircleShape,
+                                accentColor = if (isDarkTheme) NeonEmerald else DayEmerald,
+                                isDarkTheme = isDarkTheme,
+                                isButton = true
+                            )
+                        } else {
+                            Modifier
+                                .clip(CircleShape)
+                                .background(if (isDarkTheme) Color(0xD9064E3B) else Color(0xFFF0FDF4))
+                                .border(1.5.dp, emeraldBorderBrush, CircleShape)
+                        }
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Shield,
+                    contentDescription = "Streak Shield Active (Protected)",
+                    tint = if (isDarkTheme) Color(0xFF6EE7B7) else DayEmerald,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
         }
     } else {
         // 2. UNPROTECTED STREAK: Glowing luxurious "+" icon indicating unprotected streak!
@@ -155,27 +178,9 @@ fun DynamicStreakShieldHeaderButton(
 
         Box(
             modifier = modifier
-                .size(38.dp)
-                .scale(scaleBreath)
+                .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                 .clip(CircleShape)
-                .drawBehind {
-                    val radius = size.width * (0.68f + warningPulse * 0.12f)
-                    drawCircle(
-                        brush = Brush.radialGradient(
-                            colors = listOf(
-                                NeonAmber.copy(alpha = 0.38f + warningPulse * 0.20f),
-                                NeonRose.copy(alpha = 0.15f),
-                                Color.Transparent
-                            ),
-                            center = center,
-                            radius = radius
-                        ),
-                        radius = radius
-                    )
-                }
-                .background(if (isDarkTheme) Color(0xD91E1B18) else Color(0xFFFFFBEB))
-                .border(1.5.dp, warningBorderBrush, CircleShape)
-                .clickable {
+                .clickable(role = Role.Button) {
                     HapticHelper.triggerActionHaptic(context, isHapticEnabled)
                     view.playSoundEffect(SoundEffectConstants.CLICK)
                     onClick()
@@ -183,12 +188,50 @@ fun DynamicStreakShieldHeaderButton(
                 .testTag("dynamic_shield_unprotected_btn"),
             contentAlignment = Alignment.Center
         ) {
-            Icon(
-                imageVector = Icons.Default.Add,
-                contentDescription = "Streak Unprotected - Tap + to Activate Shield",
-                tint = if (isDarkTheme) Color(0xFFFDE047) else DayOrange,
-                modifier = Modifier.size(22.dp)
-            )
+            Box(
+                modifier = Modifier
+                    .size(38.dp)
+                    .scale(scaleBreath)
+                    .drawBehind {
+                        val radius = size.width * (0.68f + warningPulse * 0.12f)
+                        drawCircle(
+                            brush = Brush.radialGradient(
+                                colors = listOf(
+                                    NeonAmber.copy(alpha = 0.38f + warningPulse * 0.20f),
+                                    NeonRose.copy(alpha = 0.15f),
+                                    Color.Transparent
+                                ),
+                                center = center,
+                                radius = radius
+                            ),
+                            radius = radius
+                        )
+                    }
+                    .then(
+                        if (glassConfig.customGlassEnabled) {
+                            Modifier.liquidGlassSurface(
+                                shape = CircleShape,
+                                accentColor = if (isDarkTheme) NeonAmber else DayOrange,
+                                secondaryColor = NeonRose,
+                                isDarkTheme = isDarkTheme,
+                                isButton = true
+                            )
+                        } else {
+                            Modifier
+                                .clip(CircleShape)
+                                .background(if (isDarkTheme) Color(0xD91E1B18) else Color(0xFFFFFBEB))
+                                .border(1.5.dp, warningBorderBrush, CircleShape)
+                        }
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Add,
+                    contentDescription = "Streak Unprotected - Tap + to Activate Shield",
+                    tint = if (isDarkTheme) Color(0xFFFDE047) else DayOrange,
+                    modifier = Modifier.size(22.dp)
+                )
+            }
         }
     }
 }

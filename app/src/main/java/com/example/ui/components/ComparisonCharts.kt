@@ -57,6 +57,8 @@ import com.example.ui.theme.DayCyan
 import com.example.ui.theme.DayEmerald
 import com.example.ui.theme.DayOrange
 import com.example.ui.theme.DayPurple
+import com.example.ui.theme.LocalAppDarkTheme
+import com.example.ui.theme.LocalLiquidGlassConfig
 import com.example.ui.theme.NeonAmber
 import com.example.ui.theme.NeonCyan
 import com.example.ui.theme.NeonEmerald
@@ -89,24 +91,38 @@ fun AnimatedVsSwapButton(
 
     val accentCyan = if (isDarkTheme) NeonCyan else DayCyan
     val accentViolet = if (isDarkTheme) NeonViolet else DayPurple
+    val useCustomGlass = LocalLiquidGlassConfig.current.customGlassEnabled
 
     Box(
         modifier = modifier
             .minimumInteractiveComponentSize()
             .size(50.dp)
-            .clip(CircleShape)
-            .background(
-                Brush.linearGradient(
-                    listOf(
-                        accentCyan.copy(alpha = if (isDarkTheme) 0.24f else 0.16f),
-                        accentViolet.copy(alpha = if (isDarkTheme) 0.24f else 0.16f)
+            .then(
+                if (useCustomGlass) {
+                    Modifier.liquidGlassSurface(
+                        shape = CircleShape,
+                        accentColor = accentCyan,
+                        secondaryColor = accentViolet,
+                        isDarkTheme = isDarkTheme,
+                        isButton = true
                     )
-                )
-            )
-            .border(
-                1.4.dp,
-                Brush.linearGradient(listOf(accentCyan, accentViolet)),
-                CircleShape
+                } else {
+                    Modifier
+                        .clip(CircleShape)
+                        .background(
+                            Brush.linearGradient(
+                                listOf(
+                                    accentCyan.copy(alpha = if (isDarkTheme) 0.24f else 0.16f),
+                                    accentViolet.copy(alpha = if (isDarkTheme) 0.24f else 0.16f)
+                                )
+                            )
+                        )
+                        .border(
+                            1.4.dp,
+                            Brush.linearGradient(listOf(accentCyan, accentViolet)),
+                            CircleShape
+                        )
+                }
             )
             .clickable(onClickLabel = contentDescription) {
                 rotationClicks += 1
@@ -405,11 +421,25 @@ private fun RadarLegendPill(
     color: Color,
     modifier: Modifier = Modifier
 ) {
+    val useCustomGlass = LocalLiquidGlassConfig.current.customGlassEnabled
+    val isDarkTheme = LocalAppDarkTheme.current
     Row(
         modifier = modifier
-            .clip(RoundedCornerShape(10.dp))
-            .background(color.copy(alpha = 0.12f))
-            .border(0.9.dp, color.copy(alpha = 0.45f), RoundedCornerShape(10.dp))
+            .then(
+                if (useCustomGlass) {
+                    Modifier.liquidGlassSurface(
+                        accentColor = color,
+                        isDarkTheme = isDarkTheme,
+                        isInnerPanel = true,
+                        cornerRadiusOverrideDp = 10.dp
+                    )
+                } else {
+                    Modifier
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(color.copy(alpha = 0.12f))
+                        .border(0.9.dp, color.copy(alpha = 0.45f), RoundedCornerShape(10.dp))
+                }
+            )
             .padding(horizontal = 9.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -561,12 +591,25 @@ private fun TagGroupSection(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
+            val useCustomGlass = LocalLiquidGlassConfig.current.customGlassEnabled
             tags.forEach { tag ->
                 Box(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(accent.copy(alpha = if (isDarkTheme) 0.16f else 0.10f))
-                        .border(0.8.dp, accent.copy(alpha = 0.48f), RoundedCornerShape(8.dp))
+                        .then(
+                            if (useCustomGlass) {
+                                Modifier.liquidGlassSurface(
+                                    accentColor = accent,
+                                    isDarkTheme = isDarkTheme,
+                                    isInnerPanel = true,
+                                    cornerRadiusOverrideDp = 8.dp
+                                )
+                            } else {
+                                Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(accent.copy(alpha = if (isDarkTheme) 0.16f else 0.10f))
+                                    .border(0.8.dp, accent.copy(alpha = 0.48f), RoundedCornerShape(8.dp))
+                            }
+                        )
                         .padding(horizontal = 8.dp, vertical = 4.dp)
                 ) {
                     Text(

@@ -138,6 +138,7 @@ fun LuxuryGlassConfirmDialog(
             .padding(20.dp),
         contentAlignment = Alignment.Center
     ) {
+        val useCustomGlass = com.example.ui.theme.LocalLiquidGlassConfig.current.customGlassEnabled
         Box(
             modifier = Modifier
                 .fillMaxWidth(0.94f)
@@ -147,14 +148,8 @@ fun LuxuryGlassConfirmDialog(
                     indication = null,
                     onClick = {}
                 )
-                .shadow(
-                    elevation = 24.dp,
-                    shape = RoundedCornerShape(24.dp),
-                    ambientColor = resolvedAccent.copy(alpha = 0.28f),
-                    spotColor = resolvedAccent.copy(alpha = 0.24f)
-                )
                 .then(
-                    if (com.example.ui.theme.LocalLiquidGlassConfig.current.customGlassEnabled) {
+                    if (useCustomGlass) {
                         Modifier.liquidGlassSurface(
                             accentColor = resolvedAccent,
                             secondaryColor = secondaryAccent,
@@ -162,6 +157,12 @@ fun LuxuryGlassConfirmDialog(
                         )
                     } else {
                         Modifier
+                            .shadow(
+                                elevation = 24.dp,
+                                shape = RoundedCornerShape(24.dp),
+                                ambientColor = resolvedAccent.copy(alpha = 0.28f),
+                                spotColor = resolvedAccent.copy(alpha = 0.24f)
+                            )
                             .clip(RoundedCornerShape(24.dp))
                             .background(panelBg)
                             .drawBehind {
@@ -198,9 +199,22 @@ fun LuxuryGlassConfirmDialog(
                     Box(
                         modifier = Modifier
                             .size(44.dp)
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(resolvedAccent.copy(alpha = if (isDarkTheme) 0.20f else 0.14f))
-                            .border(1.1.dp, resolvedAccent.copy(alpha = 0.7f), RoundedCornerShape(14.dp)),
+                            .then(
+                                if (useCustomGlass) {
+                                    Modifier.liquidGlassSurface(
+                                        shape = RoundedCornerShape(14.dp),
+                                        accentColor = resolvedAccent,
+                                        isDarkTheme = isDarkTheme,
+                                        isInnerPanel = true,
+                                        cornerRadiusOverrideDp = 14.dp
+                                    )
+                                } else {
+                                    Modifier
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .background(resolvedAccent.copy(alpha = if (isDarkTheme) 0.20f else 0.14f))
+                                        .border(1.1.dp, resolvedAccent.copy(alpha = 0.7f), RoundedCornerShape(14.dp))
+                                }
+                            ),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
@@ -220,18 +234,35 @@ fun LuxuryGlassConfirmDialog(
                     )
                     IconButton(
                         onClick = onDismiss,
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .size(40.dp)
-                            .clip(CircleShape)
-                            .background(if (isDarkTheme) Color(0x1EFFFFFF) else Color(0xFFE2E8F0))
+                        modifier = Modifier.size(48.dp)
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.Close,
-                            contentDescription = stringResource(R.string.cancel),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(18.dp)
-                        )
+                        Box(
+                            modifier = Modifier
+                                .size(38.dp)
+                                .then(
+                                    if (useCustomGlass) {
+                                        Modifier.liquidGlassSurface(
+                                            shape = CircleShape,
+                                            accentColor = resolvedAccent,
+                                            isDarkTheme = isDarkTheme,
+                                            isButton = true,
+                                            isInnerPanel = true
+                                        )
+                                    } else {
+                                        Modifier
+                                            .clip(CircleShape)
+                                            .background(if (isDarkTheme) Color(0x1EFFFFFF) else Color(0xFFE2E8F0))
+                                    }
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Close,
+                                contentDescription = stringResource(R.string.cancel),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
                     }
                 }
 
@@ -380,6 +411,7 @@ fun QuickDimensionsEditSheet(
             .padding(18.dp),
         contentAlignment = Alignment.Center
     ) {
+        val useCustomGlass = com.example.ui.theme.LocalLiquidGlassConfig.current.customGlassEnabled
         Box(
             modifier = Modifier
                 .fillMaxWidth(0.95f)
@@ -389,9 +421,8 @@ fun QuickDimensionsEditSheet(
                     indication = null,
                     onClick = {}
                 )
-                .shadow(24.dp, RoundedCornerShape(24.dp))
                 .then(
-                    if (com.example.ui.theme.LocalLiquidGlassConfig.current.customGlassEnabled) {
+                    if (useCustomGlass) {
                         Modifier.liquidGlassSurface(
                             accentColor = accentEmerald,
                             secondaryColor = accentCyan,
@@ -399,6 +430,7 @@ fun QuickDimensionsEditSheet(
                         )
                     } else {
                         Modifier
+                            .shadow(24.dp, RoundedCornerShape(24.dp))
                             .clip(RoundedCornerShape(24.dp))
                             .background(panelBg)
                             .border(
@@ -423,9 +455,22 @@ fun QuickDimensionsEditSheet(
                     Box(
                         modifier = Modifier
                             .size(42.dp)
-                            .clip(RoundedCornerShape(13.dp))
-                            .background(accentEmerald.copy(alpha = 0.16f))
-                            .border(1.dp, accentEmerald.copy(alpha = 0.65f), RoundedCornerShape(13.dp)),
+                            .then(
+                                if (useCustomGlass) {
+                                    Modifier.liquidGlassSurface(
+                                        shape = RoundedCornerShape(13.dp),
+                                        accentColor = accentEmerald,
+                                        isDarkTheme = isDarkTheme,
+                                        isInnerPanel = true,
+                                        cornerRadiusOverrideDp = 13.dp
+                                    )
+                                } else {
+                                    Modifier
+                                        .clip(RoundedCornerShape(13.dp))
+                                        .background(accentEmerald.copy(alpha = 0.16f))
+                                        .border(1.dp, accentEmerald.copy(alpha = 0.65f), RoundedCornerShape(13.dp))
+                                }
+                            ),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
@@ -458,18 +503,35 @@ fun QuickDimensionsEditSheet(
                     }
                     IconButton(
                         onClick = onDismiss,
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .size(40.dp)
-                            .clip(CircleShape)
-                            .background(if (isDarkTheme) Color(0x1EFFFFFF) else Color(0xFFE2E8F0))
+                        modifier = Modifier.size(48.dp)
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.Close,
-                            contentDescription = stringResource(R.string.cancel),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(18.dp)
-                        )
+                        Box(
+                            modifier = Modifier
+                                .size(38.dp)
+                                .then(
+                                    if (useCustomGlass) {
+                                        Modifier.liquidGlassSurface(
+                                            shape = CircleShape,
+                                            accentColor = accentCyan,
+                                            isDarkTheme = isDarkTheme,
+                                            isButton = true,
+                                            isInnerPanel = true
+                                        )
+                                    } else {
+                                        Modifier
+                                            .clip(CircleShape)
+                                            .background(if (isDarkTheme) Color(0x1EFFFFFF) else Color(0xFFE2E8F0))
+                                    }
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Close,
+                                contentDescription = stringResource(R.string.cancel),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
                     }
                 }
 
@@ -517,9 +579,22 @@ fun QuickDimensionsEditSheet(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(accentEmerald.copy(alpha = if (isDarkTheme) 0.14f else 0.09f))
-                        .border(1.dp, accentEmerald.copy(alpha = 0.45f), RoundedCornerShape(14.dp))
+                        .then(
+                            if (useCustomGlass) {
+                                Modifier.liquidGlassSurface(
+                                    shape = RoundedCornerShape(14.dp),
+                                    accentColor = accentEmerald,
+                                    isDarkTheme = isDarkTheme,
+                                    isInnerPanel = true,
+                                    cornerRadiusOverrideDp = 14.dp
+                                )
+                            } else {
+                                Modifier
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(accentEmerald.copy(alpha = if (isDarkTheme) 0.14f else 0.09f))
+                                    .border(1.dp, accentEmerald.copy(alpha = 0.45f), RoundedCornerShape(14.dp))
+                            }
+                        )
                         .padding(horizontal = 12.dp, vertical = 10.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
@@ -707,6 +782,7 @@ fun QuickPhoneEditSheet(
             .padding(18.dp),
         contentAlignment = Alignment.Center
     ) {
+        val useCustomGlass = com.example.ui.theme.LocalLiquidGlassConfig.current.customGlassEnabled
         Box(
             modifier = Modifier
                 .fillMaxWidth(0.94f)
@@ -716,9 +792,8 @@ fun QuickPhoneEditSheet(
                     indication = null,
                     onClick = {}
                 )
-                .shadow(24.dp, RoundedCornerShape(24.dp))
                 .then(
-                    if (com.example.ui.theme.LocalLiquidGlassConfig.current.customGlassEnabled) {
+                    if (useCustomGlass) {
                         Modifier.liquidGlassSurface(
                             accentColor = accentCyan,
                             secondaryColor = accentEmerald,
@@ -726,6 +801,7 @@ fun QuickPhoneEditSheet(
                         )
                     } else {
                         Modifier
+                            .shadow(24.dp, RoundedCornerShape(24.dp))
                             .clip(RoundedCornerShape(24.dp))
                             .background(panelBg)
                             .border(
@@ -750,9 +826,22 @@ fun QuickPhoneEditSheet(
                     Box(
                         modifier = Modifier
                             .size(42.dp)
-                            .clip(RoundedCornerShape(13.dp))
-                            .background(accentCyan.copy(alpha = 0.16f))
-                            .border(1.dp, accentCyan.copy(alpha = 0.65f), RoundedCornerShape(13.dp)),
+                            .then(
+                                if (useCustomGlass) {
+                                    Modifier.liquidGlassSurface(
+                                        shape = RoundedCornerShape(13.dp),
+                                        accentColor = accentCyan,
+                                        isDarkTheme = isDarkTheme,
+                                        isInnerPanel = true,
+                                        cornerRadiusOverrideDp = 13.dp
+                                    )
+                                } else {
+                                    Modifier
+                                        .clip(RoundedCornerShape(13.dp))
+                                        .background(accentCyan.copy(alpha = 0.16f))
+                                        .border(1.dp, accentCyan.copy(alpha = 0.65f), RoundedCornerShape(13.dp))
+                                }
+                            ),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
@@ -785,18 +874,35 @@ fun QuickPhoneEditSheet(
                     }
                     IconButton(
                         onClick = onDismiss,
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .size(40.dp)
-                            .clip(CircleShape)
-                            .background(if (isDarkTheme) Color(0x1EFFFFFF) else Color(0xFFE2E8F0))
+                        modifier = Modifier.size(48.dp)
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.Close,
-                            contentDescription = stringResource(R.string.cancel),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(18.dp)
-                        )
+                        Box(
+                            modifier = Modifier
+                                .size(38.dp)
+                                .then(
+                                    if (useCustomGlass) {
+                                        Modifier.liquidGlassSurface(
+                                            shape = CircleShape,
+                                            accentColor = accentCyan,
+                                            isDarkTheme = isDarkTheme,
+                                            isButton = true,
+                                            isInnerPanel = true
+                                        )
+                                    } else {
+                                        Modifier
+                                            .clip(CircleShape)
+                                            .background(if (isDarkTheme) Color(0x1EFFFFFF) else Color(0xFFE2E8F0))
+                                    }
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Close,
+                                contentDescription = stringResource(R.string.cancel),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
                     }
                 }
 

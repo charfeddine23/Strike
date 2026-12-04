@@ -41,6 +41,7 @@ import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -51,6 +52,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -83,6 +85,7 @@ import com.example.ui.theme.DayEmerald
 import com.example.ui.theme.DayOrange
 import com.example.ui.theme.DayRose
 import com.example.ui.theme.LocalAppDarkTheme
+import com.example.ui.theme.LocalLiquidGlassConfig
 import com.example.ui.theme.NeonAmber
 import com.example.ui.theme.NeonCyan
 import com.example.ui.theme.NeonEmerald
@@ -208,26 +211,33 @@ fun StreakStartDateDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
+        val useCustomGlass = LocalLiquidGlassConfig.current.customGlassEnabled
         CompositionLocalProvider(LocalLayoutDirection provides effectiveLayoutDirection) {
             GlassSurface(
                 modifier = Modifier
                     .fillMaxWidth(0.94f)
                     .heightIn(max = 760.dp)
-                    .clip(RoundedCornerShape(24.dp))
-                    .border(
-                        width = 1.dp,
-                        brush = Brush.verticalGradient(
-                            listOf(
-                                accentCyan.copy(alpha = 0.75f),
-                                accentAmber.copy(alpha = 0.45f),
-                                accentCyan.copy(alpha = 0.25f)
+                    .then(
+                        if (useCustomGlass) Modifier
+                        else Modifier
+                            .clip(RoundedCornerShape(24.dp))
+                            .border(
+                                width = 1.dp,
+                                brush = Brush.verticalGradient(
+                                    listOf(
+                                        accentCyan.copy(alpha = 0.75f),
+                                        accentAmber.copy(alpha = 0.45f),
+                                        accentCyan.copy(alpha = 0.25f)
+                                    )
+                                ),
+                                shape = RoundedCornerShape(24.dp)
                             )
-                        ),
-                        shape = RoundedCornerShape(24.dp)
                     )
                     .testTag("streak_start_date_dialog"),
+                shape = RoundedCornerShape(24.dp),
                 color = dialogBg,
-                tonalElevation = 8.dp
+                tonalElevation = if (useCustomGlass) 0.dp else 8.dp,
+                shadowElevation = if (useCustomGlass) 0.dp else 10.dp
             ) {
                 Column(
                     modifier = Modifier
@@ -296,8 +306,21 @@ fun StreakStartDateDialog(
                             Box(
                                 modifier = Modifier
                                     .size(32.dp)
-                                    .clip(CircleShape)
-                                    .background(if (isDarkTheme) Color(0x22FFFFFF) else Color(0xFFE2E8F0)),
+                                    .then(
+                                        if (useCustomGlass) {
+                                            Modifier.liquidGlassSurface(
+                                                shape = CircleShape,
+                                                accentColor = accentCyan,
+                                                isDarkTheme = isDarkTheme,
+                                                isButton = true,
+                                                isInnerPanel = true
+                                            )
+                                        } else {
+                                            Modifier
+                                                .clip(CircleShape)
+                                                .background(if (isDarkTheme) Color(0x22FFFFFF) else Color(0xFFE2E8F0))
+                                        }
+                                    ),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
@@ -336,9 +359,21 @@ fun StreakStartDateDialog(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(sectionBgColor)
-                            .border(1.dp, accentCyan.copy(alpha = 0.45f), RoundedCornerShape(16.dp))
+                            .then(
+                                if (useCustomGlass) {
+                                    Modifier.liquidGlassSurface(
+                                        accentColor = accentCyan,
+                                        isDarkTheme = isDarkTheme,
+                                        isInnerPanel = true,
+                                        cornerRadiusOverrideDp = 16.dp
+                                    )
+                                } else {
+                                    Modifier
+                                        .clip(RoundedCornerShape(16.dp))
+                                        .background(sectionBgColor)
+                                        .border(1.dp, accentCyan.copy(alpha = 0.45f), RoundedCornerShape(16.dp))
+                                }
+                            )
                             .padding(12.dp)
                     ) {
                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -697,9 +732,21 @@ fun StreakStartDateDialog(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(previewCardBg)
-                            .border(1.dp, accentCyan.copy(alpha = 0.35f), RoundedCornerShape(16.dp))
+                            .then(
+                                if (useCustomGlass) {
+                                    Modifier.liquidGlassSurface(
+                                        accentColor = accentCyan,
+                                        isDarkTheme = isDarkTheme,
+                                        isInnerPanel = true,
+                                        cornerRadiusOverrideDp = 16.dp
+                                    )
+                                } else {
+                                    Modifier
+                                        .clip(RoundedCornerShape(16.dp))
+                                        .background(previewCardBg)
+                                        .border(1.dp, accentCyan.copy(alpha = 0.35f), RoundedCornerShape(16.dp))
+                                }
+                            )
                             .padding(14.dp)
                             .testTag("preview_calculation_card")
                     ) {
@@ -924,10 +971,11 @@ fun StreakStartDateDialog(
                                 disabledContainerColor = if (isDarkTheme) Color(0x331E293B) else Color(0xFFE2E8F0)
                             )
                         ) {
+                            val applyTint = if (useCustomGlass) LocalContentColor.current else Color(0xFF021B26)
                             Icon(
                                 imageVector = Icons.Default.CheckCircle,
                                 contentDescription = null,
-                                tint = Color(0xFF021B26),
+                                tint = applyTint,
                                 modifier = Modifier.size(16.dp)
                             )
                             Spacer(modifier = Modifier.width(6.dp))
@@ -937,7 +985,7 @@ fun StreakStartDateDialog(
                                     isFr -> "Appliquer et recalculer"
                                     else -> "Apply & Recalculate"
                                 },
-                                color = Color(0xFF021B26),
+                                color = applyTint,
                                 fontWeight = FontWeight.ExtraBold,
                                 fontSize = 13.sp,
                                 fontFamily = PlusJakartaSans
@@ -1105,11 +1153,27 @@ private fun CalendarDateButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val useCustomGlass = LocalLiquidGlassConfig.current.customGlassEnabled
     Row(
         modifier = modifier
-            .clip(RoundedCornerShape(12.dp))
-            .background(if (isDarkTheme) Color(0x330F172A) else Color(0xFFF1F5F9))
-            .border(1.dp, accentColor.copy(alpha = 0.5f), RoundedCornerShape(12.dp))
+            .heightIn(min = 48.dp)
+            .minimumInteractiveComponentSize()
+            .then(
+                if (useCustomGlass) {
+                    Modifier.liquidGlassSurface(
+                        accentColor = accentColor,
+                        isDarkTheme = isDarkTheme,
+                        isButton = true,
+                        isInnerPanel = true,
+                        cornerRadiusOverrideDp = 12.dp
+                    )
+                } else {
+                    Modifier
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(if (isDarkTheme) Color(0x330F172A) else Color(0xFFF1F5F9))
+                        .border(1.dp, accentColor.copy(alpha = 0.5f), RoundedCornerShape(12.dp))
+                }
+            )
             .clickable(onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 9.dp)
             .testTag(testTag),
@@ -1176,16 +1240,30 @@ private fun PerElementDateCard(
     val defaultBorder = if (isDarkTheme) Color(0x29FFFFFF) else Color(0xFFE2E8F0)
     val titleColor = if (isDarkTheme) Color.White else Color(0xFF0F172A)
     val mutedColor = if (isDarkTheme) Color(0xFF94A3B8) else Color(0xFF64748B)
+    val useCustomGlass = LocalLiquidGlassConfig.current.customGlassEnabled
 
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(15.dp))
-            .background(cardBg)
-            .border(
-                width = if (range.isCustom) 1.2.dp else 1.dp,
-                color = if (range.isCustom) accentColor.copy(alpha = 0.7f) else defaultBorder,
-                shape = RoundedCornerShape(15.dp)
+            .then(
+                if (useCustomGlass) {
+                    Modifier.liquidGlassSurface(
+                        accentColor = accentColor,
+                        isDarkTheme = isDarkTheme,
+                        selected = range.isCustom,
+                        isInnerPanel = true,
+                        cornerRadiusOverrideDp = 15.dp
+                    )
+                } else {
+                    Modifier
+                        .clip(RoundedCornerShape(15.dp))
+                        .background(cardBg)
+                        .border(
+                            width = if (range.isCustom) 1.2.dp else 1.dp,
+                            color = if (range.isCustom) accentColor.copy(alpha = 0.7f) else defaultBorder,
+                            shape = RoundedCornerShape(15.dp)
+                        )
+                }
             )
             .padding(12.dp)
     ) {

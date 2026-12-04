@@ -84,6 +84,7 @@ import com.example.ui.theme.DayEmerald
 import com.example.ui.theme.DayOrange
 import com.example.ui.theme.DayPurple
 import com.example.ui.theme.LocalAppDarkTheme
+import com.example.ui.theme.LocalLiquidGlassConfig
 import com.example.ui.theme.LocalScaffoldContentPadding
 import com.example.ui.theme.NeonAmber
 import com.example.ui.theme.NeonCyan
@@ -142,6 +143,8 @@ fun RecordsDashboardExpandablePanel(
     val accentEmerald = if (isDarkTheme) NeonEmerald else DayEmerald
     val accentAmber = if (isDarkTheme) NeonAmber else DayOrange
     val accentViolet = if (isDarkTheme) NeonViolet else DayPurple
+    val glassConfig = LocalLiquidGlassConfig.current
+    val useCustomGlass = glassConfig.customGlassEnabled
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val availableHeight = maxHeight
@@ -184,21 +187,34 @@ fun RecordsDashboardExpandablePanel(
                 .padding(top = topBarClearance, bottom = bottomBarClearance + 10.dp),
             label = "dashboard_dropdown_expand"
         ) {
+            val panelCorner = if (useCustomGlass) glassConfig.cornerRadiusDp.dp else 22.dp
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 2.dp)
                     .widthIn(max = 560.dp)
                     .heightIn(max = maxPanelHeight)
-                    .shadow(
-                        elevation = if (isDarkTheme) 18.dp else 12.dp,
-                        shape = RoundedCornerShape(22.dp),
-                        ambientColor = accentCyan.copy(alpha = 0.22f),
-                        spotColor = accentViolet.copy(alpha = 0.2f)
+                    .then(
+                        if (useCustomGlass) {
+                            Modifier.liquidGlassSurface(
+                                shape = RoundedCornerShape(panelCorner),
+                                accentColor = accentCyan,
+                                secondaryColor = accentViolet,
+                                isDarkTheme = isDarkTheme
+                            )
+                        } else {
+                            Modifier
+                                .shadow(
+                                    elevation = if (isDarkTheme) 18.dp else 12.dp,
+                                    shape = RoundedCornerShape(22.dp),
+                                    ambientColor = accentCyan.copy(alpha = 0.22f),
+                                    spotColor = accentViolet.copy(alpha = 0.2f)
+                                )
+                                .clip(RoundedCornerShape(22.dp))
+                                .background(dialogBg)
+                                .border(1.3.dp, dialogBorder, RoundedCornerShape(22.dp))
+                        }
                     )
-                    .clip(RoundedCornerShape(22.dp))
-                    .background(dialogBg)
-                    .border(1.3.dp, dialogBorder, RoundedCornerShape(22.dp))
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
@@ -222,19 +238,37 @@ fun RecordsDashboardExpandablePanel(
                             IconButton(
                                 onClick = { showYearlyAnalytics = false },
                                 modifier = Modifier
-                                    .minimumInteractiveComponentSize()
-                                    .size(38.dp)
-                                    .clip(CircleShape)
-                                    .background(accentEmerald.copy(alpha = 0.16f))
-                                    .border(1.dp, accentEmerald.copy(alpha = 0.55f), CircleShape)
+                                    .size(48.dp)
                                     .testTag("dashboard_yearly_back_btn")
                             ) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                    contentDescription = stringResource(R.string.cancel),
-                                    tint = accentEmerald,
-                                    modifier = Modifier.size(18.dp)
-                                )
+                                Box(
+                                    modifier = Modifier
+                                        .size(38.dp)
+                                        .then(
+                                            if (useCustomGlass) {
+                                                Modifier.liquidGlassSurface(
+                                                    shape = CircleShape,
+                                                    accentColor = accentEmerald,
+                                                    isDarkTheme = isDarkTheme,
+                                                    isButton = true,
+                                                    isInnerPanel = true
+                                                )
+                                            } else {
+                                                Modifier
+                                                    .clip(CircleShape)
+                                                    .background(accentEmerald.copy(alpha = 0.16f))
+                                                    .border(1.dp, accentEmerald.copy(alpha = 0.55f), CircleShape)
+                                            }
+                                        ),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                        contentDescription = stringResource(R.string.cancel),
+                                        tint = accentEmerald,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
                             }
                         } else {
                             Box(
@@ -285,18 +319,36 @@ fun RecordsDashboardExpandablePanel(
                     IconButton(
                         onClick = onDismiss,
                         modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .size(36.dp)
-                            .clip(CircleShape)
-                            .background(if (isDarkTheme) Color(0x1E38BDF8) else Color(0x140284C7))
+                            .size(48.dp)
                             .testTag("close_dashboard_dialog_btn")
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.Close,
-                            contentDescription = stringResource(R.string.cancel),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(18.dp)
-                        )
+                        Box(
+                            modifier = Modifier
+                                .size(36.dp)
+                                .then(
+                                    if (useCustomGlass) {
+                                        Modifier.liquidGlassSurface(
+                                            shape = CircleShape,
+                                            accentColor = accentCyan,
+                                            isDarkTheme = isDarkTheme,
+                                            isButton = true,
+                                            isInnerPanel = true
+                                        )
+                                    } else {
+                                        Modifier
+                                            .clip(CircleShape)
+                                            .background(if (isDarkTheme) Color(0x1E38BDF8) else Color(0x140284C7))
+                                    }
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Close,
+                                contentDescription = stringResource(R.string.cancel),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
                     }
                 }
 
@@ -391,6 +443,7 @@ fun RecordsDashboardExpandablePanel(
                             LiquidGlassCard(
                                 modifier = Modifier
                                     .fillMaxWidth()
+                                    .minimumInteractiveComponentSize()
                                     .clickable { showYearlyAnalytics = true }
                                     .testTag("dashboard_yearly_strikes_card"),
                                 shape = RoundedCornerShape(18.dp),
