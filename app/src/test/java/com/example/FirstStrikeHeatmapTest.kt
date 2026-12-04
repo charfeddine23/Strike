@@ -3,6 +3,7 @@ package com.example
 import android.content.Context
 import android.os.Looper
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasAnyDescendant
@@ -13,10 +14,13 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeUp
+import com.example.data.local.SecurityPreferences
 import androidx.room.Room
 import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.sqlite.db.SupportSQLiteOpenHelper
@@ -1663,18 +1667,44 @@ class FirstStrikeHeatmapTest {
 
     @Test
     fun customLiquidGlassModeFromApp_appliesCleanlyToBottomRightHeatmapControlsAndPanel() {
+        val ctx = ApplicationProvider.getApplicationContext<Context>()
         composeRule.waitForIdle()
+        if (composeRule.onAllNodesWithTag("heatmap_swipe_up_hide_btn").fetchSemanticsNodes().isNotEmpty()) {
+            composeRule.onNodeWithTag("heatmap_swipe_up_hide_btn").performClick()
+            composeRule.waitForIdle()
+        }
+
         composeRule.onNodeWithTag("top_bar_settings_btn").performClick()
         composeRule.waitUntil(timeoutMillis = 5_000L) {
             Shadows.shadowOf(Looper.getMainLooper()).idle()
             composeRule.onAllNodesWithTag("settings_open_appearance_btn").fetchSemanticsNodes().isNotEmpty()
         }
-        composeRule.onNodeWithTag("settings_open_appearance_btn").performClick()
+        composeRule.onNodeWithTag("settings_open_appearance_btn").performScrollTo().performClick()
         composeRule.waitUntil(timeoutMillis = 5_000L) {
             Shadows.shadowOf(Looper.getMainLooper()).idle()
-            composeRule.onAllNodesWithTag("custom_glass_mode_switch").fetchSemanticsNodes().isNotEmpty()
+            composeRule.onAllNodesWithTag("custom_glass_enabled_switch").fetchSemanticsNodes().isNotEmpty()
         }
-        composeRule.onNodeWithTag("custom_glass_mode_switch").performClick()
+        composeRule.onNodeWithTag("custom_glass_enabled_switch").performScrollTo().performClick()
+        composeRule.waitForIdle()
+
+        // Open Liquid Glass Lab and adjust sliders to confirm map uses exact Lab optics
+        composeRule.onNodeWithTag("open_liquid_glass_lab_btn").performScrollTo().performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000L) {
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+            composeRule.onAllNodesWithTag("lab_slider_corner_radius").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("lab_slider_corner_radius")
+            .performScrollTo()
+            .performSemanticsAction(SemanticsActions.SetProgress) { it(28f) }
+        composeRule.onNodeWithTag("lab_slider_dispersion")
+            .performScrollTo()
+            .performSemanticsAction(SemanticsActions.SetProgress) { it(0.22f) }
+        composeRule.waitForIdle()
+        val savedLab = SecurityPreferences(ctx).liquidGlassConfig
+        assertEquals(28f, savedLab.cornerRadiusDp, 0.5f)
+        assertEquals(0.22f, savedLab.dispersion, 0.02f)
+
+        composeRule.onNodeWithTag("lab_close_btn").performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("appearance_close_btn").performClick()
         composeRule.waitForIdle()
@@ -1688,15 +1718,231 @@ class FirstStrikeHeatmapTest {
         composeRule.onNodeWithTag("heatmap_search_btn").assertIsDisplayed()
         composeRule.onNodeWithTag("heatmap_filter_all").assertIsDisplayed()
 
-        assertTrue(layersBtn.getBoundsInRoot().bottom <= swipeBtn.getBoundsInRoot().top)
-        assertTrue(knowLocBtn.getBoundsInRoot().bottom <= layersBtn.getBoundsInRoot().top)
+        val swipeBefore = swipeBtn.getBoundsInRoot()
+        val knowBefore = knowLocBtn.getBoundsInRoot()
+        val layersBefore = layersBtn.getBoundsInRoot()
+        assertTrue(layersBefore.bottom <= swipeBefore.top)
+        assertTrue(knowBefore.bottom <= layersBefore.top)
 
         layersBtn.performClick()
         composeRule.waitForIdle()
         val layersPanel = composeRule.onNodeWithTag("heatmap_layers_panel").assertIsDisplayed()
+        val knowAfter = knowLocBtn.getBoundsInRoot()
+        val layersAfter = layersBtn.getBoundsInRoot()
+        val panelBounds = layersPanel.getBoundsInRoot()
+        val filterStripBounds = composeRule.onNodeWithTag("heatmap_filter_strip").getBoundsInRoot()
+
+        // Buttons must stay 100% stationary (never flee/shift) and never overlap panel or swipe pill
+        assertEquals(knowBefore.top.value, knowAfter.top.value, 0.5f)
+        assertEquals(knowBefore.left.value, knowAfter.left.value, 0.5f)
+        assertEquals(layersBefore.top.value, layersAfter.top.value, 0.5f)
+        assertEquals(layersBefore.left.value, layersAfter.left.value, 0.5f)
         assertTrue(
-            "Layers panel must expand upward above Know My Location button",
-            layersPanel.getBoundsInRoot().bottom <= knowLocBtn.getBoundsInRoot().top
+            "Layers panel ($panelBounds) must expand upward above Know My Location ($knowAfter)",
+            panelBounds.bottom <= knowAfter.top
+        )
+        assertTrue(
+            "Layers panel ($panelBounds) must not collide with top filter strip ($filterStripBounds)",
+            panelBounds.top >= filterStripBounds.bottom
+        )
+    }
+
+    @Test
+    fun heatmapFilters_displayEveryCategory_M_G_TS_FG_FirstAndRoutine_withoutOverlap() {
+        val ctx = ApplicationProvider.getApplicationContext<Context>()
+        val db = AppDatabase.getDatabase(ctx)
+        val repo = IndividualRepository(db.individualDao(), db.strikeEventDao())
+
+        val idM: Long
+        val idG: Long
+        val idTs: Long
+        val idFg: Long
+        runBlocking(Dispatchers.IO) {
+            idM = repo.save(
+                Individual(
+                    fullName = "سليم M",
+                    type = "M",
+                    length = 20.0,
+                    width = 10.0,
+                    size = 200.0,
+                    sScore = 70.0,
+                    fScore = 70.0,
+                    cScore = 70.0,
+                    boost = 210.0,
+                    strikeCount = 2,
+                    firstStrikeLat = 36.7538,
+                    firstStrikeLng = 3.0588,
+                    firstStrikePlaceName = "Algiers"
+                )
+            )
+            // Lowercase + padded type verifies case/whitespace normalization in filter matching
+            idG = repo.save(
+                Individual(
+                    fullName = "فريد G",
+                    type = " g ",
+                    length = 21.0,
+                    width = 10.0,
+                    size = 210.0,
+                    sScore = 72.0,
+                    fScore = 72.0,
+                    cScore = 72.0,
+                    boost = 216.0,
+                    strikeCount = 3
+                )
+            )
+            db.strikeEventDao().insertEvent(
+                StrikeEvent(
+                    individualId = idG,
+                    individualName = "فريد G",
+                    year = 2026,
+                    date = "2026-10-10",
+                    time = "14:00",
+                    count = 2,
+                    strikeType = "Routine",
+                    performanceValue = 216.0,
+                    lat = 35.6971,
+                    lng = -0.6308,
+                    placeName = "Oran",
+                    isFirstStrike = false,
+                    timestamp = 1_791_640_800_000L
+                )
+            )
+            idTs = repo.save(
+                Individual(
+                    fullName = "كريم TS",
+                    type = "TS",
+                    length = 22.0,
+                    width = 10.0,
+                    size = 220.0,
+                    sScore = 75.0,
+                    fScore = 75.0,
+                    cScore = 75.0,
+                    boost = 225.0,
+                    strikeCount = 1,
+                    firstStrikeLat = 36.3650,
+                    firstStrikeLng = 6.6147,
+                    firstStrikePlaceName = "Constantine"
+                )
+            )
+            idFg = repo.save(
+                Individual(
+                    fullName = "نبيل FG",
+                    type = "FG",
+                    length = 23.0,
+                    width = 10.0,
+                    size = 230.0,
+                    sScore = 78.0,
+                    fScore = 78.0,
+                    cScore = 78.0,
+                    boost = 234.0,
+                    strikeCount = 2
+                )
+            )
+            db.strikeEventDao().insertEvent(
+                StrikeEvent(
+                    individualId = idFg,
+                    individualName = "نبيل FG",
+                    year = 2026,
+                    date = "2026-10-12",
+                    time = "18:00",
+                    count = 1,
+                    strikeType = "First Strike",
+                    performanceValue = 234.0,
+                    lat = 36.9000,
+                    lng = 7.7667,
+                    placeName = "Annaba",
+                    isFirstStrike = true,
+                    timestamp = 1_791_828_000_000L
+                )
+            )
+        }
+
+        openHeatmapFromHome()
+        composeRule.waitUntil(timeoutMillis = 5_000L) {
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+            composeRule.onAllNodes(
+                hasTestTag("heatmap_hotspot_marker_hotspot_0_$idM") or
+                    hasTestTag("heatmap_hotspot_marker_hotspot_1_$idM") or
+                    hasTestTag("heatmap_hotspot_marker_hotspot_2_$idM") or
+                    hasTestTag("heatmap_hotspot_marker_hotspot_3_$idM"),
+                useUnmergedTree = true
+            ).fetchSemanticsNodes().isNotEmpty()
+        }
+
+        // Verify each category chip filters cleanly and renders its marker on the map
+        val typeToId = listOf(
+            "M" to idM,
+            "G" to idG,
+            "TS" to idTs,
+            "FG" to idFg
+        )
+        typeToId.forEach { (typeCode, expectedId) ->
+            composeRule.onNodeWithTag("heatmap_filter_strip")
+                .performScrollToNode(hasTestTag("heatmap_filter_type_$typeCode"))
+            composeRule.onNodeWithTag("heatmap_filter_type_$typeCode").performClick()
+            composeRule.waitUntil(timeoutMillis = 4_000L) {
+                Shadows.shadowOf(Looper.getMainLooper()).idle()
+                composeRule.onAllNodesWithTag("heatmap_hotspot_marker_hotspot_0_$expectedId")
+                    .fetchSemanticsNodes().isNotEmpty()
+            }
+            composeRule.onNodeWithTag("heatmap_hotspot_marker_hotspot_0_$expectedId").assertIsDisplayed()
+            // Other categories must be filtered out while this category is active
+            typeToId.filter { it.first != typeCode }.forEach { (_, otherId) ->
+                assertEquals(
+                    0,
+                    composeRule.onAllNodesWithTag("heatmap_hotspot_marker_hotspot_0_$otherId")
+                        .fetchSemanticsNodes().size
+                )
+            }
+        }
+
+        // Reset to All -> every category renders simultaneously
+        composeRule.onNodeWithTag("heatmap_filter_strip")
+            .performScrollToNode(hasTestTag("heatmap_filter_all"))
+        composeRule.onNodeWithTag("heatmap_filter_all").performClick()
+        composeRule.waitForIdle()
+        typeToId.forEach { (_, id) ->
+            assertTrue(
+                composeRule.onAllNodes(
+                    hasTestTag("heatmap_hotspot_marker_hotspot_0_$id") or
+                        hasTestTag("heatmap_hotspot_marker_hotspot_1_$id") or
+                        hasTestTag("heatmap_hotspot_marker_hotspot_2_$id") or
+                        hasTestTag("heatmap_hotspot_marker_hotspot_3_$id"),
+                    useUnmergedTree = true
+                ).fetchSemanticsNodes().isNotEmpty()
+            )
+        }
+
+        // Routine filter displays routine event (G) and hides first-only markers
+        composeRule.onNodeWithTag("heatmap_filter_strip")
+            .performScrollToNode(hasTestTag("heatmap_filter_routine"))
+        composeRule.onNodeWithTag("heatmap_filter_routine").performClick()
+        composeRule.waitForIdle()
+        assertEquals(
+            1,
+            composeRule.onAllNodesWithTag("heatmap_hotspot_marker_hotspot_0_$idG").fetchSemanticsNodes().size
+        )
+        assertEquals(
+            0,
+            composeRule.onAllNodesWithTag("heatmap_hotspot_marker_hotspot_0_$idTs").fetchSemanticsNodes().size
+        )
+
+        // First filter displays first-strike markers (M, TS, FG) and hides routine-only (G)
+        composeRule.onNodeWithTag("heatmap_filter_strip")
+            .performScrollToNode(hasTestTag("heatmap_filter_first"))
+        composeRule.onNodeWithTag("heatmap_filter_first").performClick()
+        composeRule.waitForIdle()
+        assertEquals(
+            0,
+            composeRule.onAllNodesWithTag("heatmap_hotspot_marker_hotspot_0_$idG").fetchSemanticsNodes().size
+        )
+        assertTrue(
+            composeRule.onAllNodes(
+                hasTestTag("heatmap_hotspot_marker_hotspot_0_$idFg") or
+                    hasTestTag("heatmap_hotspot_marker_hotspot_1_$idFg") or
+                    hasTestTag("heatmap_hotspot_marker_hotspot_2_$idFg"),
+                useUnmergedTree = true
+            ).fetchSemanticsNodes().isNotEmpty()
         )
     }
 }

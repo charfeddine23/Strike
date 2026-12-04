@@ -152,6 +152,7 @@ uniform float uEdgeFalloff;
 uniform float uLensZoom;
 uniform float uRefractionCurve;
 uniform float uDispersion;
+uniform float uBlurIntensity;
 uniform float4 uTintColor;
 uniform float4 uAccentColor;
 uniform float4 uSecondaryColor;
@@ -187,12 +188,14 @@ half4 main(float2 fragCoord) {
     );
     float2 edgeNormal = normalize(grad + float2(0.0001));
 
-    // Optical depth & lens dome shading driven by uLensZoom and uRefraction
+    // Optical depth & lens dome shading driven by uLensZoom, uRefraction, and uBlurIntensity
+    float blurNorm = clamp(uBlurIntensity, 0.0, 1.0);
     float radialNorm = clamp(length(p) / max(length(center), 1.0), 0.0, 1.0);
-    float lensHighlight = clamp((uLensZoom - 0.90) * 1.4, 0.0, 0.45) * (1.0 - radialNorm * 0.75);
+    float lensHighlight = clamp((uLensZoom - 0.90) * 1.4, 0.0, 0.45) * (1.0 - radialNorm * (0.75 - blurNorm * 0.25));
     float topSheen = clamp((-p.y / max(safeSize.y, 1.0)) + 0.5, 0.0, 1.0);
 
-    half3 baseRgb = mix(half3(uTintColor.rgb), half3(uAccentColor.rgb), half(0.16 * topSheen + 0.20 * curvedEdge * uRefraction));
+    half3 frostTint = mix(half3(uTintColor.rgb), half3(0.92, 0.96, 1.0), half(blurNorm * 0.14));
+    half3 baseRgb = mix(frostTint, half3(uAccentColor.rgb), half(0.16 * topSheen + 0.20 * curvedEdge * uRefraction + blurNorm * 0.06));
     baseRgb = mix(baseRgb, half3(uSecondaryColor.rgb), half(0.18 * (1.0 - topSheen) * uAccentGlow));
 
     // Chromatic edge prism dispersion along perimeter
@@ -204,12 +207,13 @@ half4 main(float2 fragCoord) {
         max(0.0, -prismPhase)
     ) * half(dispStrength * 0.55);
 
-    // Anisotropic specular rim
-    float rimMask = smoothstep(2.8, 0.0, abs(sd));
+    // Anisotropic specular rim (softens slightly as blur intensity rises)
+    float rimWidth = 2.6 + blurNorm * 1.6;
+    float rimMask = smoothstep(rimWidth, 0.0, abs(sd));
     float lightDot = clamp(dot(edgeNormal, normalize(float2(-0.55, -1.0))) * 0.5 + 0.5, 0.25, 1.0);
     half3 specRgb = half3(1.0) * half(clamp(uSpecularRim, 0.0, 1.0) * (rimMask * 0.70 * lightDot + lensHighlight * 0.24));
 
-    float baseAlpha = clamp(uTintScrim * 0.85 + 0.14 + curvedEdge * uRefraction * 0.22 + rimMask * uSpecularRim * 0.35 + uAccentGlow * 0.10, 0.12, 0.82);
+    float baseAlpha = clamp(uTintScrim * 0.85 + 0.12 + blurNorm * 0.10 + curvedEdge * uRefraction * 0.22 + rimMask * uSpecularRim * 0.35 + uAccentGlow * 0.10, 0.12, 0.86);
     half3 finalRgb = clamp(baseRgb + prismRgb + specRgb, half3(0.0), half3(1.0));
     return half4(finalRgb * half(baseAlpha * insideMask), half(baseAlpha * insideMask));
 }
@@ -468,6 +472,7 @@ fun Modifier.liquidGlassSurface(
                 surfaceShader.setFloatUniform("uLensZoom", activeConfig.lensZoom)
                 surfaceShader.setFloatUniform("uRefractionCurve", activeConfig.refractionCurve)
                 surfaceShader.setFloatUniform("uDispersion", activeConfig.dispersion)
+                surfaceShader.setFloatUniform("uBlurIntensity", (activeConfig.blurIntensityDp / 32f).coerceIn(0f, 1f))
                 surfaceShader.setFloatUniform("uTintColor", tintColor.red, tintColor.green, tintColor.blue, 1f)
                 surfaceShader.setFloatUniform("uAccentColor", resolvedAccent.red, resolvedAccent.green, resolvedAccent.blue, 1f)
                 surfaceShader.setFloatUniform("uSecondaryColor", resolvedSecondary.red, resolvedSecondary.green, resolvedSecondary.blue, 1f)
@@ -476,7 +481,8 @@ fun Modifier.liquidGlassSurface(
                 null
             }
 
-            val fallbackFillAlpha = (activeConfig.tintScrim * 0.82f + if (dark) 0.16f else 0.24f).coerceIn(0.14f, 0.74f)
+            val blurFactor = (activeConfig.blurIntensityDp / 32f).coerceIn(0f, 1f)
+            val fallbackFillAlpha = (activeConfig.tintScrim * 0.82f + blurFactor * 0.10f + if (dark) 0.16f else 0.24f).coerceIn(0.14f, 0.78f)
             val fallbackBrush = Brush.verticalGradient(
                 colors = listOf(
                     tintColor.copy(alpha = (fallbackFillAlpha + activeConfig.specularRim * 0.14f).coerceIn(0.15f, 0.85f)),

@@ -95,47 +95,25 @@ fun ElevatedSwipeUpBeaconPill(
         if (p <= 1f) -p * 3.0f else -(2f - p) * 3.0f
     }
 
-    val standardPillBg = if (isMapDark) {
-        Brush.horizontalGradient(
-            listOf(
-                Color(0xD80A1426),
-                Color(0xE8101E36),
-                Color(0xD80A1426)
-            )
-        )
-    } else {
-        Brush.horizontalGradient(
-            listOf(
-                Color(0xECFFFFFF),
-                Color(0xF2F0F9FF),
-                Color(0xECFFFFFF)
-            )
-        )
-    }
+    val pillCornerDp = (glassConfig.cornerRadiusDp * 1.15f).coerceIn(10f, 32f).dp
+    val pillShape = RoundedCornerShape(pillCornerDp)
 
     Box(
         modifier = modifier
             .graphicsLayer {
                 translationY = ((floatProgress - 0.5f) * -4.dp.toPx())
             }
-            .then(
-                if (glassConfig.customGlassEnabled) {
-                    Modifier.liquidGlassSurface(
-                        shape = RoundedCornerShape(50),
-                        accentColor = accentCyan,
-                        secondaryColor = NeonEmerald,
-                        isDarkTheme = isMapDark,
-                        isButton = true,
-                        configOverride = glassConfig,
-                        cornerRadiusOverrideDp = 24.dp
-                    )
-                } else {
-                    Modifier
-                        .clip(RoundedCornerShape(50))
-                        .background(standardPillBg)
-                }
+            .liquidGlassSurface(
+                shape = pillShape,
+                accentColor = accentCyan,
+                secondaryColor = NeonEmerald,
+                isDarkTheme = isMapDark,
+                isButton = true,
+                configOverride = glassConfig,
+                cornerRadiusOverrideDp = pillCornerDp,
+                forceGlass = true
             )
-            .border(1.25.dp, borderSweep, RoundedCornerShape(50))
+            .border(1.25.dp, borderSweep, pillShape)
             .clickable(onClick = onClick)
             .minimumInteractiveComponentSize()
             .padding(horizontal = 18.dp, vertical = 9.dp)

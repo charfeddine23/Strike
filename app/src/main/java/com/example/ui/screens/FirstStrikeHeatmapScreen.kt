@@ -9,9 +9,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
@@ -51,9 +49,11 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AddLocationAlt
 import androidx.compose.material.icons.filled.Bolt
@@ -155,6 +155,9 @@ private enum class HeatmapStrikeKindFilter {
     FIRST_ONLY,
     ROUTINE_ONLY
 }
+
+private fun normalizeIndividualType(raw: String): String =
+    raw.trim().uppercase(java.util.Locale.US)
 
 @Stable
 class HeatmapMapController(context: Context) {
@@ -554,12 +557,24 @@ fun FirstStrikeHeatmapScreen(
 
     var selectedStrikeKindFilter by remember { mutableStateOf(HeatmapStrikeKindFilter.ALL) }
     var selectedTypeFilter by remember { mutableStateOf("ALL") }
+    var filterCameraFitNonce by remember { mutableIntStateOf(0) }
+
+    val availableTypeFilters = remember(allIndividuals) {
+        val base = Individual.VALID_TYPES
+        val extras = allIndividuals
+            .map { normalizeIndividualType(it.type) }
+            .filter { it.isNotBlank() && it !in base }
+            .distinct()
+            .sorted()
+        base + extras
+    }
 
     val mapFilteredIndividuals = remember(allIndividuals, selectedTypeFilter, selectedStrikeKindFilter) {
-        val byType = if (selectedTypeFilter == "ALL") {
+        val normalizedTarget = normalizeIndividualType(selectedTypeFilter)
+        val byType = if (normalizedTarget == "ALL") {
             allIndividuals
         } else {
-            allIndividuals.filter { it.type == selectedTypeFilter }
+            allIndividuals.filter { normalizeIndividualType(it.type) == normalizedTarget }
         }
         if (selectedStrikeKindFilter == HeatmapStrikeKindFilter.ROUTINE_ONLY) {
             byType.map { it.copy(firstStrikeLat = null, firstStrikeLng = null) }
@@ -568,7 +583,11 @@ fun FirstStrikeHeatmapScreen(
         }
     }
     val mapFilteredStrikeEvents = remember(allStrikeEvents, mapFilteredIndividuals, selectedTypeFilter, selectedStrikeKindFilter) {
-        val allowedIds = if (selectedTypeFilter == "ALL") null else mapFilteredIndividuals.map { it.id }.toSet()
+        val allowedIds = if (normalizeIndividualType(selectedTypeFilter) == "ALL") {
+            null
+        } else {
+            mapFilteredIndividuals.map { it.id }.toSet()
+        }
         allStrikeEvents.filter { ev ->
             val typeOk = allowedIds == null || ev.individualId in allowedIds
             val kindOk = when (selectedStrikeKindFilter) {
@@ -788,6 +807,32 @@ fun FirstStrikeHeatmapScreen(
         }
     }
 
+    // Re-frame camera cleanly whenever the user switches category/kind filters so offscreen types appear immediately
+    LaunchedEffect(filterCameraFitNonce, mapLibreRef, loadedStyleRef) {
+        if (filterCameraFitNonce <= 0) return@LaunchedEffect
+        val map = mapLibreRef ?: return@LaunchedEffect
+        val points = allMappedPoints
+        if (points.isEmpty()) return@LaunchedEffect
+
+        if (selectedTypeFilter == "ALL" && selectedStrikeKindFilter == HeatmapStrikeKindFilter.ALL && hottestRegion != null) {
+            MapStyleHelper.animateCameraTo(
+                mapLibreMap = map,
+                lat = hottestRegion.lat,
+                lng = hottestRegion.lng,
+                zoom = hottestRegion.recommendedZoom,
+                durationMs = 550
+            )
+        } else {
+            MapStyleHelper.fitCameraToPoints(
+                mapLibreMap = map,
+                points = points,
+                paddingPx = 112,
+                singlePointZoom = 13.4,
+                durationMs = 550
+            )
+        }
+    }
+
     val isMapDark = mapVisualTheme == MapVisualTheme.OBSIDIAN_DARK
     val glassConfig = LocalLiquidGlassConfig.current
     val accentCyan = if (isMapDark || isAppDarkTheme) NeonCyan else DayCyan
@@ -802,6 +847,7 @@ fun FirstStrikeHeatmapScreen(
     ) {
         val containerWidthPx = constraints.maxWidth.toFloat().coerceAtLeast(1f)
         val containerHeightPx = constraints.maxHeight.toFloat().coerceAtLeast(1f)
+        val screenMaxHeight = maxHeight
 
         // 1. Full-Viewport MapLibre Native Canvas (Robolectric-safe fallback on JVM tests)
         if (!isRobolectricRuntime()) {
@@ -1043,6 +1089,10 @@ fun FirstStrikeHeatmapScreen(
                         onClick = {
                             selectedStrikeKindFilter = HeatmapStrikeKindFilter.ALL
                             selectedTypeFilter = "ALL"
+                            selectedHotspot = null
+                            selectedStrikePoint = null
+                            selectedAnchorLatLng = null
+                            filterCameraFitNonce++
                         },
                         testTag = "heatmap_filter_all"
                     )
@@ -1064,6 +1114,10 @@ fun FirstStrikeHeatmapScreen(
                             } else {
                                 HeatmapStrikeKindFilter.FIRST_ONLY
                             }
+                            selectedHotspot = null
+                            selectedStrikePoint = null
+                            selectedAnchorLatLng = null
+                            filterCameraFitNonce++
                         },
                         testTag = "heatmap_filter_first"
                     )
@@ -1085,11 +1139,15 @@ fun FirstStrikeHeatmapScreen(
                             } else {
                                 HeatmapStrikeKindFilter.ROUTINE_ONLY
                             }
+                            selectedHotspot = null
+                            selectedStrikePoint = null
+                            selectedAnchorLatLng = null
+                            filterCameraFitNonce++
                         },
                         testTag = "heatmap_filter_routine"
                     )
                 }
-                items(listOf("M", "G", "TS", "FG")) { typeCode ->
+                items(availableTypeFilters) { typeCode ->
                     HeatmapFilterPill(
                         label = typeCode,
                         selected = selectedTypeFilter == typeCode,
@@ -1098,6 +1156,10 @@ fun FirstStrikeHeatmapScreen(
                         textPrimary = textPrimary,
                         onClick = {
                             selectedTypeFilter = if (selectedTypeFilter == typeCode) "ALL" else typeCode
+                            selectedHotspot = null
+                            selectedStrikePoint = null
+                            selectedAnchorLatLng = null
+                            filterCameraFitNonce++
                         },
                         testTag = "heatmap_filter_type_$typeCode"
                     )
@@ -1262,10 +1324,11 @@ fun FirstStrikeHeatmapScreen(
                         modifier = Modifier.padding(vertical = 10.dp, horizontal = 4.dp)
                     )
                 } else {
+                    val searchListMaxHeight = (screenMaxHeight - 340.dp).coerceIn(120.dp, 280.dp)
                     LazyColumn(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(max = 280.dp),
+                            .heightIn(max = searchListMaxHeight),
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         items(filteredIndividuals, key = { it.id }) { person ->
@@ -1511,15 +1574,14 @@ fun FirstStrikeHeatmapScreen(
             )
         }
 
-        // 4. Bottom-Right Floating Stack (physical right edge in both LTR & RTL), strictly above "Swipe up to hide map"
-        Column(
+        // 4. Bottom-Right Expandable Map Style & Layers Panel (independent container so action buttons never shift or flee)
+        val layersPanelMaxHeight = (screenMaxHeight - 300.dp).coerceIn(180.dp, 420.dp)
+        Box(
             modifier = Modifier
                 .align(AbsoluteAlignment.BottomRight)
                 .windowInsetsPadding(WindowInsets.navigationBars)
-                .padding(start = 14.dp, end = 14.dp, bottom = 84.dp)
-                .animateContentSize(animationSpec = spring(stiffness = Spring.StiffnessMediumLow)),
-            horizontalAlignment = AbsoluteAlignment.Right,
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+                .padding(start = 14.dp, end = 14.dp, bottom = 210.dp),
+            contentAlignment = AbsoluteAlignment.BottomRight
         ) {
             AnimatedVisibility(
                 visible = showLayersMenu,
@@ -1528,8 +1590,9 @@ fun FirstStrikeHeatmapScreen(
             ) {
                 Column(
                     modifier = Modifier
-                        .widthIn(max = 260.dp)
+                        .widthIn(max = 264.dp)
                         .fillMaxWidth()
+                        .heightIn(max = layersPanelMaxHeight)
                         .mapGlassOrStandardSurface(
                             accentColor = accentCyan,
                             secondaryColor = NeonViolet,
@@ -1537,6 +1600,7 @@ fun FirstStrikeHeatmapScreen(
                             isButton = false,
                             fallbackCornerDp = 22.dp
                         )
+                        .verticalScroll(rememberScrollState())
                         .padding(14.dp)
                         .testTag("heatmap_layers_panel"),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -1780,7 +1844,17 @@ fun FirstStrikeHeatmapScreen(
                     }
                 }
             }
+        }
 
+        // 4b. Stationary Bottom-Right Action Buttons (physical right edge in both LTR & RTL), strictly above "Swipe up to hide map"
+        Column(
+            modifier = Modifier
+                .align(AbsoluteAlignment.BottomRight)
+                .windowInsetsPadding(WindowInsets.navigationBars)
+                .padding(end = 14.dp, bottom = 92.dp),
+            horizontalAlignment = AbsoluteAlignment.Right,
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
             IconButton(
                 onClick = triggerKnowMyLocation,
                 modifier = Modifier
@@ -2061,7 +2135,7 @@ private fun HotspotCircularStrikerPopup(
     val statusTopPx = WindowInsets.statusBars.getTop(density).toFloat()
     val navBottomPx = WindowInsets.navigationBars.getBottom(density).toFloat()
     val topSafePx = statusTopPx + with(density) { 74.dp.toPx() }
-    val bottomSafePx = navBottomPx + with(density) { 88.dp.toPx() }
+    val bottomSafePx = navBottomPx + with(density) { 98.dp.toPx() }
 
     val leftPx = (anchorPx.x - haloSizePx / 2f)
         .coerceIn(edgePaddingPx, (containerWidthPx - haloSizePx - edgePaddingPx).coerceAtLeast(edgePaddingPx))
@@ -2333,12 +2407,10 @@ private fun HeatmapFilterPill(
         modifier = Modifier
             .height(34.dp)
             .mapGlassOrStandardSurface(
-                shape = CircleShape,
                 accentColor = if (selected) accent else (if (isDark) NeonCyan else DayCyan),
                 secondaryColor = if (selected) accent else NeonViolet,
                 isMapDark = isDark,
                 isButton = true,
-                cornerRadiusOverrideDp = 17.dp,
                 selected = selected
             )
             .clickable(onClick = onClick)
@@ -2369,48 +2441,31 @@ private fun Modifier.mapGlassOrStandardSurface(
     selected: Boolean = false
 ): Modifier {
     val glassConfig = LocalLiquidGlassConfig.current
-    if (glassConfig.customGlassEnabled) {
-        val resolvedShape = shape ?: RoundedCornerShape(
-            cornerRadiusOverrideDp ?: if (isButton) {
-                (glassConfig.cornerRadiusDp * 0.72f).coerceIn(10f, 24f).dp
+    val resolvedShape = shape ?: RoundedCornerShape(
+        cornerRadiusOverrideDp ?: if (isButton) {
+            (glassConfig.cornerRadiusDp * 0.72f).coerceIn(10f, 24f).dp
+        } else {
+            glassConfig.cornerRadiusDp.dp
+        }
+    )
+    return this
+        .liquidGlassSurface(
+            shape = resolvedShape,
+            accentColor = accentColor,
+            secondaryColor = secondaryColor,
+            isDarkTheme = isMapDark,
+            isButton = isButton,
+            configOverride = glassConfig,
+            cornerRadiusOverrideDp = cornerRadiusOverrideDp,
+            forceGlass = true
+        )
+        .then(
+            if (selected) {
+                Modifier
+                    .background(accentColor.copy(alpha = if (isMapDark) 0.18f else 0.12f))
+                    .border(1.3.dp, accentColor, resolvedShape)
             } else {
-                glassConfig.cornerRadiusDp.dp
+                Modifier
             }
         )
-        return this
-            .liquidGlassSurface(
-                shape = resolvedShape,
-                accentColor = accentColor,
-                secondaryColor = secondaryColor,
-                isDarkTheme = isMapDark,
-                isButton = isButton,
-                configOverride = glassConfig,
-                cornerRadiusOverrideDp = cornerRadiusOverrideDp
-            )
-            .then(
-                if (selected) {
-                    Modifier
-                        .background(accentColor.copy(alpha = if (isMapDark) 0.18f else 0.12f))
-                        .border(1.3.dp, accentColor, resolvedShape)
-                } else {
-                    Modifier
-                }
-            )
-    }
-
-    val fallbackShape = shape ?: RoundedCornerShape(fallbackCornerDp)
-    val fallbackBg = when {
-        selected -> accentColor.copy(alpha = if (isMapDark) 0.24f else 0.16f)
-        isMapDark -> Color(0xDC0B1324)
-        else -> Color(0xF2FFFFFF)
-    }
-    val fallbackBorder = if (selected) {
-        accentColor
-    } else {
-        accentColor.copy(alpha = if (isMapDark) 0.42f else 0.35f)
-    }
-    return this
-        .clip(fallbackShape)
-        .background(fallbackBg)
-        .border(if (selected) 1.3.dp else 1.dp, fallbackBorder, fallbackShape)
 }

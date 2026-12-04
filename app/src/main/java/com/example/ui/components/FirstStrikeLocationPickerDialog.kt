@@ -1223,19 +1223,13 @@ private fun Modifier.pickerGlassOrStandardSurface(
     fallbackBorderWidth: Dp = 1.dp
 ): Modifier {
     val glassConfig = LocalLiquidGlassConfig.current
-    if (glassConfig.customGlassEnabled) {
-        return this.liquidGlassSurface(
-            shape = shape,
-            accentColor = accentColor,
-            isDarkTheme = isDarkTheme,
-            isButton = isButton,
-            configOverride = glassConfig,
-            cornerRadiusOverrideDp = cornerRadiusOverrideDp
-        )
-    }
-    val fallbackShape = shape ?: RoundedCornerShape(fallbackCornerDp)
-    return this
-        .clip(fallbackShape)
-        .background(fallbackBg)
-        .border(fallbackBorderWidth, fallbackBorder, fallbackShape)
+    return this.liquidGlassSurface(
+        shape = shape,
+        accentColor = accentColor,
+        isDarkTheme = isDarkTheme,
+        isButton = isButton,
+        configOverride = glassConfig,
+        cornerRadiusOverrideDp = cornerRadiusOverrideDp,
+        forceGlass = true
+    )
 }

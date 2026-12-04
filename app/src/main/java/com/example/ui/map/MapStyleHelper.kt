@@ -963,13 +963,27 @@ object MapStyleHelper {
             if (pt.lng > maxLng) maxLng = pt.lng
         }
 
+        val flightCallback = object : MapLibreMap.CancelableCallback {
+            override fun onCancel() {
+                synchronized(cameraAnimatingMaps) { cameraAnimatingMaps[mapLibreMap] = false }
+            }
+
+            override fun onFinish() {
+                synchronized(cameraAnimatingMaps) { cameraAnimatingMaps[mapLibreMap] = false }
+                forceMapRepaint(mapLibreMap, null)
+            }
+        }
+        synchronized(cameraAnimatingMaps) { cameraAnimatingMaps[mapLibreMap] = true }
+        synchronized(baseZoomBeforeNudge) { baseZoomBeforeNudge.remove(mapLibreMap) }
+
         val spanLat = maxLat - minLat
         val spanLng = maxLng - minLng
         if (valid.size == 1 || (spanLat < 0.0008 && spanLng < 0.0008)) {
             val center = valid.first()
             mapLibreMap.animateCamera(
                 CameraUpdateFactory.newLatLngZoom(LatLng(center.lat, center.lng), singlePointZoom),
-                durationMs
+                durationMs,
+                flightCallback
             )
             return
         }
@@ -983,14 +997,16 @@ object MapStyleHelper {
         try {
             mapLibreMap.animateCamera(
                 CameraUpdateFactory.newLatLngBounds(bounds, paddingPx),
-                durationMs
+                durationMs,
+                flightCallback
             )
         } catch (_: Throwable) {
             val midLat = (minLat + maxLat) * 0.5
             val midLng = (minLng + maxLng) * 0.5
             mapLibreMap.animateCamera(
                 CameraUpdateFactory.newLatLngZoom(LatLng(midLat, midLng), singlePointZoom),
-                durationMs
+                durationMs,
+                flightCallback
             )
         }
     }
