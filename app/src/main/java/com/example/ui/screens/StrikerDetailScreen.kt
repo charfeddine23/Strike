@@ -1,6 +1,14 @@
 package com.example.ui.screens
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -20,6 +28,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -71,6 +80,8 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalClipboardManager
@@ -1363,26 +1374,13 @@ fun StrikerDetailScreen(
                     pinnedLocationEvents.firstOrNull { it.isFirstStrike }
                 }
                 val hasFirstLoc = individual.hasFirstStrikeLocation || firstEventFallback != null
-                val primaryLat = if (individual.hasFirstStrikeLocation) individual.firstStrikeLat else firstEventFallback?.lat
-                val primaryLng = if (individual.hasFirstStrikeLocation) individual.firstStrikeLng else firstEventFallback?.lng
-                val primaryPlace = if (individual.hasFirstStrikeLocation) {
-                    individual.firstStrikePlaceName
-                } else {
-                    firstEventFallback?.placeName.orEmpty()
-                }
                 val allMappedPoints = remember(individual, personStrikeEvents) {
                     MapStyleHelper.collectAllMappedPoints(listOf(individual), personStrikeEvents)
-                }
-                val pinnedPlaceLabels = remember(pinnedLocationEvents) {
-                    pinnedLocationEvents.map { ev ->
-                        ev.placeName.ifBlank {
-                            String.format(Locale.US, "%.4f, %.4f", ev.lat, ev.lng)
-                        }
-                    }.distinct()
                 }
                 var focusedLocationKey by remember(individual.id, allMappedPoints) {
                     mutableStateOf(allMappedPoints.firstOrNull()?.key)
                 }
+                var focusFlashNonce by remember(individual.id) { mutableIntStateOf(0) }
                 var readonlyMapRef by remember { mutableStateOf<MapLibreMap?>(null) }
 
                 val focusedIdx = remember(allMappedPoints, focusedLocationKey) {
@@ -1392,6 +1390,7 @@ fun StrikerDetailScreen(
                 val focusedPoint = allMappedPoints.getOrNull(focusedIdx)
                 val focusPointAction: (MappedStrikePoint) -> Unit = { pt ->
                     focusedLocationKey = pt.key
+                    focusFlashNonce++
                     readonlyMapRef?.let { map ->
                         MapStyleHelper.animateCameraTo(
                             map,
@@ -1403,30 +1402,18 @@ fun StrikerDetailScreen(
                     }
                 }
 
-                // Split-View Card sizing: keeps the map pinned at top while bottom list scrolls independently
-                val splitCardHeight = (availableViewportHeight - 190.dp).coerceAtLeast(420.dp)
-                val splitMapHeight = (splitCardHeight * 0.42f).coerceIn(195.dp, 245.dp)
+                // Balanced fixed map height with quick-step switcher bar anchored directly beneath
+                val mapPreviewHeight = (availableViewportHeight * 0.44f).coerceIn(240.dp, 360.dp)
 
                 LiquidGlassCard(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .then(
-                            if (allMappedPoints.isNotEmpty()) {
-                                Modifier.height(splitCardHeight)
-                            } else {
-                                Modifier
-                            }
-                        )
                         .testTag("person_first_strike_location_panel_${individual.id}"),
                     shape = RoundedCornerShape(20.dp),
                     darkTheme = isDarkTheme
                 ) {
                     Column(
-                        modifier = if (allMappedPoints.isNotEmpty()) {
-                            Modifier.fillMaxSize()
-                        } else {
-                            Modifier.fillMaxWidth()
-                        },
+                        modifier = Modifier.fillMaxWidth(),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         // Read-Only Header (Pinned)
@@ -1515,26 +1502,27 @@ fun StrikerDetailScreen(
                             }
                         }
 
-                        // Pinned Read-Only Live Map Preview (NEVER scrolls out of view)
+                        // Pinned Touch-Locked Read-Only Live Map Preview + Right/Left Switcher Controls ONLY
                         if (allMappedPoints.isNotEmpty()) {
                             ReadOnlyPersonLocationsMap(
                                 individualId = individual.id,
                                 points = allMappedPoints,
                                 focusedPointKey = focusedLocationKey,
-                                mapHeight = splitMapHeight,
+                                focusFlashNonce = focusFlashNonce,
+                                mapHeight = mapPreviewHeight,
                                 isDarkTheme = isDarkTheme,
                                 isAr = isAr,
                                 isFr = isFr,
                                 accentCyan = accentCyan,
                                 accentViolet = accentViolet,
                                 routineMagenta = routineMagenta,
-                                onMapReady = { map -> readonlyMapRef = map },
-                                onSelectPoint = focusPointAction
+                                onMapReady = { map -> readonlyMapRef = map }
                             )
 
-                            // Active Point Quick-Step Bar (Prev / Next without leaving map)
+                            // Active Point Quick-Step Bar (ONLY Prev / Next buttons below map switch locations)
                             if (focusedPoint != null) {
                                 val activeColor = if (focusedPoint.isFirstStrike) accentAmber else routineMagenta
+                                val coordsText = String.format(Locale.US, "%.4f, %.4f", focusedPoint.lat, focusedPoint.lng)
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -1553,13 +1541,13 @@ fun StrikerDetailScreen(
                                                     .border(1.dp, activeColor.copy(alpha = 0.42f), RoundedCornerShape(12.dp))
                                             }
                                         )
-                                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                                        .padding(horizontal = 10.dp, vertical = 8.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(7.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                                         modifier = Modifier.weight(1f)
                                     ) {
                                         Box(
@@ -1570,9 +1558,7 @@ fun StrikerDetailScreen(
                                         )
                                         Column(modifier = Modifier.weight(1f)) {
                                             Text(
-                                                text = focusedPoint.placeName.ifBlank {
-                                                    String.format(Locale.US, "%.4f, %.4f", focusedPoint.lat, focusedPoint.lng)
-                                                },
+                                                text = focusedPoint.placeName.ifBlank { coordsText },
                                                 fontSize = 12.sp,
                                                 fontWeight = FontWeight.Bold,
                                                 fontFamily = PlusJakartaSans,
@@ -1580,11 +1566,17 @@ fun StrikerDetailScreen(
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis
                                             )
+                                            val subtitleParts = buildList {
+                                                add("${focusedIdx + 1}/${allMappedPoints.size}")
+                                                add(if (focusedPoint.isFirstStrike) "First Strike" else if (isAr) "روتيني" else "Routine")
+                                                if (focusedPoint.placeName.isNotBlank()) add(coordsText)
+                                            }
                                             Text(
-                                                text = "${focusedIdx + 1}/${allMappedPoints.size} • ${if (focusedPoint.isFirstStrike) "First Strike" else if (isAr) "روتيني" else "Routine"}",
+                                                text = subtitleParts.joinToString(" • "),
                                                 fontSize = 10.sp,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                maxLines = 1
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
                                             )
                                         }
                                     }
@@ -1592,12 +1584,12 @@ fun StrikerDetailScreen(
                                     if (allMappedPoints.size > 1) {
                                         Row(
                                             verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
                                         ) {
                                             Box(
                                                 modifier = Modifier
                                                     .minimumInteractiveComponentSize()
-                                                    .size(44.dp)
+                                                    .size(48.dp)
                                                     .then(
                                                         if (customGlassEnabled) {
                                                             Modifier.liquidGlassSurface(
@@ -1625,13 +1617,13 @@ fun StrikerDetailScreen(
                                                     imageVector = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
                                                     contentDescription = if (isAr) "السابق" else "Previous",
                                                     tint = MaterialTheme.colorScheme.onSurface,
-                                                    modifier = Modifier.size(18.dp)
+                                                    modifier = Modifier.size(20.dp)
                                                 )
                                             }
                                             Box(
                                                 modifier = Modifier
                                                     .minimumInteractiveComponentSize()
-                                                    .size(44.dp)
+                                                    .size(48.dp)
                                                     .then(
                                                         if (customGlassEnabled) {
                                                             Modifier.liquidGlassSurface(
@@ -1659,50 +1651,21 @@ fun StrikerDetailScreen(
                                                     imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
                                                     contentDescription = if (isAr) "التالي" else "Next",
                                                     tint = MaterialTheme.colorScheme.onSurface,
-                                                    modifier = Modifier.size(18.dp)
+                                                    modifier = Modifier.size(20.dp)
                                                 )
                                             }
                                         }
                                     }
                                 }
                             }
-                        }
-
-                        // Independent Scrollable Bottom List of Locations
-                        Column(
-                            modifier = if (allMappedPoints.isNotEmpty()) {
-                                Modifier
-                                    .fillMaxWidth()
-                                    .weight(1f)
-                                    .verticalScroll(rememberScrollState())
-                                    .testTag("geospatial_locations_scroll_list")
-                            } else {
-                                Modifier.fillMaxWidth()
-                            },
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            // Primary First-Strike Pin Summary (Read-Only)
+                        } else {
+                            // Empty State when no locations are pinned yet
                             LiquidGlassInnerPanel(
                                 modifier = Modifier.fillMaxWidth(),
                                 darkTheme = isDarkTheme
                             ) {
                                 Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clickable(enabled = hasFirstLoc && primaryLat != null && primaryLng != null) {
-                                            if (primaryLat != null && primaryLng != null) {
-                                                focusedLocationKey = "ind_${individual.id}"
-                                                readonlyMapRef?.let { map ->
-                                                    MapStyleHelper.animateCameraTo(
-                                                        map,
-                                                        primaryLat,
-                                                        primaryLng,
-                                                        zoom = 15.0,
-                                                        durationMs = 520
-                                                    )
-                                                }
-                                            }
-                                        },
+                                    modifier = Modifier.fillMaxWidth(),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                                 ) {
@@ -1710,167 +1673,26 @@ fun StrikerDetailScreen(
                                         modifier = Modifier
                                             .size(36.dp)
                                             .clip(CircleShape)
-                                            .background(
-                                                (if (hasFirstLoc) accentAmber else accentCyan).copy(alpha = 0.16f)
-                                            ),
+                                            .background(accentCyan.copy(alpha = 0.16f)),
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Icon(
                                             imageVector = Icons.Default.MyLocation,
                                             contentDescription = null,
-                                            tint = if (hasFirstLoc) accentAmber else accentCyan,
+                                            tint = accentCyan,
                                             modifier = Modifier.size(18.dp)
                                         )
                                     }
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = when {
-                                                isAr -> "موقع الضربة الأولى (الأساسي)"
-                                                isFr -> "Premier strike (Principal)"
-                                                else -> "Primary First-Strike Location"
-                                            },
-                                            fontSize = 11.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = accentCyan
-                                        )
-                                        Text(
-                                            text = when {
-                                                hasFirstLoc -> {
-                                                    val coords = String.format(Locale.US, "%.4f, %.4f", primaryLat, primaryLng)
-                                                    primaryPlace.ifBlank { coords }
-                                                }
-                                                pinnedPlaceLabels.isNotEmpty() -> {
-                                                    if (isAr) {
-                                                        "مواقع مسجلة (${pinnedLocationEvents.size}): ${pinnedPlaceLabels.joinToString(" • ")}"
-                                                    } else {
-                                                        "Pinned strike locations (${pinnedLocationEvents.size}): ${pinnedPlaceLabels.joinToString(" • ")}"
-                                                    }
-                                                }
-                                                else -> when {
-                                                    isAr -> "لا توجد مواقع مسجلة — يمكن إضافة المواقع من سجل الضربات"
-                                                    isFr -> "Aucun lieu enregistré — ajoutez-en depuis le journal des strikes"
-                                                    else -> "No locations pinned yet — log locations from Strikes Log"
-                                                }
-                                            },
-                                            fontSize = 12.5.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = MaterialTheme.colorScheme.onSurface
-                                        )
-                                        if (hasFirstLoc && primaryLat != null && primaryLng != null && primaryPlace.isNotBlank()) {
-                                            Text(
-                                                text = String.format(Locale.US, "%.5f, %.5f", primaryLat, primaryLng),
-                                                fontSize = 10.5.sp,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-
-                            // Read-Only List of All Pinned Event Locations (tap focuses pinned map directly above)
-                            if (pinnedLocationEvents.isNotEmpty()) {
-                                Text(
-                                    text = when {
-                                        isAr -> "جميع نقاط السترايك المسجلة (${pinnedLocationEvents.size}) • اضغط للتركيز على الخريطة أعلاه"
-                                        isFr -> "Points enregistrés (${pinnedLocationEvents.size}) • Appuyez pour centrer"
-                                        else -> "Registered Strike Points (${pinnedLocationEvents.size}) • Tap to focus map above"
-                                    },
-                                    fontSize = 11.5.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    pinnedLocationEvents.forEach { ev ->
-                                        val evKey = "ev_${ev.id}"
-                                        val isFocused = focusedLocationKey == evKey
-                                        val pinColor = if (ev.isFirstStrike) accentAmber else routineMagenta
-                                        val coordsLabel = String.format(Locale.US, "%.4f, %.4f", ev.lat, ev.lng)
-                                        Row(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .minimumInteractiveComponentSize()
-                                                .testTag("readonly_location_item_${ev.id}")
-                                                .then(
-                                                    if (customGlassEnabled) {
-                                                        Modifier.liquidGlassSurface(
-                                                            accentColor = pinColor,
-                                                            isDarkTheme = isDarkTheme,
-                                                            isButton = true,
-                                                            selected = isFocused,
-                                                            isInnerPanel = true,
-                                                            cornerRadiusOverrideDp = 12.dp
-                                                        )
-                                                    } else {
-                                                        Modifier
-                                                            .clip(RoundedCornerShape(12.dp))
-                                                            .background(
-                                                                if (isFocused) pinColor.copy(alpha = if (isDarkTheme) 0.16f else 0.10f)
-                                                                else if (isDarkTheme) Color(0x1C1E293B) else Color(0xFFF1F5F9)
-                                                            )
-                                                            .border(
-                                                                if (isFocused) 1.3.dp else 0.9.dp,
-                                                                pinColor.copy(alpha = if (isFocused) 0.78f else 0.38f),
-                                                                RoundedCornerShape(12.dp)
-                                                            )
-                                                    }
-                                                )
-                                                .clickable {
-                                                    val lat = ev.lat
-                                                    val lng = ev.lng
-                                                    if (lat != null && lng != null) {
-                                                        focusedLocationKey = evKey
-                                                        readonlyMapRef?.let { map ->
-                                                            MapStyleHelper.animateCameraTo(
-                                                                map,
-                                                                lat,
-                                                                lng,
-                                                                zoom = 15.0,
-                                                                durationMs = 520
-                                                            )
-                                                        }
-                                                    }
-                                                }
-                                                .padding(horizontal = 10.dp, vertical = 8.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.SpaceBetween
-                                        ) {
-                                            Row(
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                                modifier = Modifier.weight(1f)
-                                            ) {
-                                                Icon(
-                                                    imageVector = Icons.Default.LocationOn,
-                                                    contentDescription = null,
-                                                    tint = pinColor,
-                                                    modifier = Modifier.size(16.dp)
-                                                )
-                                                Column(modifier = Modifier.weight(1f)) {
-                                                    Text(
-                                                        text = ev.placeName.ifBlank { coordsLabel },
-                                                        fontSize = 12.sp,
-                                                        fontWeight = FontWeight.Bold,
-                                                        color = MaterialTheme.colorScheme.onSurface,
-                                                        maxLines = 1,
-                                                        overflow = TextOverflow.Ellipsis
-                                                    )
-                                                    Text(
-                                                        text = "${if (ev.isFirstStrike) "First Strike" else if (isAr) "روتيني" else "Routine"} • +${ev.count} • ${ev.date} • $coordsLabel",
-                                                        fontSize = 10.sp,
-                                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                        maxLines = 1,
-                                                        overflow = TextOverflow.Ellipsis
-                                                    )
-                                                }
-                                            }
-                                            Icon(
-                                                imageVector = Icons.Default.MyLocation,
-                                                contentDescription = if (isAr) "تركيز على الخريطة" else "Focus on map",
-                                                tint = if (isFocused) pinColor else accentCyan,
-                                                modifier = Modifier.size(16.dp)
-                                            )
-                                        }
-                                    }
+                                    Text(
+                                        text = when {
+                                            isAr -> "لا توجد مواقع مسجلة — يمكن إضافة المواقع من سجل الضربات"
+                                            isFr -> "Aucun lieu enregistré — ajoutez-en depuis le journal des strikes"
+                                            else -> "No locations pinned yet — log locations from Strikes Log"
+                                        },
+                                        fontSize = 12.5.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
                                 }
                             }
                         }
@@ -2743,6 +2565,7 @@ private fun ReadOnlyPersonLocationsMap(
     individualId: Long,
     points: List<MappedStrikePoint>,
     focusedPointKey: String?,
+    focusFlashNonce: Int,
     mapHeight: Dp = 240.dp,
     isDarkTheme: Boolean,
     isAr: Boolean,
@@ -2750,8 +2573,7 @@ private fun ReadOnlyPersonLocationsMap(
     accentCyan: Color,
     accentViolet: Color,
     routineMagenta: Color,
-    onMapReady: (MapLibreMap) -> Unit,
-    onSelectPoint: (MappedStrikePoint) -> Unit
+    onMapReady: (MapLibreMap) -> Unit
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -2766,6 +2588,34 @@ private fun ReadOnlyPersonLocationsMap(
     val textPrimary = if (isDarkTheme) Color(0xFFF8FAFC) else DayTextPrimary
     val customGlassEnabled = LocalLiquidGlassConfig.current.customGlassEnabled
     val firstStrikeDotColor = if (isDarkTheme) NeonAmber else DayOrange
+
+    // Luxury multi-stage arrival flash & continuous soft beacon aura for focused pin
+    val flashAnim = remember(individualId) { Animatable(0f) }
+    LaunchedEffect(focusedPointKey, focusFlashNonce) {
+        if (focusedPointKey != null) {
+            flashAnim.snapTo(0f)
+            flashAnim.animateTo(
+                targetValue = 1f,
+                animationSpec = tween(durationMillis = 1250, easing = FastOutSlowInEasing)
+            )
+        }
+    }
+    val infiniteBeaconTransition = rememberInfiniteTransition(label = "dossier_location_beacon")
+    val breathingPhase by infiniteBeaconTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1700, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "dossier_beacon_breath"
+    )
+    val flashProgress = flashAnim.value
+    val activeCorePop = if (flashProgress in 0.001f..0.999f) {
+        1f + 0.45f * kotlin.math.sin((flashProgress * Math.PI)).toFloat()
+    } else {
+        1f
+    }
 
     Box(
         modifier = Modifier
@@ -2798,11 +2648,23 @@ private fun ReadOnlyPersonLocationsMap(
 
             val mapView = remember(individualId) {
                 MapStyleHelper.createHighPrecisionMapView(context).apply {
+                    isClickable = false
+                    isFocusable = false
+                    // Disable touch panning/dragging directly on MapView so location switches occur only via Prev/Next buttons below
+                    setOnTouchListener { _, _ -> true }
                     onCreate(null)
                     getMapAsync { map ->
                         mapLibreRef = map
                         onMapReady(map)
                         MapStyleHelper.configureHighPrecisionMap(map, context)
+                        map.uiSettings.apply {
+                            isScrollGesturesEnabled = false
+                            isZoomGesturesEnabled = false
+                            isRotateGesturesEnabled = false
+                            isTiltGesturesEnabled = false
+                            isDoubleTapGesturesEnabled = false
+                            isQuickZoomGesturesEnabled = false
+                        }
                         val anchor = latestPoints.firstOrNull()
                         if (anchor != null) {
                             map.cameraPosition = CameraPosition.Builder()
@@ -2847,20 +2709,6 @@ private fun ReadOnlyPersonLocationsMap(
                             }
                         }
 
-                        map.addOnMapClickListener { tapPoint ->
-                            val candidate = MapStyleHelper.findNearestStrikePoint(
-                                tapLat = tapPoint.latitude,
-                                tapLng = tapPoint.longitude,
-                                points = latestPoints,
-                                zoomLevel = map.cameraPosition.zoom
-                            )
-                            if (candidate != null) {
-                                onSelectPoint(candidate)
-                                true
-                            } else {
-                                false
-                            }
-                        }
                         map.addOnCameraMoveListener { projectionTick++ }
                         map.addOnCameraIdleListener { projectionTick++ }
                     }
@@ -2897,12 +2745,12 @@ private fun ReadOnlyPersonLocationsMap(
                 modifier = Modifier.fillMaxSize()
             )
 
-            // Read-Only Screen-Projected Interactive Dots (Tap ONLY focuses camera, zero edit)
+            // Read-Only Screen-Projected Pins + Luxury Focus Flash Beacon (non-tappable; controlled solely by Prev/Next buttons below)
             val tick = projectionTick
             val liveMap = mapLibreRef
             if (liveMap != null && mapSizePx.width > 0 && mapSizePx.height > 0 && tick >= 0) {
                 val density = LocalDensity.current
-                val halfHitPx = with(density) { 24.dp.toPx() }
+                val halfDotPx = with(density) { 24.dp.toPx() }
                 points.forEach { pt ->
                     val screenPt = try {
                         liveMap.projection.toScreenLocation(LatLng(pt.lat, pt.lng))
@@ -2912,39 +2760,50 @@ private fun ReadOnlyPersonLocationsMap(
                     if (screenPt != null &&
                         screenPt.x.isFinite() &&
                         screenPt.y.isFinite() &&
-                        screenPt.x >= -24f &&
-                        screenPt.x <= mapSizePx.width + 24f &&
-                        screenPt.y >= -24f &&
-                        screenPt.y <= mapSizePx.height + 24f
+                        screenPt.x >= -48f &&
+                        screenPt.x <= mapSizePx.width + 48f &&
+                        screenPt.y >= -48f &&
+                        screenPt.y <= mapSizePx.height + 48f
                     ) {
                         val isFocused = focusedPointKey == pt.key
                         val dotColor = if (pt.isFirstStrike) firstStrikeDotColor else routineMagenta
+                        val secondaryFlashAccent = if (pt.isFirstStrike) accentCyan else accentViolet
                         Box(
                             modifier = Modifier
                                 .offset {
                                     IntOffset(
-                                        (screenPt.x - halfHitPx).roundToInt(),
-                                        (screenPt.y - halfHitPx).roundToInt()
+                                        (screenPt.x - halfDotPx).roundToInt(),
+                                        (screenPt.y - halfDotPx).roundToInt()
                                     )
                                 }
                                 .size(48.dp)
-                                .clip(CircleShape)
-                                .clickable { onSelectPoint(pt) }
                                 .testTag("readonly_map_dot_${pt.key}"),
                             contentAlignment = Alignment.Center
                         ) {
+                            if (isFocused) {
+                                LuxuryLocationFlashBeacon(
+                                    primaryColor = dotColor,
+                                    secondaryAccent = secondaryFlashAccent,
+                                    flashProgress = flashProgress,
+                                    breathingPhase = breathingPhase,
+                                    modifier = Modifier
+                                        .requiredSize(116.dp)
+                                        .testTag("readonly_map_focus_flash_${pt.key}")
+                                )
+                            } else {
+                                Box(
+                                    modifier = Modifier
+                                        .size(13.dp)
+                                        .clip(CircleShape)
+                                        .background(dotColor.copy(alpha = 0.18f))
+                                )
+                            }
                             Box(
                                 modifier = Modifier
-                                    .size(if (isFocused) 18.dp else 13.dp)
-                                    .clip(CircleShape)
-                                    .background(dotColor.copy(alpha = if (isFocused) 0.35f else 0.18f))
-                            )
-                            Box(
-                                modifier = Modifier
-                                    .size(if (isFocused) 11.dp else 9.dp)
+                                    .size((if (isFocused) 11.dp * activeCorePop else 9.dp))
                                     .clip(CircleShape)
                                     .background(dotColor)
-                                    .border(1.4.dp, Color.White, CircleShape)
+                                    .border(1.5.dp, Color.White, CircleShape)
                             )
                         }
                     }
@@ -2971,6 +2830,7 @@ private fun ReadOnlyPersonLocationsMap(
                 points.forEachIndexed { idx, pt ->
                     val isFocused = focusedPointKey == pt.key
                     val dotColor = if (pt.isFirstStrike) firstStrikeDotColor else routineMagenta
+                    val secondaryFlashAccent = if (pt.isFirstStrike) accentCyan else accentViolet
                     Box(
                         modifier = Modifier
                             .align(Alignment.TopStart)
@@ -2979,14 +2839,23 @@ private fun ReadOnlyPersonLocationsMap(
                                 top = (44 + ((idx * 38) % 140)).dp
                             )
                             .size(48.dp)
-                            .clip(CircleShape)
-                            .clickable { onSelectPoint(pt) }
                             .testTag("readonly_map_dot_${pt.key}"),
                         contentAlignment = Alignment.Center
                     ) {
+                        if (isFocused) {
+                            LuxuryLocationFlashBeacon(
+                                primaryColor = dotColor,
+                                secondaryAccent = secondaryFlashAccent,
+                                flashProgress = flashProgress,
+                                breathingPhase = breathingPhase,
+                                modifier = Modifier
+                                    .requiredSize(116.dp)
+                                    .testTag("readonly_map_focus_flash_${pt.key}")
+                            )
+                        }
                         Box(
                             modifier = Modifier
-                                .size(if (isFocused) 13.dp else 10.dp)
+                                .size(if (isFocused) 13.dp * activeCorePop else 10.dp)
                                 .clip(CircleShape)
                                 .background(dotColor)
                                 .border(1.4.dp, Color.White, CircleShape)
@@ -3094,6 +2963,129 @@ private fun ReadOnlyPersonLocationsMap(
                 fontWeight = FontWeight.Bold,
                 color = accentViolet
             )
+        }
+    }
+}
+
+@Composable
+private fun LuxuryLocationFlashBeacon(
+    primaryColor: Color,
+    secondaryAccent: Color,
+    flashProgress: Float,
+    breathingPhase: Float,
+    modifier: Modifier = Modifier
+) {
+    Canvas(modifier = modifier) {
+        val center = Offset(size.width / 2f, size.height / 2f)
+        val maxR = size.minDimension * 0.48f
+
+        // 1. Subtle continuous luxury beacon halo on the currently active pin
+        val idleRadius = 9.dp.toPx() + breathingPhase * 5.5.dp.toPx()
+        val idleAlpha = (0.38f - breathingPhase * 0.24f).coerceIn(0.10f, 0.40f)
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(
+                    primaryColor.copy(alpha = idleAlpha),
+                    secondaryAccent.copy(alpha = idleAlpha * 0.45f),
+                    Color.Transparent
+                ),
+                center = center,
+                radius = idleRadius + 5.dp.toPx()
+            ),
+            radius = idleRadius + 5.dp.toPx(),
+            center = center
+        )
+        drawCircle(
+            color = primaryColor.copy(alpha = (idleAlpha + 0.18f).coerceIn(0f, 0.75f)),
+            radius = idleRadius,
+            center = center,
+            style = Stroke(width = 1.4.dp.toPx())
+        )
+
+        // 2. Multi-stage luxury arrival flash shockwave when switching locations
+        if (flashProgress in 0.001f..0.999f) {
+            val bellPeak = kotlin.math.sin((flashProgress.coerceIn(0f, 1f) * Math.PI)).toFloat()
+
+            // A) Volumetric radial flash bloom
+            val bloomRadius = (10.dp.toPx() + maxR * 0.80f * flashProgress).coerceAtLeast(1f)
+            val bloomAlpha = (bellPeak * 0.68f).coerceIn(0f, 0.72f)
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        Color.White.copy(alpha = bloomAlpha),
+                        primaryColor.copy(alpha = bloomAlpha * 0.75f),
+                        secondaryAccent.copy(alpha = bloomAlpha * 0.28f),
+                        Color.Transparent
+                    ),
+                    center = center,
+                    radius = bloomRadius
+                ),
+                radius = bloomRadius,
+                center = center
+            )
+
+            // B) Primary expanding neon/gold shockwave ring
+            val wave1Radius = 6.dp.toPx() + (maxR - 6.dp.toPx()) * flashProgress
+            val wave1Alpha = ((1f - flashProgress) * 0.94f).coerceIn(0f, 1f)
+            drawCircle(
+                color = primaryColor.copy(alpha = wave1Alpha),
+                radius = wave1Radius,
+                center = center,
+                style = Stroke(
+                    width = (3.4.dp.toPx() * (1f - flashProgress * 0.76f)).coerceAtLeast(0.7.dp.toPx())
+                )
+            )
+
+            // C) Delayed prismatic inner shimmer ring
+            val wave2T = ((flashProgress - 0.18f) / 0.82f).coerceIn(0f, 1f)
+            if (wave2T > 0.001f) {
+                val wave2Radius = 5.dp.toPx() + (maxR * 0.74f - 5.dp.toPx()) * wave2T
+                val wave2Alpha = ((1f - wave2T) * 0.86f).coerceIn(0f, 1f)
+                drawCircle(
+                    color = Color.White.copy(alpha = wave2Alpha * 0.88f),
+                    radius = wave2Radius,
+                    center = center,
+                    style = Stroke(
+                        width = (2.2.dp.toPx() * (1f - wave2T * 0.65f)).coerceAtLeast(0.6.dp.toPx())
+                    )
+                )
+            }
+
+            // D) 4-point starlight + diagonal diamond flare at peak
+            val rayLength = 22.dp.toPx() * bellPeak
+            val rayAlpha = (bellPeak * 0.90f).coerceIn(0f, 1f)
+            if (rayLength > 2f) {
+                val mainStroke = 2.0.dp.toPx()
+                drawLine(
+                    color = Color.White.copy(alpha = rayAlpha),
+                    start = Offset(center.x - rayLength, center.y),
+                    end = Offset(center.x + rayLength, center.y),
+                    strokeWidth = mainStroke,
+                    cap = StrokeCap.Round
+                )
+                drawLine(
+                    color = Color.White.copy(alpha = rayAlpha),
+                    start = Offset(center.x, center.y - rayLength),
+                    end = Offset(center.x, center.y + rayLength),
+                    strokeWidth = mainStroke,
+                    cap = StrokeCap.Round
+                )
+                val diagLength = rayLength * 0.56f
+                drawLine(
+                    color = primaryColor.copy(alpha = rayAlpha * 0.85f),
+                    start = Offset(center.x - diagLength, center.y - diagLength),
+                    end = Offset(center.x + diagLength, center.y + diagLength),
+                    strokeWidth = 1.4.dp.toPx(),
+                    cap = StrokeCap.Round
+                )
+                drawLine(
+                    color = primaryColor.copy(alpha = rayAlpha * 0.85f),
+                    start = Offset(center.x + diagLength, center.y - diagLength),
+                    end = Offset(center.x - diagLength, center.y + diagLength),
+                    strokeWidth = 1.4.dp.toPx(),
+                    cap = StrokeCap.Round
+                )
+            }
         }
     }
 }

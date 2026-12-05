@@ -219,30 +219,66 @@ class StrikerDetailScreenTest {
         }
         composeRule.onNodeWithTag("person_yearly_strikes_panel_$personId").performScrollTo().assertIsDisplayed()
 
-        // Locations tab shows Fixed-Map Split View: pinned map above independently scrollable locations list
+        // Locations tab shows touch-locked map with ONLY Prev/Next switcher buttons below (Registered Strike Points list removed)
         composeRule.onNodeWithTag("detail_section_tab_locations").performScrollTo().performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("person_first_strike_location_panel_$personId").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("badge_geospatial_view_only_$personId").assertIsDisplayed()
         val fixedMapBounds = composeRule.onNodeWithTag("geospatial_readonly_map_$personId").performScrollTo().assertIsDisplayed().getBoundsInRoot()
-        val scrollListBounds = composeRule.onNodeWithTag("geospatial_locations_scroll_list").assertIsDisplayed().getBoundsInRoot()
-        assertTrue(
-            "Fixed map ($fixedMapBounds) must sit above independently scrollable locations list ($scrollListBounds)",
-            fixedMapBounds.bottom < scrollListBounds.top
-        )
+        assertEquals(0, composeRule.onAllNodesWithTag("geospatial_locations_scroll_list").fetchSemanticsNodes().size)
+        assertEquals(0, composeRule.onAllNodesWithTag("readonly_location_item_${mappedEvent.id}").fetchSemanticsNodes().size)
         assertEquals(0, composeRule.onAllNodesWithTag("btn_edit_person_location_$personId").fetchSemanticsNodes().size)
+
+        // Prev/Next switcher buttons must sit below the map and satisfy >= 48.dp touch targets
+        val prevBtnBounds = composeRule.onNodeWithTag("geospatial_prev_point_btn").assertIsDisplayed().getBoundsInRoot()
+        val nextBtnBounds = composeRule.onNodeWithTag("geospatial_next_point_btn").assertIsDisplayed().getBoundsInRoot()
+        assertTrue(
+            "Prev/Next switcher buttons must sit below the map",
+            prevBtnBounds.top >= fixedMapBounds.bottom && nextBtnBounds.top >= fixedMapBounds.bottom
+        )
+        assertTrue(
+            "Prev/Next switcher buttons must be >= 48.dp",
+            (prevBtnBounds.right - prevBtnBounds.left).value >= 47.5f &&
+                (prevBtnBounds.bottom - prevBtnBounds.top).value >= 47.5f &&
+                (nextBtnBounds.right - nextBtnBounds.left).value >= 47.5f &&
+                (nextBtnBounds.bottom - nextBtnBounds.top).value >= 47.5f
+        )
+
+        // Initial focused point is the mapped strike event ("El Biar Park") with luxury flash beacon attached
+        composeRule.onNode(
+            hasTestTag("person_first_strike_location_panel_$personId") and
+                hasAnyDescendant(hasText("El Biar Park", substring = true)),
+            useUnmergedTree = true
+        ).assertIsDisplayed()
+        composeRule.onNodeWithTag("readonly_map_focus_flash_ev_${mappedEvent.id}", useUnmergedTree = true).assertIsDisplayed()
+        assertEquals(0, composeRule.onAllNodesWithTag("readonly_map_focus_flash_ind_$personId", useUnmergedTree = true).fetchSemanticsNodes().size)
+
+        // Tapping another dot directly on the map must NOT change the focused location (buttons below are the only way)
+        composeRule.onNodeWithTag("readonly_map_dot_ind_$personId", useUnmergedTree = true).performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("readonly_map_focus_flash_ev_${mappedEvent.id}", useUnmergedTree = true).assertIsDisplayed()
+        assertEquals(0, composeRule.onAllNodesWithTag("readonly_map_focus_flash_ind_$personId", useUnmergedTree = true).fetchSemanticsNodes().size)
+
+        // Clicking Next switches to "Algiers Center" and triggers the luxury flash beacon on the newly selected point
+        composeRule.onNodeWithTag("geospatial_next_point_btn").performClick()
+        composeRule.waitForIdle()
         composeRule.onNode(
             hasTestTag("person_first_strike_location_panel_$personId") and
                 hasAnyDescendant(hasText("Algiers Center", substring = true)),
             useUnmergedTree = true
         ).assertIsDisplayed()
-        // Prev/Next quick-step buttons cycle between mapped points without scrolling
-        composeRule.onNodeWithTag("geospatial_next_point_btn").assertIsDisplayed().performClick()
-        composeRule.onNodeWithTag("geospatial_prev_point_btn").assertIsDisplayed().performClick()
-        // Clicking saved location item on Geospatial Locations only focuses map (must NOT open edit dialog) and keeps map visible
-        composeRule.onNodeWithTag("readonly_location_item_${mappedEvent.id}").performScrollTo().performClick()
+        composeRule.onNodeWithTag("readonly_map_focus_flash_ind_$personId", useUnmergedTree = true).assertIsDisplayed()
+        assertEquals(0, composeRule.onAllNodesWithTag("readonly_map_focus_flash_ev_${mappedEvent.id}", useUnmergedTree = true).fetchSemanticsNodes().size)
+
+        // Clicking Prev cycles back to "El Biar Park" and moves the focus flash beacon back
+        composeRule.onNodeWithTag("geospatial_prev_point_btn").performClick()
         composeRule.waitForIdle()
-        composeRule.onNodeWithTag("geospatial_readonly_map_$personId").assertIsDisplayed()
+        composeRule.onNode(
+            hasTestTag("person_first_strike_location_panel_$personId") and
+                hasAnyDescendant(hasText("El Biar Park", substring = true)),
+            useUnmergedTree = true
+        ).assertIsDisplayed()
+        composeRule.onNodeWithTag("readonly_map_focus_flash_ev_${mappedEvent.id}", useUnmergedTree = true).assertIsDisplayed()
         assertEquals(0, composeRule.onAllNodesWithTag("first_strike_picker_dialog").fetchSemanticsNodes().size)
         assertEquals(0, composeRule.onAllNodesWithTag("person_specs_panel_$personId").fetchSemanticsNodes().size)
 
