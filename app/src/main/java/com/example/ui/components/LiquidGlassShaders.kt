@@ -516,6 +516,7 @@ fun Modifier.liquidGlassSurface(
     isInnerPanel: Boolean = false,
     configOverride: LiquidGlassConfig? = null,
     cornerRadiusOverrideDp: Dp? = null,
+    isDarkened: Boolean = false,
     forceGlass: Boolean = false
 ): Modifier = composed {
     val activeConfig = (configOverride ?: LocalLiquidGlassConfig.current).clamped()
@@ -524,6 +525,7 @@ fun Modifier.liquidGlassSurface(
     }
 
     val dark = isDarkTheme ?: LocalAppDarkTheme.current
+    val effectiveDarkSurface = dark || isDarkened
     val resolvedAccent = accentColor ?: if (dark) NeonCyan else DayCyan
     val resolvedSecondary = secondaryColor ?: if (dark) NeonViolet else DayPurple
     val effectiveCornerDp = cornerRadiusOverrideDp ?: if (isButton) {
@@ -535,9 +537,16 @@ fun Modifier.liquidGlassSurface(
     val density = LocalDensity.current
     val layoutDirection = androidx.compose.ui.platform.LocalLayoutDirection.current
     val cornerPx = with(density) { effectiveCornerDp.toPx() }
-    val tintColor = if (dark) Color(0xFF0B162C) else Color(0xFFF6FAFF)
+    val tintColor = when {
+        isDarkened -> Color(0xFF040914)
+        dark -> Color(0xFF0B162C)
+        else -> Color(0xFFF6FAFF)
+    }
 
     val effectiveTintScrim = when {
+        isDarkened && selected -> 0.80f
+        isDarkened && isInnerPanel -> 0.68f
+        isDarkened -> 0.74f
         selected -> (activeConfig.tintScrim + 0.14f).coerceIn(0.18f, 0.85f)
         isInnerPanel -> (activeConfig.tintScrim * 0.60f).coerceIn(0.06f, 0.48f)
         else -> activeConfig.tintScrim
@@ -568,7 +577,8 @@ fun Modifier.liquidGlassSurface(
         else -> rawBorderAlpha
     }
     val glassBorderBrush = remember(
-        dark,
+        effectiveDarkSurface,
+        isDarkened,
         resolvedAccent,
         resolvedSecondary,
         activeConfig.dispersion,
@@ -580,7 +590,7 @@ fun Modifier.liquidGlassSurface(
             selected -> Brush.linearGradient(
                 colors = listOf(
                     resolvedAccent.copy(alpha = 0.95f),
-                    Color.White.copy(alpha = if (dark) 0.72f else 0.92f),
+                    Color.White.copy(alpha = if (effectiveDarkSurface) 0.72f else 0.92f),
                     resolvedAccent.copy(alpha = borderAlpha)
                 )
             )
@@ -640,13 +650,17 @@ fun Modifier.liquidGlassSurface(
                 null
             }
 
-            val fallbackFillAlpha = (
-                effectiveTintScrim * 0.82f +
-                    effectiveBlurNorm * 0.10f +
-                    (if (isInnerPanel) 0.08f else if (dark) 0.16f else 0.24f)
-                ).coerceIn(0.10f, 0.78f)
+            val fallbackFillAlpha = if (isDarkened) {
+                (effectiveTintScrim * 0.90f + effectiveBlurNorm * 0.08f).coerceIn(0.66f, 0.86f)
+            } else {
+                (
+                    effectiveTintScrim * 0.82f +
+                        effectiveBlurNorm * 0.10f +
+                        (if (isInnerPanel) 0.08f else if (dark) 0.16f else 0.24f)
+                    ).coerceIn(0.10f, 0.78f)
+            }
             val midAccentAlpha = when {
-                selected -> if (dark) 0.34f else 0.26f
+                selected -> if (effectiveDarkSurface) 0.34f else 0.26f
                 isInnerPanel -> (fallbackFillAlpha * 0.28f + effectiveAccentGlow * 0.08f).coerceIn(0.05f, 0.32f)
                 else -> (fallbackFillAlpha * 0.42f + effectiveAccentGlow * 0.14f).coerceIn(0.08f, 0.45f)
             }

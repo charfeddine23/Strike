@@ -1194,7 +1194,7 @@ private fun InventoryShieldCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .minimumInteractiveComponentSize()
-                        .height(38.dp)
+                        .heightIn(min = 48.dp)
                         .testTag(activateBtnTag)
                 ) {
                     Text(
@@ -1499,7 +1499,7 @@ private fun InventoryPotionCard(
                         modifier = Modifier
                             .fillMaxWidth()
                             .minimumInteractiveComponentSize()
-                            .height(38.dp)
+                            .heightIn(min = 48.dp)
                             .testTag(activateBtnTag)
                     ) {
                         Text(
@@ -1720,7 +1720,7 @@ private fun EternalResurgenceLegendaryCard(
                         modifier = Modifier
                             .fillMaxWidth()
                             .minimumInteractiveComponentSize()
-                            .height(38.dp)
+                            .heightIn(min = 48.dp)
                             .testTag("inv_activate_potion_eternal"),
                         shape = RoundedCornerShape(10.dp),
                         colors = ButtonDefaults.buttonColors(
@@ -1971,7 +1971,7 @@ private fun InventoryTitleCard(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .minimumInteractiveComponentSize()
-                                .height(38.dp)
+                                .heightIn(min = 48.dp)
                                 .testTag("inv_activate_title_${title.id}")
                         ) {
                             Text(
@@ -2314,7 +2314,7 @@ private fun InventoryAvatarCard(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .minimumInteractiveComponentSize()
-                                .height(38.dp)
+                                .heightIn(min = 48.dp)
                                 .testTag("inv_activate_avatar_${avatar.id}")
                         ) {
                             Text(

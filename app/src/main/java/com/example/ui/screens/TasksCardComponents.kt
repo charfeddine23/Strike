@@ -885,7 +885,7 @@ fun TaskItemCard(
                             ),
                             modifier = Modifier
                                 .minimumInteractiveComponentSize()
-                                .height(36.dp)
+                                .heightIn(min = 48.dp)
                                 .testTag("btn_skip_task_${task.id}")
                         ) {
                             SkipKeyShapeIcon(
@@ -923,23 +923,24 @@ fun PeriodFilterChip(
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
+    val baseSurface = Color(0xFF060D1E)
     val bgColor = if (isSelected) {
-        accentColor.copy(alpha = if (isDarkTheme) 0.22f else 0.15f)
+        accentColor.copy(alpha = 0.26f).compositeOver(baseSurface)
     } else {
-        Color.Transparent
+        Color(0x94081020)
     }
-    val borderColor = if (isSelected) accentColor.copy(alpha = 0.75f) else Color.Transparent
+    val borderColor = if (isSelected) accentColor.copy(alpha = 0.85f) else Color(0x2238BDF8)
     val textColor = when {
         isSelected -> accentColor
-        isDarkTheme -> Color(0xFF94A3B8)
-        else -> DayTextSecondary
+        isDarkTheme -> Color(0xFFCBD5E1)
+        else -> Color(0xFFE2E8F0)
     }
 
     val customGlassEnabled = LocalLiquidGlassConfig.current.customGlassEnabled
     Row(
         modifier = modifier
             .minimumInteractiveComponentSize()
-            .height(36.dp)
+            .heightIn(min = 48.dp)
             .then(
                 if (customGlassEnabled) {
                     Modifier.liquidGlassSurface(
@@ -948,17 +949,18 @@ fun PeriodFilterChip(
                         isButton = true,
                         selected = isSelected,
                         isInnerPanel = true,
+                        isDarkened = true,
                         cornerRadiusOverrideDp = 11.dp
                     )
                 } else {
                     Modifier
                         .clip(RoundedCornerShape(11.dp))
                         .background(bgColor)
-                        .border(if (isSelected) 1.dp else 0.dp, borderColor, RoundedCornerShape(11.dp))
+                        .border(if (isSelected) 1.dp else 0.7.dp, borderColor, RoundedCornerShape(11.dp))
                 }
             )
             .clickable(onClick = onClick)
-            .padding(horizontal = 8.dp),
+            .padding(horizontal = 8.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center
     ) {
@@ -967,7 +969,7 @@ fun PeriodFilterChip(
                 modifier = Modifier
                     .size(6.dp)
                     .clip(CircleShape)
-                    .background(if (isDarkTheme) ElectricMint else DayEmerald)
+                    .background(ElectricMint)
             )
             Spacer(modifier = Modifier.width(5.dp))
         }
@@ -990,22 +992,22 @@ fun FilterChipTiny(
     isDarkTheme: Boolean = LocalAppDarkTheme.current,
     onClick: () -> Unit
 ) {
-    val amberAccent = if (isDarkTheme) NeonAmber else DayOrange
-    val baseSurface = if (isDarkTheme) Color(0xFF0D1628) else Color(0xFFFFFFFF)
+    val amberAccent = if (isDarkTheme) NeonAmber else Color(0xFFFBBF24)
+    val baseSurface = Color(0xFF060D1D)
     val bgColor = if (selected) {
-        amberAccent.copy(alpha = if (isDarkTheme) 0.22f else 0.15f).compositeOver(baseSurface)
+        amberAccent.copy(alpha = 0.24f).compositeOver(baseSurface)
     } else {
-        Color.Transparent
+        Color(0x94091224)
     }
-    val borderColor = when {
-        selected -> amberAccent.copy(alpha = 0.8f)
-        isDarkTheme -> Color(0x28FFFFFF)
-        else -> Color(0xFFCBD5E1)
+    val borderColor = if (selected) {
+        amberAccent.copy(alpha = 0.85f)
+    } else {
+        Color(0x33FFFFFF)
     }
     val textColor = when {
         selected -> amberAccent
-        isDarkTheme -> Color(0xFF94A3B8)
-        else -> DayTextSecondary
+        isDarkTheme -> Color(0xFFCBD5E1)
+        else -> Color(0xFFE2E8F0)
     }
 
     val customGlassEnabled = LocalLiquidGlassConfig.current.customGlassEnabled
@@ -1021,6 +1023,7 @@ fun FilterChipTiny(
                         isButton = true,
                         selected = selected,
                         isInnerPanel = true,
+                        isDarkened = true,
                         cornerRadiusOverrideDp = 9.dp
                     )
                 } else {

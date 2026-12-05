@@ -23,9 +23,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.HourglassTop
-import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
@@ -42,6 +42,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -165,12 +166,12 @@ fun TasksLedgerContent(
         )
     }
 
-    val emeraldTone = if (isDarkTheme) NeonEmerald else DayEmerald
-    val cyanTone = if (isDarkTheme) NeonCyan else DayCyan
-    val violetTone = if (isDarkTheme) NeonViolet else DayPurple
-    val orangeTone = if (isDarkTheme) WarmFireOrange else DayOrange
-    val amberTone = if (isDarkTheme) NeonAmber else DayOrange
-    val aquaTone = if (isDarkTheme) NeonAqua else DayCyan
+    val darkenedEmeraldTone = if (isDarkTheme) NeonEmerald else Color(0xFF34D399)
+    val darkenedCyanTone = if (isDarkTheme) NeonCyan else Color(0xFF38BDF8)
+    val darkenedVioletTone = if (isDarkTheme) NeonViolet else Color(0xFFC084FC)
+    val darkenedOrangeTone = if (isDarkTheme) WarmFireOrange else Color(0xFFFB923C)
+    val darkenedAmberTone = if (isDarkTheme) NeonAmber else Color(0xFFFBBF24)
+    val darkenedAquaTone = if (isDarkTheme) NeonAqua else Color(0xFF22D3EE)
     val mutedColor = if (isDarkTheme) Color(0xFF94A3B8) else DayTextSecondary
 
     val scaffoldPadding = LocalScaffoldContentPadding.current
@@ -227,7 +228,7 @@ fun TasksLedgerContent(
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Icon(
-                            imageVector = Icons.Default.MenuBook,
+                            imageVector = Icons.AutoMirrored.Filled.MenuBook,
                             contentDescription = null,
                             tint = mutedColor,
                             modifier = Modifier.size(38.dp)
@@ -314,7 +315,7 @@ fun TasksLedgerContent(
                         else -> "Completed Tasks"
                     },
                     icon = Icons.Default.CheckCircle,
-                    accentColor = emeraldTone,
+                    accentColor = darkenedEmeraldTone,
                     selected = statusFilter == 1,
                     isDarkTheme = isDarkTheme,
                     testTag = "ledger_stat_completed",
@@ -333,7 +334,7 @@ fun TasksLedgerContent(
                         else -> "Uncompleted Tasks"
                     },
                     icon = Icons.Default.HourglassTop,
-                    accentColor = cyanTone,
+                    accentColor = darkenedCyanTone,
                     selected = statusFilter == 2,
                     isDarkTheme = isDarkTheme,
                     testTag = "ledger_stat_uncompleted",
@@ -360,7 +361,7 @@ fun TasksLedgerContent(
                         else -> "Daily ($dailyCount)"
                     },
                     selected = periodFilter == TaskPeriod.DAILY,
-                    accentColor = cyanTone,
+                    accentColor = darkenedCyanTone,
                     isDarkTheme = isDarkTheme,
                     testTag = "ledger_period_daily",
                     onClick = {
@@ -375,7 +376,7 @@ fun TasksLedgerContent(
                         else -> "Weekly ($weeklyCount)"
                     },
                     selected = periodFilter == TaskPeriod.WEEKLY,
-                    accentColor = violetTone,
+                    accentColor = darkenedVioletTone,
                     isDarkTheme = isDarkTheme,
                     testTag = "ledger_period_weekly",
                     onClick = {
@@ -390,7 +391,7 @@ fun TasksLedgerContent(
                         else -> "Monthly ($monthlyCount)"
                     },
                     selected = periodFilter == TaskPeriod.MONTHLY,
-                    accentColor = orangeTone,
+                    accentColor = darkenedOrangeTone,
                     isDarkTheme = isDarkTheme,
                     testTag = "ledger_period_monthly",
                     onClick = {
@@ -405,7 +406,7 @@ fun TasksLedgerContent(
                         else -> "Eternal ($eternalCount)"
                     },
                     selected = periodFilter == TaskPeriod.YEARLY,
-                    accentColor = amberTone,
+                    accentColor = darkenedAmberTone,
                     isDarkTheme = isDarkTheme,
                     testTag = "ledger_period_eternal",
                     onClick = {
@@ -420,7 +421,7 @@ fun TasksLedgerContent(
                         else -> "All (${entries.size})"
                     },
                     selected = periodFilter == null,
-                    accentColor = aquaTone,
+                    accentColor = darkenedAquaTone,
                     isDarkTheme = isDarkTheme,
                     testTag = "ledger_period_all",
                     onClick = {
@@ -445,21 +446,13 @@ private fun LedgerCountContainer(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val bgBrush = if (isDarkTheme) {
-        Brush.verticalGradient(
-            listOf(
-                accentColor.copy(alpha = if (selected) 0.24f else 0.12f),
-                Color(0xCC0D1525)
-            )
+    val darkenedBase = Color(0xFF050B18)
+    val bgBrush = Brush.verticalGradient(
+        listOf(
+            accentColor.copy(alpha = if (selected) 0.28f else 0.14f).compositeOver(darkenedBase),
+            if (isDarkTheme) Color(0xF0030712) else Color(0xED081020)
         )
-    } else {
-        Brush.verticalGradient(
-            listOf(
-                if (selected) accentColor.copy(alpha = 0.14f) else DayGlassSurface,
-                if (selected) accentColor.copy(alpha = 0.08f) else DayGlassSurfaceElevated
-            )
-        )
-    }
+    )
     val customGlassEnabled = LocalLiquidGlassConfig.current.customGlassEnabled
     Row(
         modifier = modifier
@@ -471,6 +464,7 @@ private fun LedgerCountContainer(
                         isDarkTheme = isDarkTheme,
                         isButton = true,
                         selected = selected,
+                        isDarkened = true,
                         cornerRadiusOverrideDp = 14.dp
                     )
                 } else {
@@ -479,7 +473,7 @@ private fun LedgerCountContainer(
                         .background(bgBrush)
                         .border(
                             width = if (selected) 1.5.dp else 1.dp,
-                            color = if (selected) accentColor else accentColor.copy(alpha = 0.45f),
+                            color = if (selected) accentColor else accentColor.copy(alpha = 0.52f),
                             shape = RoundedCornerShape(14.dp)
                         )
                 }
@@ -502,7 +496,7 @@ private fun LedgerCountContainer(
                 text = label,
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,
-                color = if (isDarkTheme) Color(0xFFE2E8F0) else DayTextPrimary,
+                color = if (isDarkTheme) Color(0xFFE2E8F0) else Color(0xFFF1F5F9),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -511,7 +505,7 @@ private fun LedgerCountContainer(
             modifier = Modifier
                 .size(32.dp)
                 .clip(RoundedCornerShape(10.dp))
-                .background(accentColor.copy(alpha = 0.16f)),
+                .background(accentColor.copy(alpha = 0.20f)),
             contentAlignment = Alignment.Center
         ) {
             Icon(
@@ -533,9 +527,11 @@ private fun LedgerPeriodChip(
     testTag: String,
     onClick: () -> Unit
 ) {
-    val unselectedBg = if (isDarkTheme) Color(0x33162033) else DayGlassSurface
-    val unselectedBorder = if (isDarkTheme) Color(0x26FFFFFF) else Color(0xFFCBD5E1)
-    val unselectedText = if (isDarkTheme) Color(0xFF94A3B8) else DayTextSecondary
+    val darkenedBase = Color(0xFF050B18)
+    val unselectedBg = if (isDarkTheme) Color(0xD8050B18) else Color(0xE20A1324)
+    val selectedBg = accentColor.copy(alpha = 0.26f).compositeOver(darkenedBase)
+    val unselectedBorder = accentColor.copy(alpha = 0.34f)
+    val unselectedText = if (isDarkTheme) Color(0xFFCBD5E1) else Color(0xFFE2E8F0)
 
     val customGlassEnabled = LocalLiquidGlassConfig.current.customGlassEnabled
     Box(
@@ -549,12 +545,13 @@ private fun LedgerPeriodChip(
                         isDarkTheme = isDarkTheme,
                         isButton = true,
                         selected = selected,
+                        isDarkened = true,
                         cornerRadiusOverrideDp = 10.dp
                     )
                 } else {
                     Modifier
                         .clip(RoundedCornerShape(10.dp))
-                        .background(if (selected) accentColor.copy(alpha = if (isDarkTheme) 0.22f else 0.14f) else unselectedBg)
+                        .background(if (selected) selectedBg else unselectedBg)
                         .border(
                             width = if (selected) 1.2.dp else 1.dp,
                             color = if (selected) accentColor else unselectedBorder,

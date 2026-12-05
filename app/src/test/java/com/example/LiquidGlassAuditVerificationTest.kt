@@ -19,8 +19,10 @@ import com.example.data.local.SecurityPreferences
 import com.example.data.model.Individual
 import com.example.data.model.StrikeEvent
 import com.example.data.profile.ProfileManager
+import com.example.data.profile.ProfileMasterInventory
 import com.example.data.repository.IndividualRepository
 import com.example.data.roadmap.RoadmapManager
+import com.example.data.roadmap.TaskPools
 import com.example.data.roadmap.XpCalculationEngine
 import com.example.data.update.AppUpdateManager
 import com.example.data.update.AppUpdateState
@@ -156,6 +158,10 @@ class LiquidGlassAuditVerificationTest {
         val goldLum = 0.2126f * dayGold.red + 0.7152f * dayGold.green + 0.0722f * dayGold.blue
         assertTrue("Expected readable Day silver luminance < 0.50, was $silverLum", silverLum < 0.50f)
         assertTrue("Expected readable Day gold luminance < 0.50, was $goldLum", goldLum < 0.50f)
+
+        assertEquals(700, TaskPools.TOTAL_STATIONS_COUNT)
+        assertEquals(20, ProfileMasterInventory.MASTER_AVATARS.size)
+        assertEquals(51, ProfileMasterInventory.MASTER_TITLES.size + 1)
     }
 
     @Test
@@ -205,7 +211,13 @@ class LiquidGlassAuditVerificationTest {
             id
         }
 
-        // 1. Light Custom Glass Home -> Tasks Hub -> Ledger (48dp chips) -> XP Logs
+        // 0. Light Custom Glass Heatmap -> verify darkened Map Style & Layers button before entering app
+        composeRule.waitForIdle()
+        if (composeRule.onAllNodesWithTag("heatmap_layers_btn").fetchSemanticsNodes().isNotEmpty()) {
+            assertMinTouchTarget48dp("heatmap_layers_btn")
+        }
+
+        // 1. Light Custom Glass Home -> Tasks Hub (darkened 48dp tabs & period chips) -> Ledger (darkened 48dp stats & chips) -> XP Logs
         enterMainAppFromHeatmap()
         composeRule.onNodeWithTag("home_screen").assertIsDisplayed()
 
@@ -213,11 +225,17 @@ class LiquidGlassAuditVerificationTest {
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("tasks_screen").assertIsDisplayed()
         assertMinTouchTarget48dp("tasks_hub_tab_tasks", checkWidth = false)
+        assertMinTouchTarget48dp("tasks_hub_tab_ledger", checkWidth = false)
+        assertMinTouchTarget48dp("tasks_hub_tab_xp_logs", checkWidth = false)
+        assertMinTouchTarget48dp("period_chip_eternal", checkWidth = false)
 
         composeRule.onNodeWithTag("tasks_hub_tab_ledger").performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("tasks_ledger_screen").assertIsDisplayed()
+        assertMinTouchTarget48dp("ledger_stat_completed", checkWidth = false)
+        assertMinTouchTarget48dp("ledger_stat_uncompleted", checkWidth = false)
         assertMinTouchTarget48dp("ledger_period_daily", checkWidth = false)
+        assertMinTouchTarget48dp("ledger_period_all", checkWidth = false)
 
         composeRule.onNodeWithTag("tasks_hub_tab_xp_logs").performClick()
         composeRule.waitForIdle()
@@ -247,6 +265,7 @@ class LiquidGlassAuditVerificationTest {
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("data_entry_overlay").assertIsDisplayed()
         assertMinTouchTarget48dp("close_data_entry_dialog_btn")
+        assertMinTouchTarget48dp("btn_import_from_contacts", checkWidth = false)
 
         composeRule.onNodeWithTag("input_historical_year").performScrollTo().performTextReplacement("2023")
         composeRule.onNodeWithTag("input_historical_count").performScrollTo().performTextReplacement("4")

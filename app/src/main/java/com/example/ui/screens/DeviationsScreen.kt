@@ -794,10 +794,16 @@ fun DeviationsScreen(
 
     // ALL 50 TIERS INSPECTION MODAL BOTTOM SHEET
     if (showAllTiersSheet) {
+        val tiersSheetCustomGlass = LocalLiquidGlassConfig.current.customGlassEnabled
         ModalBottomSheet(
             onDismissRequest = { showAllTiersSheet = false },
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-            containerColor = if (isDarkTheme) Color(0xFF0F172A) else Color(0xFFF8FAFC),
+            containerColor = when {
+                tiersSheetCustomGlass && isDarkTheme -> Color(0xEA081122)
+                tiersSheetCustomGlass -> Color(0xEBF1F6FD)
+                isDarkTheme -> Color(0xFF0F172A)
+                else -> Color(0xFFF8FAFC)
+            },
             tonalElevation = 12.dp,
             shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
         ) {
@@ -805,13 +811,14 @@ fun DeviationsScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 20.dp, vertical = 8.dp)
+                    .testTag("deviations_all_tiers_sheet")
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column {
+                    Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = stringResource(R.string.deviations_inspect_tiers),
                             fontWeight = FontWeight.Black,
@@ -830,7 +837,10 @@ fun DeviationsScreen(
                         )
                     }
 
-                    IconButton(onClick = { showAllTiersSheet = false }) {
+                    IconButton(
+                        onClick = { showAllTiersSheet = false },
+                        modifier = Modifier.size(48.dp)
+                    ) {
                         Icon(
                             imageVector = Icons.Default.Close,
                             contentDescription = if (isAr) "إغلاق" else "Close",
@@ -860,15 +870,28 @@ fun DeviationsScreen(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(
-                                    if (isCurrent) cyanAccent.copy(alpha = if (isDarkTheme) 0.22f else 0.14f)
-                                    else if (isDarkTheme) Color(0x221E293B) else Color.White
-                                )
-                                .border(
-                                    1.dp,
-                                    if (isCurrent) cyanAccent else if (isDarkTheme) Color(0x15FFFFFF) else Color(0xFFCBD5E1),
-                                    RoundedCornerShape(12.dp)
+                                .then(
+                                    if (tiersSheetCustomGlass) {
+                                        Modifier.liquidGlassSurface(
+                                            accentColor = cyanAccent,
+                                            isDarkTheme = isDarkTheme,
+                                            selected = isCurrent,
+                                            isInnerPanel = !isCurrent,
+                                            cornerRadiusOverrideDp = 12.dp
+                                        )
+                                    } else {
+                                        Modifier
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .background(
+                                                if (isCurrent) cyanAccent.copy(alpha = if (isDarkTheme) 0.22f else 0.14f)
+                                                else if (isDarkTheme) Color(0x221E293B) else Color.White
+                                            )
+                                            .border(
+                                                1.dp,
+                                                if (isCurrent) cyanAccent else if (isDarkTheme) Color(0x15FFFFFF) else Color(0xFFCBD5E1),
+                                                RoundedCornerShape(12.dp)
+                                            )
+                                    }
                                 )
                                 .padding(horizontal = 14.dp, vertical = 10.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -937,10 +960,16 @@ fun DeviationsScreen(
 
     // 20-RANK DARK & LIGHT LADDER MODAL SHEET
     if (showRankLadderSheet) {
+        val ladderUseCustomGlass = LocalLiquidGlassConfig.current.customGlassEnabled
         ModalBottomSheet(
             onDismissRequest = { showRankLadderSheet = false },
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-            containerColor = if (isDarkTheme) Color(0xFF0F172A) else Color(0xFFF8FAFC),
+            containerColor = when {
+                ladderUseCustomGlass && isDarkTheme -> Color(0xEA081122)
+                ladderUseCustomGlass -> Color(0xEBF1F6FD)
+                isDarkTheme -> Color(0xFF0F172A)
+                else -> Color(0xFFF8FAFC)
+            },
             tonalElevation = 12.dp,
             shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
         ) {
@@ -978,7 +1007,10 @@ fun DeviationsScreen(
                             color = if (isDarkTheme) Color(0xFF94A3B8) else DayTextSecondary
                         )
                     }
-                    IconButton(onClick = { showRankLadderSheet = false }) {
+                    IconButton(
+                        onClick = { showRankLadderSheet = false },
+                        modifier = Modifier.size(48.dp)
+                    ) {
                         Icon(
                             imageVector = Icons.Default.Close,
                             contentDescription = if (isAr) "إغلاق" else "Close",
@@ -988,8 +1020,6 @@ fun DeviationsScreen(
                 }
 
                 Spacer(modifier = Modifier.height(12.dp))
-
-                val ladderUseCustomGlass = LocalLiquidGlassConfig.current.customGlassEnabled
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -1099,15 +1129,28 @@ fun DeviationsScreen(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(
-                                        if (isCurrent) rowAccent.copy(alpha = if (isDarkTheme) 0.22f else 0.14f)
-                                        else if (isDarkTheme) Color(0x221E293B) else Color.White
-                                    )
-                                    .border(
-                                        1.dp,
-                                        if (isCurrent) rowAccent else if (isDarkTheme) Color(0x18FFFFFF) else Color(0xFFCBD5E1),
-                                        RoundedCornerShape(12.dp)
+                                    .then(
+                                        if (ladderUseCustomGlass) {
+                                            Modifier.liquidGlassSurface(
+                                                accentColor = rowAccent,
+                                                isDarkTheme = isDarkTheme,
+                                                selected = isCurrent,
+                                                isInnerPanel = !isCurrent,
+                                                cornerRadiusOverrideDp = 12.dp
+                                            )
+                                        } else {
+                                            Modifier
+                                                .clip(RoundedCornerShape(12.dp))
+                                                .background(
+                                                    if (isCurrent) rowAccent.copy(alpha = if (isDarkTheme) 0.22f else 0.14f)
+                                                    else if (isDarkTheme) Color(0x221E293B) else Color.White
+                                                )
+                                                .border(
+                                                    1.dp,
+                                                    if (isCurrent) rowAccent else if (isDarkTheme) Color(0x18FFFFFF) else Color(0xFFCBD5E1),
+                                                    RoundedCornerShape(12.dp)
+                                                )
+                                        }
                                     )
                                     .padding(horizontal = 14.dp, vertical = 10.dp),
                                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -1168,15 +1211,28 @@ fun DeviationsScreen(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(
-                                        if (isCurrent) rowAccent.copy(alpha = if (isDarkTheme) 0.22f else 0.14f)
-                                        else if (isDarkTheme) Color(0x221E293B) else Color.White
-                                    )
-                                    .border(
-                                        1.dp,
-                                        if (isCurrent) rowAccent else if (isDarkTheme) Color(0x18FFFFFF) else Color(0xFFCBD5E1),
-                                        RoundedCornerShape(12.dp)
+                                    .then(
+                                        if (ladderUseCustomGlass) {
+                                            Modifier.liquidGlassSurface(
+                                                accentColor = rowAccent,
+                                                isDarkTheme = isDarkTheme,
+                                                selected = isCurrent,
+                                                isInnerPanel = !isCurrent,
+                                                cornerRadiusOverrideDp = 12.dp
+                                            )
+                                        } else {
+                                            Modifier
+                                                .clip(RoundedCornerShape(12.dp))
+                                                .background(
+                                                    if (isCurrent) rowAccent.copy(alpha = if (isDarkTheme) 0.22f else 0.14f)
+                                                    else if (isDarkTheme) Color(0x221E293B) else Color.White
+                                                )
+                                                .border(
+                                                    1.dp,
+                                                    if (isCurrent) rowAccent else if (isDarkTheme) Color(0x18FFFFFF) else Color(0xFFCBD5E1),
+                                                    RoundedCornerShape(12.dp)
+                                                )
+                                        }
                                     )
                                     .padding(horizontal = 14.dp, vertical = 10.dp),
                                 horizontalArrangement = Arrangement.SpaceBetween,

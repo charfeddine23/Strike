@@ -171,8 +171,11 @@ fun TasksScreen(
 
     val cyanAccent = if (isDarkTheme) NeonCyan else DayCyan
     val ledgerAccent = if (isDarkTheme) ElectricMint else DayEmerald
-    val xpLogsAccent = if (isDarkTheme) NeonViolet else DayPurple
     val amberAccent = if (isDarkTheme) NeonAmber else DayOrange
+    val darkenedCyanAccent = if (isDarkTheme) NeonCyan else Color(0xFF38BDF8)
+    val darkenedLedgerAccent = if (isDarkTheme) ElectricMint else Color(0xFF34D399)
+    val darkenedXpLogsAccent = if (isDarkTheme) NeonViolet else Color(0xFFC084FC)
+    val darkenedAmberAccent = if (isDarkTheme) NeonAmber else Color(0xFFFBBF24)
     val descColor = if (isDarkTheme) Color(0xFF94A3B8) else DayTextSecondary
     val customGlassEnabled = LocalLiquidGlassConfig.current.customGlassEnabled
 
@@ -467,7 +470,7 @@ fun TasksScreen(
                                 .padding(top = topHeaderClearanceDp, start = 16.dp, end = 16.dp)
                                 .onSizeChanged { tabSubHeaderHeightPx = it.height }
                         ) {
-                            // Equal-width sleek frosted segmented bar for Task Periods (scrollable + zero clipping)
+                            // Equal-width sleek darkened frosted segmented bar for Task Periods (scrollable + zero clipping)
                             BoxWithConstraints(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -476,17 +479,18 @@ fun TasksScreen(
                                     .then(
                                         if (customGlassEnabled) {
                                             Modifier.liquidGlassSurface(
-                                                accentColor = cyanAccent,
+                                                accentColor = darkenedCyanAccent,
                                                 isDarkTheme = isDarkTheme,
+                                                isDarkened = true,
                                                 cornerRadiusOverrideDp = 15.dp
                                             )
                                         } else {
                                             Modifier
                                                 .clip(RoundedCornerShape(15.dp))
-                                                .background(if (isDarkTheme) Color(0xB3091122) else Color(0xF0FFFFFF))
+                                                .background(if (isDarkTheme) Color(0xEA040916) else Color(0xE80A1324))
                                                 .border(
                                                     0.9.dp,
-                                                    if (isDarkTheme) Color(0x2A38BDF8) else Color(0xFFD6E2F0),
+                                                    if (isDarkTheme) Color(0x3838BDF8) else Color(0x4D38BDF8),
                                                     RoundedCornerShape(15.dp)
                                                 )
                                         }
@@ -505,7 +509,7 @@ fun TasksScreen(
                                         label = if (isAr) "اليومية" else if (isFr) "Jour" else "Daily",
                                         isSelected = selectedTaskPeriod == TaskPeriod.DAILY,
                                         hasReadyTask = dailyTasks.any { it.isReadyToClaim },
-                                        accentColor = cyanAccent,
+                                        accentColor = darkenedCyanAccent,
                                         isDarkTheme = isDarkTheme,
                                         modifier = Modifier.width(segmentWidth),
                                         onClick = { selectedTaskPeriod = TaskPeriod.DAILY }
@@ -514,7 +518,7 @@ fun TasksScreen(
                                         label = if (isAr) "الأسبوعية" else if (isFr) "Semaine" else "Weekly",
                                         isSelected = selectedTaskPeriod == TaskPeriod.WEEKLY,
                                         hasReadyTask = weeklyTasks.any { it.isReadyToClaim },
-                                        accentColor = cyanAccent,
+                                        accentColor = darkenedCyanAccent,
                                         isDarkTheme = isDarkTheme,
                                         modifier = Modifier.width(segmentWidth),
                                         onClick = { selectedTaskPeriod = TaskPeriod.WEEKLY }
@@ -523,7 +527,7 @@ fun TasksScreen(
                                         label = if (isAr) "الشهرية" else if (isFr) "Mois" else "Monthly",
                                         isSelected = selectedTaskPeriod == TaskPeriod.MONTHLY,
                                         hasReadyTask = monthlyTasks.any { it.isReadyToClaim },
-                                        accentColor = cyanAccent,
+                                        accentColor = darkenedCyanAccent,
                                         isDarkTheme = isDarkTheme,
                                         modifier = Modifier.width(segmentWidth),
                                         onClick = { selectedTaskPeriod = TaskPeriod.MONTHLY }
@@ -532,7 +536,7 @@ fun TasksScreen(
                                         label = if (isAr) "الأبدية" else if (isFr) "Éternel" else "Eternal",
                                         isSelected = selectedTaskPeriod == TaskPeriod.YEARLY,
                                         hasReadyTask = yearlyTasks.any { it.isReadyToClaim },
-                                        accentColor = amberAccent,
+                                        accentColor = darkenedAmberAccent,
                                         isDarkTheme = isDarkTheme,
                                         modifier = Modifier
                                             .width(segmentWidth)
@@ -602,20 +606,21 @@ fun TasksScreen(
                                                     .then(
                                                         if (customGlassEnabled) {
                                                             Modifier.liquidGlassSurface(
-                                                                accentColor = amberAccent,
+                                                                accentColor = darkenedAmberAccent,
                                                                 isDarkTheme = isDarkTheme,
                                                                 isButton = true,
                                                                 isInnerPanel = true,
+                                                                isDarkened = true,
                                                                 cornerRadiusOverrideDp = 9.dp
                                                             )
                                                         } else {
                                                             Modifier
                                                                 .clip(RoundedCornerShape(9.dp))
                                                                 .background(
-                                                                    amberAccent.copy(alpha = if (isDarkTheme) 0.18f else 0.12f)
-                                                                        .compositeOver(if (isDarkTheme) Color(0xFF0D1628) else Color(0xFFFFFFFF))
+                                                                    darkenedAmberAccent.copy(alpha = 0.20f)
+                                                                        .compositeOver(Color(0xFF060D1D))
                                                                 )
-                                                                .border(1.dp, amberAccent.copy(alpha = 0.7f), RoundedCornerShape(9.dp))
+                                                                .border(1.dp, darkenedAmberAccent.copy(alpha = 0.72f), RoundedCornerShape(9.dp))
                                                         }
                                                     )
                                                     .clickable {
@@ -629,7 +634,7 @@ fun TasksScreen(
                                                     text = if (isAr) "الدفتر: $claimedEternalCount/$totalEternal" else "Ledger: $claimedEternalCount/$totalEternal",
                                                     fontSize = 10.5.sp,
                                                     fontWeight = FontWeight.ExtraBold,
-                                                    color = amberAccent
+                                                    color = darkenedAmberAccent
                                                 )
                                             }
                                         }
@@ -715,17 +720,18 @@ fun TasksScreen(
                     .then(
                         if (customGlassEnabled) {
                             Modifier.liquidGlassSurface(
-                                accentColor = cyanAccent,
+                                accentColor = darkenedCyanAccent,
                                 isDarkTheme = isDarkTheme,
+                                isDarkened = true,
                                 cornerRadiusOverrideDp = 18.dp
                             )
                         } else {
                             Modifier
                                 .clip(RoundedCornerShape(18.dp))
-                                .background(if (isDarkTheme) Color(0xD90A1224) else Color(0xF5FFFFFF))
+                                .background(if (isDarkTheme) Color(0xEA030712) else Color(0xEB0A1324))
                                 .border(
                                     1.dp,
-                                    if (isDarkTheme) Color(0x2D38BDF8) else Color(0xFFD6E2F0),
+                                    if (isDarkTheme) Color(0x3D38BDF8) else Color(0x5538BDF8),
                                     RoundedCornerShape(18.dp)
                                 )
                         }
@@ -738,7 +744,7 @@ fun TasksScreen(
                     label = stringResource(R.string.nav_tasks),
                     icon = Icons.Default.TaskAlt,
                     selected = selectedTab == 0,
-                    accentColor = cyanAccent,
+                    accentColor = darkenedCyanAccent,
                     isDarkTheme = isDarkTheme,
                     onClick = {
                         HapticHelper.triggerActionHaptic(context, isHapticEnabled)
@@ -758,7 +764,7 @@ fun TasksScreen(
                     },
                     icon = Icons.AutoMirrored.Filled.MenuBook,
                     selected = selectedTab == 1,
-                    accentColor = ledgerAccent,
+                    accentColor = darkenedLedgerAccent,
                     isDarkTheme = isDarkTheme,
                     onClick = {
                         HapticHelper.triggerActionHaptic(context, isHapticEnabled)
@@ -778,7 +784,7 @@ fun TasksScreen(
                     },
                     icon = Icons.Default.History,
                     selected = selectedTab == 2,
-                    accentColor = xpLogsAccent,
+                    accentColor = darkenedXpLogsAccent,
                     isDarkTheme = isDarkTheme,
                     onClick = {
                         HapticHelper.triggerActionHaptic(context, isHapticEnabled)
@@ -805,17 +811,18 @@ private fun TasksHubPillTabButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val baseSurface = if (isDarkTheme) Color(0xFF0D1628) else Color(0xFFFFFFFF)
-    val selectedBg = accentColor.copy(alpha = if (isDarkTheme) 0.22f else 0.14f).compositeOver(baseSurface)
-    val unselectedText = if (isDarkTheme) Color(0xFF94A3B8) else DayTextSecondary
+    val baseSurface = if (isDarkTheme) Color(0xFF050B18) else Color(0xFF0B1426)
+    val unselectedSurface = if (isDarkTheme) Color(0x99070E1E) else Color(0xB80E172B)
+    val selectedBg = accentColor.copy(alpha = 0.26f).compositeOver(baseSurface)
+    val unselectedText = if (isDarkTheme) Color(0xFFCBD5E1) else Color(0xFFE2E8F0)
 
     val bgColor by animateColorAsState(
-        targetValue = if (selected) selectedBg else Color.Transparent,
+        targetValue = if (selected) selectedBg else unselectedSurface,
         animationSpec = tween(160),
         label = "tasks_pill_bg"
     )
     val borderColor by animateColorAsState(
-        targetValue = if (selected) accentColor.copy(alpha = 0.85f) else Color.Transparent,
+        targetValue = if (selected) accentColor.copy(alpha = 0.88f) else Color(0x2838BDF8),
         animationSpec = tween(160),
         label = "tasks_pill_border"
     )
@@ -838,13 +845,14 @@ private fun TasksHubPillTabButton(
                         isButton = true,
                         selected = selected,
                         isInnerPanel = true,
+                        isDarkened = true,
                         cornerRadiusOverrideDp = 14.dp
                     )
                 } else {
                     Modifier
                         .clip(RoundedCornerShape(14.dp))
                         .background(bgColor)
-                        .border(if (selected) 1.dp else 0.dp, borderColor, RoundedCornerShape(14.dp))
+                        .border(if (selected) 1.1.dp else 0.75.dp, borderColor, RoundedCornerShape(14.dp))
                 }
             )
             .clickable(onClick = onClick)

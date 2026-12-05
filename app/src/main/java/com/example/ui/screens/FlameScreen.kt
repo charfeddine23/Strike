@@ -38,6 +38,9 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.TrendingDown
+import androidx.compose.material.icons.automirrored.filled.TrendingUp
+import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.filled.AcUnit
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Bolt
@@ -51,10 +54,7 @@ import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.filled.TrendingDown
-import androidx.compose.material.icons.filled.TrendingUp
 import androidx.compose.material.icons.filled.Tune
-import androidx.compose.material.icons.filled.Undo
 import androidx.compose.material.icons.filled.Vibration
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
@@ -926,7 +926,7 @@ fun FlameScreen(
                             Column {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Icon(
-                                        imageVector = Icons.Default.TrendingUp,
+                                        imageVector = Icons.AutoMirrored.Filled.TrendingUp,
                                         contentDescription = null,
                                         tint = roseAccent,
                                         modifier = Modifier.size(13.dp)
@@ -973,7 +973,7 @@ fun FlameScreen(
                             Column {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Icon(
-                                        imageVector = Icons.Default.TrendingDown,
+                                        imageVector = Icons.AutoMirrored.Filled.TrendingDown,
                                         contentDescription = null,
                                         tint = cyanAccent,
                                         modifier = Modifier.size(13.dp)
@@ -1419,6 +1419,7 @@ private fun FlameSettingsAndSimulatorSheet(
             )
         }
     ) {
+        val sheetUseCustomGlass = com.example.ui.theme.LocalLiquidGlassConfig.current.customGlassEnabled
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -1465,7 +1466,6 @@ private fun FlameSettingsAndSimulatorSheet(
                     }
                 }
 
-                val sheetUseCustomGlass = com.example.ui.theme.LocalLiquidGlassConfig.current.customGlassEnabled
                 IconButton(
                     onClick = onDismiss,
                     modifier = Modifier
@@ -1549,9 +1549,21 @@ private fun FlameSettingsAndSimulatorSheet(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(top = 8.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(accentCyan.copy(alpha = if (isDarkTheme) 0.12f else 0.09f))
-                            .border(1.dp, accentCyan.copy(alpha = 0.35f), RoundedCornerShape(10.dp))
+                            .then(
+                                if (sheetUseCustomGlass) {
+                                    Modifier.liquidGlassSurface(
+                                        accentColor = accentCyan,
+                                        isDarkTheme = isDarkTheme,
+                                        isInnerPanel = true,
+                                        cornerRadiusOverrideDp = 10.dp
+                                    )
+                                } else {
+                                    Modifier
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(accentCyan.copy(alpha = if (isDarkTheme) 0.12f else 0.09f))
+                                        .border(1.dp, accentCyan.copy(alpha = 0.35f), RoundedCornerShape(10.dp))
+                                }
+                            )
                             .padding(horizontal = 10.dp, vertical = 6.dp)
                             .testTag("sheet_simulator_restore_notice")
                     ) {
@@ -1830,7 +1842,9 @@ private fun FlameSettingsAndSimulatorSheet(
                         ),
                         border = androidx.compose.foundation.BorderStroke(1.dp, accentRose.copy(alpha = 0.5f)),
                         shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Default.DeleteOutline,
@@ -2377,7 +2391,7 @@ private fun FlameAuditLogItemCard(
             iconBgColor = roseAccent.copy(alpha = 0.16f)
         }
         "STRIKE_DELETED_REFUND", "STRIKE_RESTORED_UNDO" -> {
-            icon = Icons.Default.Undo
+            icon = Icons.AutoMirrored.Filled.Undo
             iconColor = amberAccent
             iconBgColor = amberAccent.copy(alpha = 0.16f)
         }

@@ -1335,18 +1335,19 @@ private fun SettingsPanelBody(
                         }
 
                         // Version Pill Badge
+                        val versionBadgeColor = if (isDarkTheme) activeCyan else primaryActionTeal
                         Box(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(8.dp))
-                                .background(primaryActionTeal.copy(alpha = 0.12f))
-                                .border(1.dp, primaryActionTeal, RoundedCornerShape(8.dp))
+                                .background(versionBadgeColor.copy(alpha = 0.14f))
+                                .border(1.dp, versionBadgeColor, RoundedCornerShape(8.dp))
                                 .padding(horizontal = 8.dp, vertical = 2.dp)
                         ) {
                             Text(
                                 text = "v${BuildConfig.VERSION_NAME}",
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = primaryActionTeal
+                                color = versionBadgeColor
                             )
                         }
                     }
@@ -1878,9 +1879,21 @@ private fun SettingsPanelBody(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(if (isDarkTheme) Color(0x1838BDF8) else Color(0xFFF1F5F9))
-                            .border(1.dp, cardBorder, RoundedCornerShape(10.dp))
+                            .then(
+                                if (glassConfig.customGlassEnabled) {
+                                    Modifier.liquidGlassSurface(
+                                        accentColor = activeCyan,
+                                        isDarkTheme = isDarkTheme,
+                                        isInnerPanel = true,
+                                        cornerRadiusOverrideDp = 10.dp
+                                    )
+                                } else {
+                                    Modifier
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(if (isDarkTheme) Color(0x1838BDF8) else Color(0xFFF1F5F9))
+                                        .border(1.dp, cardBorder, RoundedCornerShape(10.dp))
+                                }
+                            )
                             .padding(10.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -1941,18 +1954,19 @@ private fun SettingsPanelBody(
                             )
                         }
 
+                        val driveBadgeColor = if (isDarkTheme) activeCyan else primaryActionTeal
                         Box(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(8.dp))
-                                .background(primaryActionTeal.copy(alpha = 0.12f))
-                                .border(1.dp, primaryActionTeal, RoundedCornerShape(8.dp))
+                                .background(driveBadgeColor.copy(alpha = 0.14f))
+                                .border(1.dp, driveBadgeColor, RoundedCornerShape(8.dp))
                                 .padding(horizontal = 8.dp, vertical = 2.dp)
                         ) {
                             Text(
                                 text = "Drive",
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = primaryActionTeal
+                                color = driveBadgeColor
                             )
                         }
                     }

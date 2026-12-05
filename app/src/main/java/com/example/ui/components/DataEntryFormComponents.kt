@@ -317,11 +317,24 @@ internal fun HistoricalStrikeEntryCard(
         }
 
         if (isRowEditing) {
+            val inlineCustomGlass = com.example.ui.theme.LocalLiquidGlassConfig.current.customGlassEnabled
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(if (isDarkTheme) Color(0xFF09101E) else Color(0xFFF1F5F9))
+                    .then(
+                        if (inlineCustomGlass) {
+                            Modifier.liquidGlassSurface(
+                                accentColor = accentCyan,
+                                isDarkTheme = isDarkTheme,
+                                isInnerPanel = true,
+                                cornerRadiusOverrideDp = 12.dp
+                            )
+                        } else {
+                            Modifier
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(if (isDarkTheme) Color(0xFF09101E) else Color(0xFFF1F5F9))
+                        }
+                    )
                     .padding(10.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
@@ -371,7 +384,7 @@ internal fun HistoricalStrikeEntryCard(
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                         modifier = Modifier
                             .weight(1f)
-                            .height(40.dp)
+                            .heightIn(min = 48.dp)
                     ) {
                         Text(
                             text = stringResource(R.string.cancel),
@@ -391,7 +404,7 @@ internal fun HistoricalStrikeEntryCard(
                         ),
                         modifier = Modifier
                             .weight(1.3f)
-                            .height(40.dp)
+                            .heightIn(min = 48.dp)
                             .testTag("inline_edit_apply_btn_$year")
                     ) {
                         Icon(

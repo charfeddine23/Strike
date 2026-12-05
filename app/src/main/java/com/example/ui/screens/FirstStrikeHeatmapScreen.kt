@@ -91,6 +91,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -1308,7 +1309,7 @@ fun FirstStrikeHeatmapScreen(
                         if (personSearchQuery.isNotEmpty()) {
                             IconButton(
                                 onClick = { personSearchQuery = "" },
-                                modifier = Modifier.size(40.dp)
+                                modifier = Modifier.size(48.dp)
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.Close,
@@ -1377,7 +1378,7 @@ fun FirstStrikeHeatmapScreen(
                                         selected = isFocused
                                     )
                                     .clickable {
-                                        if (hasPinnedLocation && targetLat != null && targetLng != null) {
+                                        if (targetLat != null && targetLng != null) {
                                             activeController.hasAutoFramed = true
                                             activeController.focusedStrikePoint = primaryPt
                                             activeController.focusedStrikePerson = person
@@ -1915,7 +1916,7 @@ fun FirstStrikeHeatmapScreen(
                 )
             }
 
-            // Map Style & Layers Button positioned directly below Know My Location and above Swipe Up pill
+            // Map Style & Layers Button positioned directly below Know My Location and above Swipe Up pill (darkened styling)
             IconButton(
                 onClick = {
                     showLayersMenu = !showLayersMenu
@@ -1926,12 +1927,17 @@ fun FirstStrikeHeatmapScreen(
                     .size(48.dp)
                     .mapGlassOrStandardSurface(
                         shape = CircleShape,
-                        accentColor = if (showLayersMenu) accentCyan else mapAmber,
+                        accentColor = if (showLayersMenu) {
+                            if (isMapDark) accentCyan else Color(0xFF38BDF8)
+                        } else {
+                            if (isMapDark) mapAmber else Color(0xFFFBBF24)
+                        },
                         secondaryColor = mapViolet,
                         isMapDark = isMapDark,
                         isButton = true,
                         cornerRadiusOverrideDp = 24.dp,
-                        selected = showLayersMenu
+                        selected = showLayersMenu,
+                        isDarkened = true
                     )
                     .testTag("heatmap_layers_btn")
             ) {
@@ -1942,7 +1948,7 @@ fun FirstStrikeHeatmapScreen(
                         isFr -> "Style & Couches"
                         else -> "Map Style & Layers"
                     },
-                    tint = accentCyan,
+                    tint = if (isMapDark) accentCyan else Color(0xFF38BDF8),
                     modifier = Modifier.size(22.dp)
                 )
             }
@@ -2492,7 +2498,8 @@ private fun Modifier.mapGlassOrStandardSurface(
     isButton: Boolean = false,
     cornerRadiusOverrideDp: Dp? = null,
     fallbackCornerDp: Dp = 16.dp,
-    selected: Boolean = false
+    selected: Boolean = false,
+    isDarkened: Boolean = false
 ): Modifier {
     val glassConfig = LocalLiquidGlassConfig.current
     if (glassConfig.customGlassEnabled) {
@@ -2511,12 +2518,15 @@ private fun Modifier.mapGlassOrStandardSurface(
             isButton = isButton,
             selected = selected,
             configOverride = glassConfig,
-            cornerRadiusOverrideDp = cornerRadiusOverrideDp
+            cornerRadiusOverrideDp = cornerRadiusOverrideDp,
+            isDarkened = isDarkened
         )
     }
 
     val stdShape = shape ?: RoundedCornerShape(cornerRadiusOverrideDp ?: fallbackCornerDp)
     val stdBg = when {
+        isDarkened && selected -> accentColor.copy(alpha = 0.28f).compositeOver(Color(0xFF040914))
+        isDarkened -> Color(0xEB040914)
         selected -> accentColor.copy(alpha = if (isMapDark) 0.24f else 0.16f)
         isMapDark -> Color(0xDC0B1324)
         else -> Color(0xF0FFFFFF)
@@ -2524,7 +2534,7 @@ private fun Modifier.mapGlassOrStandardSurface(
     val stdBorder = if (selected) {
         accentColor
     } else {
-        accentColor.copy(alpha = if (isMapDark) 0.48f else 0.42f)
+        accentColor.copy(alpha = if (isDarkened) 0.58f else if (isMapDark) 0.48f else 0.42f)
     }
     return this
         .clip(stdShape)

@@ -98,6 +98,7 @@ import com.example.data.profile.TitleItem
 import com.example.data.profile.TitleRarity
 import com.example.data.profile.TitleRegrindTarget
 import com.example.data.roadmap.RoadmapManager
+import com.example.data.roadmap.TaskPools
 import com.example.ui.components.GlassButton
 import com.example.ui.components.GlassOutlinedButton
 import com.example.ui.components.LiquidGlassCard
@@ -571,7 +572,7 @@ fun ProfileScreen(
                                 modifier = Modifier.weight(1f),
                                 label = if (isAr) "المحطة النشطة" else "Active Station",
                                 value = if (isAr) "محطة #$unlockedStation" else "Station #$unlockedStation",
-                                sub = if (isAr) "من 500 محطة" else "of 500 Stations",
+                                sub = if (isAr) "من ${TaskPools.TOTAL_STATIONS_COUNT} محطة" else "of ${TaskPools.TOTAL_STATIONS_COUNT} Stations",
                                 icon = Icons.Default.AutoAwesome,
                                 color = accentViolet
                             )
@@ -613,8 +614,9 @@ fun ProfileScreen(
                         onClick = { selectedTab = 0 },
                         modifier = Modifier.testTag("profile_tab_avatars"),
                         text = {
+                            val totalAvatarsCount = ProfileMasterInventory.MASTER_AVATARS.size
                             Text(
-                                if (isAr) "الأفاتار (${unlockedAvatars.size}/20)" else "Avatars (${unlockedAvatars.size}/20)",
+                                if (isAr) "الأفاتار (${unlockedAvatars.size}/$totalAvatarsCount)" else "Avatars (${unlockedAvatars.size}/$totalAvatarsCount)",
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 12.sp
                             )
@@ -625,8 +627,9 @@ fun ProfileScreen(
                         onClick = { selectedTab = 1 },
                         modifier = Modifier.testTag("profile_tab_titles"),
                         text = {
+                            val totalTitlesCount = ProfileMasterInventory.MASTER_TITLES.size + 1
                             Text(
-                                if (isAr) "الألقاب (${unlockedTitles.size}/50)" else "Titles (${unlockedTitles.size}/50)",
+                                if (isAr) "الألقاب (${unlockedTitles.size}/$totalTitlesCount)" else "Titles (${unlockedTitles.size}/$totalTitlesCount)",
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 12.sp
                             )

@@ -710,9 +710,9 @@ private fun InventoryHubContent(
                                 ),
                                 howToObtain = locText(
                                     currentLang,
-                                    "تُكتسب من محطات خارطة الطريق (3، 6، 9، 10 والمحطة النهائية 500).",
-                                    "Obtenues aux stations (3, 6, 9, 10 et station finale 500).",
-                                    "Earned from Roadmap Station rewards (3, 6, 9, 10 cycles & Station 500)."
+                                    "تُكتسب من محطات خارطة الطريق (3، 6، 9، 10 والمحطة الكبرى 500).",
+                                    "Obtenues aux stations (3, 6, 9, 10 et station clé 500).",
+                                    "Earned from Roadmap Station rewards (3, 6, 9, 10 cycles & Milestone Station 500)."
                                 )
                             )
                         )
@@ -741,9 +741,9 @@ private fun InventoryHubContent(
                                 icon = Icons.Default.MilitaryTech,
                                 mechanics = locText(
                                     currentLang,
-                                    "يعرض كل الألقاب الموجودة في اللعبة (51 لقباً) مع إمكانية تفعيل أي لقب مفتوح مباشرة.",
-                                    "Affiche tous les titres du jeu (51) et permet d'activer ceux débloqués.",
-                                    "Lists all 51 titles in the game and lets you activate any unlocked title directly."
+                                    "يعرض كل الألقاب الموجودة في اللعبة ($totalTitlesCount لقباً) مع إمكانية تفعيل أي لقب مفتوح مباشرة.",
+                                    "Affiche tous les titres du jeu ($totalTitlesCount) et permet d'activer ceux débloqués.",
+                                    "Lists all $totalTitlesCount titles in the game and lets you activate any unlocked title directly."
                                 ),
                                 bonuses = locText(
                                     currentLang,

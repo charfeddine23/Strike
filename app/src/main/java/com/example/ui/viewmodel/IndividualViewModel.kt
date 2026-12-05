@@ -1543,8 +1543,9 @@ class IndividualViewModel(
         viewModelScope.launch {
             try {
                 withContext(Dispatchers.IO) {
-                    val preparedIndividual = if (!isNewRecord && currentEditingId != null) {
-                        val dbPerson = repository.getIndividualById(currentEditingId)
+                    val activeEditingId = currentEditingId?.takeIf { !isNewRecord }
+                    val preparedIndividual = if (activeEditingId != null) {
+                        val dbPerson = repository.getIndividualById(activeEditingId)
                         if (dbPerson != null) {
                             individualToSave.copy(strikeCount = dbPerson.strikeCount)
                         } else {
@@ -1554,11 +1555,11 @@ class IndividualViewModel(
                         individualToSave
                     }
                     val savedId = repository.save(preparedIndividual)
-                    val effectiveId = currentEditingId?.takeIf { !isNewRecord } ?: savedId
+                    val effectiveId = activeEditingId ?: savedId
 
                     val appCtx = getApplication<Application>()
-                    val oldHistTotalForSave = if (!isNewRecord && currentEditingId != null && historicalChanged) {
-                        repository.getHistoricalStrikesByYear(currentEditingId).sumOf { it.second.coerceAtLeast(0) }
+                    val oldHistTotalForSave = if (activeEditingId != null && historicalChanged) {
+                        repository.getHistoricalStrikesByYear(activeEditingId).sumOf { it.second.coerceAtLeast(0) }
                     } else {
                         0
                     }
